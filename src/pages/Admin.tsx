@@ -1,0 +1,253 @@
+import { useState, useEffect } from 'react'
+import { invoke } from '@/utils/api'
+import type { Usuario, AuditLog } from '@/types'
+import { PERFIL_LABELS, formatarDataHora } from '@/utils/formatters'
+import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2 } from 'lucide-react'
+import { useAuthStore } from '@/store/authStore'
+
+export default function Admin() {
+  const usuarioLogado = useAuthStore(state => state.usuario)
+  const podeDeletar = usuarioLogado?.perfil === 'admin'
+  const [tab, setTab] = useState<'usuarios' | 'audit' | 'backup' | 'configs'>('usuarios')
+  const [usuarios, setUsuarios] = useState<Usuario[]>([])
+  const [auditLog, setAuditLog] = useState<AuditLog[]>([])
+  const [showForm, setShowForm] = useState(false)
+  const [editingUserId, setEditingUserId] = useState<number | null>(null)
+  const [form, setForm] = useState({ nome: '', login: '', senha: '', perfil: 'caixa' })
+  const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '' })
+
+  useEffect(() => {
+    if (tab === 'usuarios') loadUsuarios()
+    if (tab === 'audit') loadAudit()
+    if (tab === 'configs') loadConfigs()
+  }, [tab])
+
+  async function loadUsuarios() { setUsuarios((await invoke<Usuario[]>('usuarios:listar')) || []) }
+  async function loadAudit() { setAuditLog((await invoke<AuditLog[]>('audit:listar', { limit: 200, offset: 0 })) || []) }
+  
+  async function loadConfigs() {
+    const todos = await invoke<Record<string, string>>('config:todos')
+    if (todos) {
+      setConfigs({
+        nome_loja: todos.nome_loja || '',
+        endereco_loja: todos.endereco_loja || '',
+        telefone_loja: todos.telefone_loja || '',
+        cnpj_loja: todos.cnpj_loja || ''
+      })
+    }
+  }
+
+  async function salvarConfigs() {
+    await invoke('config:set', { chave: 'nome_loja', valor: configs.nome_loja })
+    await invoke('config:set', { chave: 'endereco_loja', valor: configs.endereco_loja })
+    await invoke('config:set', { chave: 'telefone_loja', valor: configs.telefone_loja })
+    await invoke('config:set', { chave: 'cnpj_loja', valor: configs.cnpj_loja })
+    alert('Configurações salvas!')
+  }
+
+  async function salvarUsuario() {
+    if (editingUserId) {
+      await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, login: form.login, perfil: form.perfil } })
+    } else {
+      await invoke('usuarios:criar', form)
+    }
+    setShowForm(false);
+    setEditingUserId(null);
+    loadUsuarios()
+  }
+
+  async function toggleStatus(u: Usuario) {
+    await invoke('usuarios:alterar-status', { id: u.id, ativo: !u.ativo })
+    loadUsuarios()
+  }
+
+  async function deletarUsuario(u: Usuario) {
+    if (!confirm(`Tem certeza que deseja excluir o usuário ${u.nome}?`)) return
+    const res = await invoke<{ sucesso: boolean; erro?: string }>('usuarios:deletar', { id: u.id })
+    if (res?.sucesso) {
+      loadUsuarios()
+    } else {
+      alert(res?.erro || 'Erro ao deletar usuário.')
+    }
+  }
+
+  async function criarBackup() {
+    const pasta = await invoke<string | null>('backup:escolher-pasta')
+    if (!pasta) return
+    const res = await invoke<{ sucesso: boolean; caminho?: string; erro?: string }>('backup:criar', { pastaDestino: pasta })
+    alert(res.sucesso ? `Backup salvo em:\n${res.caminho}` : `Erro: ${res.erro}`)
+  }
+
+  async function restaurarBackup() {
+    const arquivo = await invoke<string | null>('backup:escolher-arquivo')
+    if (!arquivo) return
+    const res = await invoke<{ sucesso: boolean; erro?: string }>('backup:restaurar', { arquivoBackup: arquivo })
+    if (res.sucesso) {
+      alert('Backup restaurado com sucesso! O aplicativo será recarregado.')
+      window.location.reload()
+    } else {
+      alert(`Erro ao restaurar: ${res.erro}`)
+    }
+  }
+
+  async function seedDatabase() {
+    if (!confirm('ATENÇÃO: ISSO IRÁ APAGAR TODOS OS DADOS ATUAIS (EXCETO USUÁRIOS) E INSERIR DADOS DE TESTE. Tem certeza?')) return
+    const res = await invoke<{ sucesso: boolean; erro?: string }>('dev:seed-database')
+    if (res?.sucesso) {
+      alert('Dados de teste gerados com sucesso! O sistema será recarregado.')
+      window.location.reload()
+    } else {
+      alert(`Erro ou indisponível: ${res?.erro || 'Módulo dev'}`)
+    }
+  }
+
+  const tabs = [
+    { id: 'usuarios' as const, label: 'Usuários', icon: <Users size={16} /> },
+    { id: 'audit' as const, label: 'Log de Auditoria', icon: <ScrollText size={16} /> },
+    { id: 'backup' as const, label: 'Backup', icon: <HardDrive size={16} /> },
+    { id: 'configs' as const, label: 'Configurações', icon: <Shield size={16} /> },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-2xl font-bold text-text-primary flex items-center gap-2"><Shield size={24} className="text-accent-light" /> Administração</h1><p className="text-text-secondary text-sm mt-1">Gerenciamento do sistema</p></div>
+
+      <div className="flex gap-2 border-b border-border pb-0">
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? 'border-accent text-accent-light' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>{t.icon}{t.label}</button>
+        ))}
+      </div>
+
+      {/* Usuários */}
+      {tab === 'usuarios' && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'caixa' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-white rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
+          </div>
+          <div className="bg-bg-card border border-border rounded-xl overflow-hidden">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-border bg-bg-sidebar">
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Nome</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Login</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Perfil</th>
+                <th className="text-center px-4 py-3 text-text-secondary font-medium">Status</th>
+                <th className="text-center px-4 py-3 text-text-secondary font-medium">Ações</th>
+              </tr></thead>
+              <tbody className="divide-y divide-border/50">
+                {usuarios.map(u => (
+                  <tr key={u.id} className="hover:bg-bg-hover/50">
+                    <td className="px-4 py-3 font-medium text-text-primary">{u.nome}</td>
+                    <td className="px-4 py-3 text-text-secondary font-mono text-xs">{u.login}</td>
+                    <td className="px-4 py-3 text-text-secondary">{PERFIL_LABELS[u.perfil] || u.perfil}</td>
+                    <td className="px-4 py-3 text-center"><span className={`text-xs px-2 py-0.5 rounded-full ${u.ativo ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>{u.ativo ? 'Ativo' : 'Bloqueado'}</span></td>
+                    <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
+                      <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, login: u.login, senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
+                      <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
+                      <button onClick={async () => { const s = prompt('Nova senha:'); if (s) { await invoke('usuarios:redefinir-senha', { id: u.id, novaSenha: s }); alert('Senha redefinida!') } }} title="Redefinir Senha" className="text-text-muted hover:text-warning"><KeyRound size={16} /></button>
+                      {podeDeletar && u.id !== usuarioLogado?.id && u.login !== 'admin' && (
+                        <button onClick={() => deletarUsuario(u)} title="Excluir Usuário" className="text-text-muted hover:text-danger"><Trash2 size={16} /></button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Audit Log */}
+      {tab === 'audit' && (
+        <div className="bg-bg-card border border-border rounded-xl overflow-hidden max-h-[60vh] overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-bg-sidebar"><tr className="border-b border-border">
+              <th className="text-left px-4 py-3 text-text-secondary font-medium">Data/Hora</th>
+              <th className="text-left px-4 py-3 text-text-secondary font-medium">Usuário</th>
+              <th className="text-left px-4 py-3 text-text-secondary font-medium">Ação</th>
+              <th className="text-left px-4 py-3 text-text-secondary font-medium">Módulo</th>
+              <th className="text-left px-4 py-3 text-text-secondary font-medium">Descrição</th>
+            </tr></thead>
+            <tbody className="divide-y divide-border/50">
+              {auditLog.map(a => (
+                <tr key={a.id} className="hover:bg-bg-hover/50">
+                  <td className="px-4 py-2 text-text-muted text-xs">{formatarDataHora(a.data_hora)}</td>
+                  <td className="px-4 py-2 text-text-secondary text-xs">{a.usuario_nome || '—'}</td>
+                  <td className="px-4 py-2"><span className="text-xs px-2 py-0.5 rounded bg-accent/10 text-accent-light font-mono">{a.acao}</span></td>
+                  <td className="px-4 py-2 text-text-secondary text-xs">{a.modulo || '—'}</td>
+                  <td className="px-4 py-2 text-text-secondary text-xs">{a.descricao || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Backup */}
+      {tab === 'backup' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+            <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Manual</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do banco de dados em uma pasta segura (HD externo, pen drive, etc)</p></div>
+            <button onClick={criarBackup} className="w-full h-12 bg-accent hover:bg-accent-hover text-white rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
+            <p className="text-xs text-text-muted text-center">O backup contém todos os dados: produtos, vendas, clientes, estoque e configurações.</p>
+          </div>
+          
+          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+            <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Backup</h3><p className="text-sm text-text-secondary mt-1">Atenção: Restaurar um backup substituirá TODOS os dados atuais.</p></div>
+            <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-white rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
+            <p className="text-xs text-text-muted text-center">Recomendado apenas em caso de perda de dados ou migração.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Configurações */}
+      {tab === 'configs' && (
+        <div className="space-y-6 max-w-2xl">
+          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+            <h3 className="text-lg font-bold text-text-primary mb-4">Dados da Loja</h3>
+            <div className="space-y-4">
+              <div><label className="block text-sm font-medium text-text-secondary mb-1">Nome da Loja</label><input value={configs.nome_loja} onChange={e => setConfigs({ ...configs, nome_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
+              <div><label className="block text-sm font-medium text-text-secondary mb-1">CNPJ</label><input value={configs.cnpj_loja} onChange={e => setConfigs({ ...configs, cnpj_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
+              <div><label className="block text-sm font-medium text-text-secondary mb-1">Telefone / Contato</label><input value={configs.telefone_loja} onChange={e => setConfigs({ ...configs, telefone_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
+              <div><label className="block text-sm font-medium text-text-secondary mb-1">Endereço Completo</label><input value={configs.endereco_loja} onChange={e => setConfigs({ ...configs, endereco_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
+            </div>
+            <button onClick={salvarConfigs} className="w-full h-11 bg-success hover:bg-success/80 text-white rounded-lg font-medium transition-colors">Salvar Configurações</button>
+          </div>
+
+          {/* Dev Mode - Seed Database */}
+          <div className="bg-danger/5 border border-danger/20 rounded-xl p-6 space-y-4">
+            <h3 className="text-lg font-bold text-danger">Ferramentas de Desenvolvimento</h3>
+            <p className="text-sm text-text-secondary">Popule o banco de dados com dados falsos (Mock) para testar os gráficos, relatórios e páginas. <strong>Atenção: Todos os dados atuais serão apagados!</strong></p>
+            <button onClick={seedDatabase} className="w-full h-11 bg-danger hover:bg-danger/80 text-white rounded-lg font-medium transition-colors">
+              Preencher Banco com Mock Data (Reset)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal novo usuário */}
+      {showForm && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-bg-card border border-border rounded-2xl p-6 w-full max-w-md animate-fade-in">
+            <div className="flex items-center justify-between mb-6"><h3 className="text-lg font-bold text-text-primary">{editingUserId ? 'Editar Usuário' : 'Novo Usuário'}</h3><button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="text-text-muted hover:text-text-primary"><X size={20} /></button></div>
+            <div className="space-y-4">
+              <div><label className="block text-xs font-medium text-text-secondary mb-1">Nome *</label><input value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              {!editingUserId && (
+                <div><label className="block text-xs font-medium text-text-secondary mb-1">Senha *</label><input type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              )}
+              <div><label className="block text-xs font-medium text-text-secondary mb-1">Perfil *</label>
+                <select value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
+                  <option value="caixa">Operador de Caixa</option><option value="estoquista">Estoquista</option><option value="gerente">Gerente</option><option value="admin">Administrador</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="flex-1 h-10 border border-border text-text-secondary rounded-xl hover:bg-bg-hover text-sm">Cancelar</button>
+              <button onClick={salvarUsuario} className="flex-1 h-10 bg-accent hover:bg-accent-hover text-white rounded-xl text-sm font-medium">{editingUserId ? 'Salvar Alterações' : 'Criar Usuário'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
