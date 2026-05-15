@@ -5,19 +5,37 @@
 // Mude para TRUE para forçar o uso do mock data mesmo no Electron
 const FORCE_TEST_MODE = false 
 
-const isElectron = typeof window !== 'undefined' && window.electronAPI !== undefined
+import { logger } from './logger'
+
+// Verifica se está rodando dentro do Electron (avaliado a cada chamada)
+function checkIsElectron(): boolean {
+  return typeof window !== 'undefined' && 
+         (window as any).electronAPI !== undefined &&
+         typeof (window as any).electronAPI.invoke === 'function'
+}
 
 export async function invoke<T = unknown>(canal: string, dados?: any): Promise<T> {
+  const isElectron = checkIsElectron()
+  
+  logger.info('IPC', `Chamando: ${canal} | Electron: ${isElectron}`, dados)
+  
   if (isElectron && !FORCE_TEST_MODE) {
-    return window.electronAPI.invoke(canal, dados) as Promise<T>
+    try {
+      const res = await (window as any).electronAPI.invoke(canal, dados)
+      logger.info('IPC', `Sucesso: ${canal}`, res)
+      return res as T
+    } catch (err) {
+      logger.error('IPC', `Erro em ${canal}`, err)
+      throw err
+    }
   }
+  
   // Mock para desenvolvimento no navegador sem Electron
-  console.warn(`[Mock IPC] ${canal}`, dados)
-  
-  // Pequeno delay para simular rede/banco
+  logger.warn('IPC', `Mock Mode ativo: ${canal}`, dados)
   await new Promise(r => setTimeout(r, 100))
-  
-  return mockHandler(canal, dados) as T
+  const res = mockHandler(canal, dados)
+  logger.info('IPC', `Mock Resposta: ${canal}`, res)
+  return res as T
 }
 
 // ─── Estado do Mock em Memória (Stateful Mock) ───────────────────────────────
@@ -28,19 +46,68 @@ const mockDB = {
     { id: 1, nome: 'Admin (Mock)', login: 'admin', perfil: 'admin', ativo: 1, criado_em: new Date().toISOString() }
   ],
   produtos: [
-    { id: 1, nome: 'Camiseta Básica P', sku: 'CB-001', preco_venda: 50, preco_custo: 20, estoque_atual: 45, estoque_minimo: 10, ativo: 1 },
-    { id: 2, nome: 'Calça Jeans M', sku: 'CJ-002', preco_venda: 150, preco_custo: 80, estoque_atual: 32, estoque_minimo: 15, ativo: 1 },
+    { id: 1, codigo_barras: '789123456001', nome: 'Camiseta Básica P', sku: 'CB-001', preco_venda: 50, preco_custo: 20, estoque_atual: 45, estoque_minimo: 10, estoque_alerta: 15, cor: 'Branco', tamanho: 'P', categoria: 'Básicos', ativo: 1 },
+    { id: 2, codigo_barras: '789123456002', nome: 'Calça Jeans M', sku: 'CJ-002', preco_venda: 150, preco_custo: 80, estoque_atual: 12, estoque_minimo: 15, estoque_alerta: 20, cor: 'Azul', tamanho: 'M', categoria: 'Jeans', ativo: 1 },
+    { id: 3, codigo_barras: '789123456003', nome: 'Saia Midi Floral', sku: 'SM-003', preco_venda: 89, preco_custo: 35, estoque_atual: 8, estoque_minimo: 5, estoque_alerta: 10, cor: 'Estampado', tamanho: 'G', categoria: 'Saias', ativo: 1 },
+    { id: 4, codigo_barras: '789123456004', nome: 'Vestido Curto Verão', sku: 'VC-004', preco_venda: 120, preco_custo: 55, estoque_atual: 25, estoque_minimo: 8, estoque_alerta: 12, cor: 'Amarelo', tamanho: 'M', categoria: 'Vestidos', ativo: 1 },
+    { id: 5, codigo_barras: '789123456005', nome: 'Blusa Gola Alta', sku: 'BG-005', preco_venda: 45, preco_custo: 18, estoque_atual: 3, estoque_minimo: 10, estoque_alerta: 15, cor: 'Preto', tamanho: 'P', categoria: 'Blusas', ativo: 1 },
+    { id: 6, codigo_barras: '789123456006', nome: 'Jaqueta Couro Eco', sku: 'JC-006', preco_venda: 250, preco_custo: 110, estoque_atual: 15, estoque_minimo: 5, estoque_alerta: 8, cor: 'Marrom', tamanho: 'G', categoria: 'Casacos', ativo: 1 },
+    { id: 7, codigo_barras: '789123456007', nome: 'Shorts Alfaiataria', sku: 'SA-007', preco_venda: 75, preco_custo: 30, estoque_atual: 40, estoque_minimo: 12, estoque_alerta: 18, cor: 'Bege', tamanho: 'M', categoria: 'Shorts', ativo: 1 },
+    { id: 8, codigo_barras: '789123456008', nome: 'Regata Silk', sku: 'RS-008', preco_venda: 35, preco_custo: 12, estoque_atual: 60, estoque_minimo: 20, estoque_alerta: 30, cor: 'Cinza', tamanho: 'G', categoria: 'Básicos', ativo: 1 },
+    { id: 9, codigo_barras: '789123456009', nome: 'Cardigan Tricô', sku: 'CT-009', preco_venda: 110, preco_custo: 48, estoque_atual: 7, estoque_minimo: 10, estoque_alerta: 15, cor: 'Vinho', tamanho: 'M', categoria: 'Casacos', ativo: 1 },
+    { id: 10, codigo_barras: '789123456010', nome: 'Calça Pantalona', sku: 'CP-010', preco_venda: 180, preco_custo: 75, estoque_atual: 22, estoque_minimo: 10, estoque_alerta: 15, cor: 'Verde', tamanho: 'G', categoria: 'Calças', ativo: 1 },
+    { id: 11, codigo_barras: '789123456011', nome: 'Camisa Linho', sku: 'CL-011', preco_venda: 140, preco_custo: 62, estoque_atual: 18, estoque_minimo: 8, estoque_alerta: 12, cor: 'Cru', tamanho: 'M', categoria: 'Camisas', ativo: 1 },
+    { id: 12, codigo_barras: '789123456012', nome: 'Top Cropped', sku: 'TC-012', preco_venda: 30, preco_custo: 10, estoque_atual: 55, estoque_minimo: 15, estoque_alerta: 25, cor: 'Rosa', tamanho: 'P', categoria: 'Tops', ativo: 1 },
+    { id: 13, codigo_barras: '789123456013', nome: 'Macacão Longo', sku: 'ML-013', preco_venda: 210, preco_custo: 95, estoque_atual: 4, estoque_minimo: 5, estoque_alerta: 10, cor: 'Preto', tamanho: 'G', categoria: 'Macacões', ativo: 1 },
+    { id: 14, codigo_barras: '789123456014', nome: 'Body Renda', sku: 'BR-014', preco_venda: 85, preco_custo: 32, estoque_atual: 30, estoque_minimo: 10, estoque_alerta: 15, cor: 'Branco', tamanho: 'M', categoria: 'Moda Íntima', ativo: 1 },
+    { id: 15, codigo_barras: '789123456015', nome: 'T-Shirt Estampada', sku: 'TE-015', preco_venda: 55, preco_custo: 22, estoque_atual: 10, estoque_minimo: 15, estoque_alerta: 20, cor: 'Azul Marinho', tamanho: 'P', categoria: 'Básicos', ativo: 1 },
+    { id: 16, codigo_barras: '789123456016', nome: 'Bermuda Sarja', sku: 'BS-016', preco_venda: 95, preco_custo: 40, estoque_atual: 28, estoque_minimo: 12, estoque_alerta: 18, cor: 'Caqui', tamanho: '42', categoria: 'Bermudas', ativo: 1 },
+    { id: 17, codigo_barras: '789123456017', nome: 'Suéter Gola V', sku: 'SG-017', preco_venda: 130, preco_custo: 58, estoque_atual: 5, estoque_minimo: 10, estoque_alerta: 15, cor: 'Cinza Mescla', tamanho: 'G', categoria: 'Casacos', ativo: 1 },
+    { id: 18, codigo_barras: '789123456018', nome: 'Saia Plissada', sku: 'SP-018', preco_venda: 115, preco_custo: 50, estoque_atual: 14, estoque_minimo: 8, estoque_alerta: 12, cor: 'Coral', tamanho: 'M', categoria: 'Saias', ativo: 1 },
+    { id: 19, codigo_barras: '789123456019', nome: 'Colete Puffer', sku: 'CP-019', preco_venda: 160, preco_custo: 72, estoque_atual: 9, estoque_minimo: 6, estoque_alerta: 10, cor: 'Preto', tamanho: 'M', categoria: 'Casacos', ativo: 1 },
+    { id: 20, codigo_barras: '789123456020', nome: 'Legging Fitness', sku: 'LF-020', preco_venda: 70, preco_custo: 28, estoque_atual: 42, estoque_minimo: 20, estoque_alerta: 30, cor: 'Grafite', tamanho: 'G', categoria: 'Fitness', ativo: 1 },
+    { id: 21, codigo_barras: '789123456021', nome: 'Top Fitness', sku: 'TF-021', preco_venda: 40, preco_custo: 15, estoque_atual: 38, estoque_minimo: 15, estoque_alerta: 25, cor: 'Azul Royal', tamanho: 'M', categoria: 'Fitness', ativo: 1 },
+    { id: 22, codigo_barras: '789123456022', nome: 'Blazer Estruturado', sku: 'BE-022', preco_venda: 280, preco_custo: 130, estoque_atual: 6, estoque_minimo: 5, estoque_alerta: 10, cor: 'Nude', tamanho: 'P', categoria: 'Blazers', ativo: 1 },
+    { id: 23, codigo_barras: '789123456023', nome: 'Camiseta Longline', sku: 'CL-023', preco_venda: 65, preco_custo: 25, estoque_atual: 20, estoque_minimo: 15, estoque_alerta: 22, cor: 'Off-White', tamanho: 'G', categoria: 'Básicos', ativo: 1 },
+    { id: 24, codigo_barras: '789123456024', nome: 'Calça Cargo', sku: 'CC-024', preco_venda: 195, preco_custo: 85, estoque_atual: 11, estoque_minimo: 8, estoque_alerta: 14, cor: 'Oliva', tamanho: 'M', categoria: 'Calças', ativo: 1 },
+    { id: 25, codigo_barras: '789123456025', nome: 'Vestido Longo Boho', sku: 'VL-025', preco_venda: 230, preco_custo: 105, estoque_atual: 3, estoque_minimo: 5, estoque_alerta: 8, cor: 'Terra', tamanho: 'U', categoria: 'Vestidos', ativo: 1 },
+    { id: 26, codigo_barras: '789123456026', nome: 'Camisa Xadrez', sku: 'CX-026', preco_venda: 125, preco_custo: 52, estoque_atual: 16, estoque_minimo: 10, estoque_alerta: 15, cor: 'Vermelho/Preto', tamanho: 'G', categoria: 'Camisas', ativo: 1 },
+    { id: 27, codigo_barras: '789123456027', nome: 'Shorts Jeans Destroyed', sku: 'SJ-027', preco_venda: 85, preco_custo: 38, estoque_atual: 24, estoque_minimo: 12, estoque_alerta: 20, cor: 'Celeste', tamanho: '38', categoria: 'Jeans', ativo: 1 },
+    { id: 28, codigo_barras: '789123456028', nome: 'Kimono Estampado', sku: 'KE-028', preco_venda: 95, preco_custo: 42, estoque_atual: 13, estoque_minimo: 6, estoque_alerta: 10, cor: 'Multicolor', tamanho: 'U', categoria: 'Acessórios', ativo: 1 },
+    { id: 29, codigo_barras: '789123456029', nome: 'Blusa Crepe', sku: 'BC-029', preco_venda: 78, preco_custo: 30, estoque_atual: 19, estoque_minimo: 12, estoque_alerta: 18, cor: 'Lilás', tamanho: 'P', categoria: 'Blusas', ativo: 1 },
+    { id: 30, codigo_barras: '789123456030', nome: 'Pantacourt Listrada', sku: 'PL-030', preco_venda: 145, preco_custo: 65, estoque_atual: 7, estoque_minimo: 8, estoque_alerta: 12, cor: 'P&B', tamanho: 'M', categoria: 'Calças', ativo: 1 },
+    { id: 31, codigo_barras: '789123456031', nome: 'Jaqueta Bomber', sku: 'JB-031', preco_venda: 190, preco_custo: 82, estoque_atual: 10, estoque_minimo: 5, estoque_alerta: 10, cor: 'Satin Rose', tamanho: 'G', categoria: 'Casacos', ativo: 1 },
+    { id: 32, codigo_barras: '789123456032', nome: 'Regata Cetim', sku: 'RC-032', preco_venda: 58, preco_custo: 22, estoque_atual: 26, estoque_minimo: 15, estoque_alerta: 22, cor: 'Champagne', tamanho: 'M', categoria: 'Blusas', ativo: 1 },
+    { id: 33, codigo_barras: '789123456033', nome: 'Moletom Canguru', sku: 'MC-033', preco_venda: 165, preco_custo: 75, estoque_atual: 33, estoque_minimo: 10, estoque_alerta: 18, cor: 'Chumbo', tamanho: 'GG', categoria: 'Casacos', ativo: 1 },
+    { id: 34, codigo_barras: '789123456034', nome: 'Calça Clochard', sku: 'CC-034', preco_venda: 175, preco_custo: 78, estoque_atual: 8, estoque_minimo: 8, estoque_alerta: 12, cor: 'Caramelo', tamanho: 'P', categoria: 'Calças', ativo: 1 },
+    { id: 35, codigo_barras: '789123456035', nome: 'Tricô Oversized', sku: 'TO-035', preco_venda: 215, preco_custo: 98, estoque_atual: 4, estoque_minimo: 5, estoque_alerta: 8, cor: 'Mostarda', tamanho: 'U', categoria: 'Casacos', ativo: 1 },
+    { id: 36, codigo_barras: '789123456036', nome: 'Blusa Ciganinha', sku: 'BC-036', preco_venda: 68, preco_custo: 25, estoque_atual: 21, estoque_minimo: 10, estoque_alerta: 15, cor: 'Azul Bebê', tamanho: 'M', categoria: 'Blusas', ativo: 1 },
+    { id: 37, codigo_barras: '789123456037', nome: 'Saia Lápis', sku: 'SL-037', preco_venda: 98, preco_custo: 42, estoque_atual: 12, estoque_minimo: 10, estoque_alerta: 15, cor: 'Bordô', tamanho: 'M', categoria: 'Saias', ativo: 1 },
+    { id: 38, codigo_barras: '789123456038', nome: 'Biquíni Ripple', sku: 'BR-038', preco_venda: 135, preco_custo: 60, estoque_atual: 17, estoque_minimo: 8, estoque_alerta: 14, cor: 'Turquesa', tamanho: 'G', categoria: 'Moda Praia', ativo: 1 },
+    { id: 39, codigo_barras: '789123456039', nome: 'Saída de Praia', sku: 'SP-039', preco_venda: 75, preco_custo: 32, estoque_atual: 11, estoque_minimo: 5, estoque_alerta: 10, cor: 'Branco', tamanho: 'U', categoria: 'Moda Praia', ativo: 1 },
+    { id: 40, codigo_barras: '789123456040', nome: 'Blusa Canelada', sku: 'BC-040', preco_venda: 48, preco_custo: 18, estoque_atual: 50, estoque_minimo: 20, estoque_alerta: 35, cor: 'Terracota', tamanho: 'P', categoria: 'Básicos', ativo: 1 },
+    { id: 41, codigo_barras: '789123456041', nome: 'Macacão Pantacourt', sku: 'MP-041', preco_venda: 185, preco_custo: 82, estoque_atual: 6, estoque_minimo: 5, estoque_alerta: 8, cor: 'Azul Petróleo', tamanho: 'M', categoria: 'Macacões', ativo: 1 },
+    { id: 42, codigo_barras: '789123456042', nome: 'Parka Militar', sku: 'PM-042', preco_venda: 260, preco_custo: 115, estoque_atual: 8, estoque_minimo: 5, estoque_alerta: 10, cor: 'Verde Musgo', tamanho: 'G', categoria: 'Casacos', ativo: 1 },
+    { id: 43, codigo_barras: '789123456043', nome: 'Top Transpassado', sku: 'TT-043', preco_venda: 45, preco_custo: 16, estoque_atual: 35, estoque_minimo: 15, estoque_alerta: 25, cor: 'Fúcsia', tamanho: 'P', categoria: 'Tops', ativo: 1 },
+    { id: 44, codigo_barras: '789123456044', nome: 'Calça Slouchy', sku: 'CS-044', preco_venda: 205, preco_custo: 90, estoque_atual: 9, estoque_minimo: 6, estoque_alerta: 12, cor: 'Jeans Claro', tamanho: '40', categoria: 'Jeans', ativo: 1 },
+    { id: 45, codigo_barras: '789123456045', nome: 'Chemise Linho', sku: 'CL-045', preco_venda: 195, preco_custo: 85, estoque_atual: 5, estoque_minimo: 8, estoque_alerta: 12, cor: 'Areia', tamanho: 'G', categoria: 'Vestidos', ativo: 1 },
+    { id: 46, codigo_barras: '789123456046', nome: 'Camiseta Dry Fit', sku: 'CD-046', preco_venda: 75, preco_custo: 30, estoque_atual: 27, estoque_minimo: 15, estoque_alerta: 22, cor: 'Limão', tamanho: 'M', categoria: 'Fitness', ativo: 1 },
+    { id: 47, codigo_barras: '789123456047', nome: 'Bermuda Ciclista', sku: 'BC-047', preco_venda: 55, preco_custo: 22, estoque_atual: 19, estoque_minimo: 10, estoque_alerta: 15, cor: 'Roxo', tamanho: 'G', categoria: 'Fitness', ativo: 1 },
+    { id: 48, codigo_barras: '789123456048', nome: 'Blusa Ombro a Ombro', sku: 'BO-048', preco_venda: 82, preco_custo: 35, estoque_atual: 14, estoque_minimo: 8, estoque_alerta: 12, cor: 'Amarelo Pastel', tamanho: 'M', categoria: 'Blusas', ativo: 1 },
+    { id: 49, codigo_barras: '789123456049', nome: 'Saia de Couro', sku: 'SC-049', preco_venda: 170, preco_custo: 78, estoque_atual: 2, estoque_minimo: 5, estoque_alerta: 8, cor: 'Vinho', tamanho: 'P', categoria: 'Saias', ativo: 1 },
+    { id: 50, codigo_barras: '789123456050', nome: 'Vestido Envelope', sku: 'VE-050', preco_venda: 155, preco_custo: 68, estoque_atual: 12, estoque_minimo: 10, estoque_alerta: 15, cor: 'Verde Bandeira', tamanho: 'G', categoria: 'Vestidos', ativo: 1 },
   ],
   clientes: [
     { id: 1, nome: 'Cliente VIP', telefone: '(11) 98888-8888', saldo_vale_troca: 100 },
     { id: 2, nome: 'Cliente Comum', telefone: '(11) 97777-7777', saldo_vale_troca: 0 },
   ],
   fornecedores: [
-    { id: 1, nome: 'Fornecedor Alpha', cnpj: '11.111.111/0001-11', ativo: 1 },
+    { id: 1, codigo_barras: '789123456001', nome: 'Fornecedor Alpha', cnpj: '11.111.111/0001-11', ativo: 1 },
   ],
   caixa: null as any,
   vendas: [] as any[],
-  auditLog: [] as any[]
+  auditLog: [] as any[],
+  movimentacoes: [] as any[]
 }
 
 function mockHandler(canal: string, dados?: any): unknown {
@@ -57,10 +124,19 @@ function mockHandler(canal: string, dados?: any): unknown {
       return { sucesso: false, mensagem: 'Usuário ou senha inválidos' }
     // Produtos
     case 'produtos:listar':
+      return [...mockDB.produtos]
     case 'produtos:buscar':
+      if (dados?.termo) {
+        const t = String(dados.termo).toLowerCase()
+        return mockDB.produtos.filter(p => 
+          p.nome.toLowerCase().includes(t) || 
+          p.sku.toLowerCase().includes(t) || 
+          (p.codigo_barras && String(p.codigo_barras).toLowerCase().includes(t))
+        )
+      }
       return [...mockDB.produtos]
     case 'produtos:buscar-barras':
-      return mockDB.produtos[0]
+      return mockDB.produtos.find(p => p.codigo_barras === dados?.codigo) || null
     case 'produtos:criar':
       const np = { id: Date.now(), ...dados, ativo: 1 }
       mockDB.produtos.push(np)
@@ -107,15 +183,50 @@ function mockHandler(canal: string, dados?: any): unknown {
       return { sucesso: true, diferenca: 0 }
     case 'caixa:sangria':
     case 'caixa:suprimento':
+      mockDB.movimentacoes.push({
+        id: Date.now(),
+        tipo: canal === 'caixa:sangria' ? 'sangria' : 'suprimento',
+        valor: dados.valor,
+        motivo: dados.motivo,
+        data_hora: new Date().toISOString()
+      })
       return { sucesso: true }
     
-    case 'vendas:criar':
+    case 'caixa:resumo': {
+      const hoje = new Date().toISOString().split('T')[0]
+      const vendasHoje = mockDB.vendas.filter((v: any) => v.data_hora.startsWith(hoje) && v.status !== 'cancelada')
+      const movHoje = mockDB.movimentacoes.filter((m: any) => m.data_hora.startsWith(hoje))
+      
+      const totalVendasDinheiro = vendasHoje.reduce((s: number, v: any) => {
+        const pagDinheiro = v.pagamentos?.find((p: any) => p.forma === 'dinheiro')
+        return s + (pagDinheiro ? pagDinheiro.valor : 0)
+      }, 0)
+      
+      const totalSuprimentos = movHoje.filter((m: any) => m.tipo === 'suprimento').reduce((s: number, m: any) => s + m.valor, 0)
+      const totalSangrias = movHoje.filter((m: any) => m.tipo === 'sangria').reduce((s: number, m: any) => s + m.valor, 0)
+      const fundoInicial = mockDB.caixa?.fundo_troco || 0
+      
+      const saldoDinheiro = fundoInicial + totalVendasDinheiro + totalSuprimentos - totalSangrias
+      
+      return {
+        fundo_inicial: fundoInicial,
+        vendas_dinheiro: totalVendasDinheiro,
+        suprimentos: totalSuprimentos,
+        sangrias: totalSangrias,
+        saldo_dinheiro: saldoDinheiro,
+        vendas_total: vendasHoje.reduce((s: number, v: any) => s + v.total, 0)
+      }
+    }
+    
+    case 'vendas:criar': {
+      const totalVenda = dados.total || (dados.pagamentos?.reduce((s: number, p: any) => s + p.valor, 0)) || 0
       const nVenda = {
         id: Date.now(), numero: `VND-${Math.floor(Math.random() * 10000)}`, data_hora: new Date().toISOString(),
-        ...dados, status: 'concluida'
+        ...dados, total: totalVenda, status: 'concluida'
       }
       mockDB.vendas.push(nVenda)
       return { sucesso: true, numero: nVenda.numero, vendaId: nVenda.id }
+    }
     case 'vendas:listar-hoje':
       return [...mockDB.vendas]
     case 'vendas:buscar':
@@ -128,12 +239,44 @@ function mockHandler(canal: string, dados?: any): unknown {
       return mockDB.vendas.map((v: any) => ({ ...v, operador_nome: 'Admin (Mock)' }))
 
     // Dashboard e Config
-    case 'dashboard:kpis':
-      return { vendas_dia: mockDB.vendas.length, valor_dia: mockDB.vendas.reduce((s: number, v: any) => s + v.total, 0), ticket_medio: 150, estoque_critico: 0, caixa_aberto: !!mockDB.caixa }
-    case 'dashboard:vendas-30-dias':
-      return Array.from({ length: 30 }, (_, i) => ({ data: `2026-04-${String(i + 1).padStart(2, '0')}`, total: Math.floor(Math.random() * 15) + 5, valor: Math.floor(Math.random() * 3000) + 500 }))
-    case 'dashboard:top-produtos':
-      return mockDB.produtos.map(p => ({ nome: p.nome, sku: p.sku, total_vendido: 10, total_valor: 500 }))
+    case 'dashboard:kpis': {
+      const hoje = new Date().toISOString().split('T')[0]
+      const vendasHoje = mockDB.vendas.filter((v: any) => v.data_hora.startsWith(hoje) && v.status !== 'cancelada')
+      const totalValor = vendasHoje.reduce((s: number, v: any) => s + v.total, 0)
+      const ticketMedio = vendasHoje.length > 0 ? totalValor / vendasHoje.length : 0
+      const estoqueCritico = mockDB.produtos.filter(p => p.estoque_atual <= p.estoque_minimo).length
+      
+      return { 
+        vendas_dia: vendasHoje.length, 
+        valor_dia: totalValor, 
+        ticket_medio: ticketMedio, 
+        estoque_critico: estoqueCritico, 
+        caixa_aberto: !!mockDB.caixa 
+      }
+    }
+    case 'dashboard:vendas-30-dias': {
+      const result = []
+      const hj = new Date()
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date()
+        d.setDate(hj.getDate() - i)
+        const dataStr = d.toISOString().split('T')[0]
+        result.push({ 
+          data: dataStr, 
+          total: Math.floor(Math.random() * 10) + 2, 
+          valor: Math.floor(Math.random() * 2000) + 300 
+        })
+      }
+      return result
+    }
+    case 'dashboard:top-produtos': {
+      return mockDB.produtos.slice(0, 5).map((p, i) => ({ 
+        nome: p.nome, 
+        sku: p.sku, 
+        total_vendido: 45 - (i * 5) + Math.floor(Math.random() * 5), 
+        total_valor: (45 - (i * 5)) * p.preco_venda 
+      }))
+    }
     case 'relatorios:estoque':
       return mockDB.produtos.map(p => ({ ...p, valor_custo: p.preco_custo * p.estoque_atual, valor_venda: p.preco_venda * p.estoque_atual }))
     case 'relatorios:fluxo-caixa':
@@ -158,6 +301,18 @@ function mockHandler(canal: string, dados?: any): unknown {
 
     case 'audit:listar':
       return [...mockDB.auditLog]
+    
+    case 'estoque:movimentar': {
+      const prod = mockDB.produtos.find(p => p.id === dados?.produto_id)
+      if (!prod) return { sucesso: false, erro: 'Produto não encontrado no mock' }
+      const qtd = Number(dados?.quantidade || 0)
+      if (dados?.tipo === 'entrada') prod.estoque_atual += qtd
+      else if (dados?.tipo === 'saida') prod.estoque_atual -= qtd
+      else if (dados?.tipo === 'ajuste') prod.estoque_atual = qtd
+      return { sucesso: true, saldo_posterior: prod.estoque_atual }
+    }
+    case 'estoque:historico':
+      return []
     
     default:
       console.warn(`Nenhum mock definido para ${canal}`)

@@ -9,7 +9,8 @@ const fs = require('fs')
 const db = require('./database.cjs')
 const mockSeeder = require('./mock-seeder.cjs')
 
-const isDev = process.env.VITE_DEV_SERVER_URL !== undefined
+const isDev = !!(process.env.VITE_DEV_SERVER_URL) || process.argv.includes('--dev')
+const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'
 
 let mainWindow = null
 
@@ -25,17 +26,19 @@ function createWindow() {
     icon: path.join(__dirname, '../public/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,      // Segurança: isola o contexto
-      nodeIntegration: false,      // Segurança: sem Node direto no renderer
+      contextIsolation: true,
+      nodeIntegration: false,
       sandbox: false,
       webSecurity: true,
     },
   })
 
+  console.log('[APP] isDev:', isDev, '| URL:', devServerUrl)
+
   // Carrega a URL de dev ou o build estático
   if (isDev) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
-    // mainWindow.webContents.openDevTools()
+    mainWindow.loadURL(devServerUrl)
+    mainWindow.webContents.openDevTools({ mode: 'detach' })
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
   }

@@ -1,21 +1,13 @@
 // ERP Lollipop — DB Handlers (Produtos, Clientes, Fornecedores, Estoque, Caixa, Vendas, Relatórios)
 // Este arquivo é carregado pelo database.cjs — compartilha a mesma instância do banco
 
-const Database = require('better-sqlite3')
-const path = require('path')
-const { app } = require('electron')
+// Reutiliza a instância do banco já inicializada pelo database.cjs
+// Isso garante que tanto em dev (data/lollipop-dev.db) quanto em produção
+// estamos sempre conectados ao banco correto.
+const { getDb } = require('./database.cjs')
 
-function getDb() {
-  const dbPath = path.join(app.getPath('userData'), 'lollipop.db')
-  // Reutiliza a conexão existente — better-sqlite3 é síncrono e thread-safe
-  return new Database(dbPath, { readonly: false, fileMustExist: true })
-}
-
-// Usamos lazy connection para evitar problemas de ordem de inicialização
-let _db = null
 function db() {
-  if (!_db) _db = getDb()
-  return _db
+  return getDb()
 }
 
 // ─── Produtos ────────────────────────────────────────────────────────────────
@@ -45,9 +37,9 @@ function buscarPorBarras(codigo) {
 function criarProduto(dados) {
   try {
     const r = db().prepare(`
-      INSERT INTO produtos (sku, codigo_barras, nome, categoria, cor, tamanho, marca, fornecedor_id, preco_custo, preco_venda, estoque_atual, estoque_minimo)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_atual || 0, dados.estoque_minimo || 5)
+      INSERT INTO produtos (sku, codigo_barras, nome, categoria, cor, tamanho, marca, fornecedor_id, preco_custo, preco_venda, estoque_atual, estoque_minimo, estoque_alerta)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_atual || 0, dados.estoque_minimo || 5, dados.estoque_alerta || 10)
     return { sucesso: true, id: r.lastInsertRowid }
   } catch (err) {
     if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'SKU já existe' }
@@ -59,8 +51,8 @@ function atualizarProduto(id, dados) {
   try {
     db().prepare(`
       UPDATE produtos SET sku=?, codigo_barras=?, nome=?, categoria=?, cor=?, tamanho=?, marca=?,
-      fornecedor_id=?, preco_custo=?, preco_venda=?, estoque_minimo=?, ativo=? WHERE id=?
-    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_minimo, dados.ativo ? 1 : 0, id)
+      fornecedor_id=?, preco_custo=?, preco_venda=?, estoque_minimo=?, estoque_alerta=?, ativo=? WHERE id=?
+    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_minimo, dados.estoque_alerta, dados.ativo ? 1 : 0, id)
     return { sucesso: true }
   } catch (err) {
     return { sucesso: false, erro: err.message }
@@ -74,27 +66,36 @@ function produtosEstoqueMinimo() {
 // ─── Estoque ─────────────────────────────────────────────────────────────────
 
 function movimentarEstoque({ produto_id, tipo, quantidade, motivo, usuario_id, referencia_id }) {
-  const produto = db().prepare('SELECT estoque_atual FROM produtos WHERE id = ?').get(produto_id)
-  if (!produto) return { sucesso: false, erro: 'Produto não encontrado' }
+  try {
+    const produto = db().prepare('SELECT estoque_atual FROM produtos WHERE id = ?').get(produto_id)
+    if (!produto) return { sucesso: false, erro: 'Produto não encontrado' }
 
-  const saldo_anterior = produto.estoque_atual
-  let saldo_posterior = saldo_anterior
-  if (tipo === 'entrada') saldo_posterior += quantidade
-  else if (tipo === 'saida') saldo_posterior -= quantidade
-  else if (tipo === 'ajuste') saldo_posterior = quantidade // ajuste define o valor absoluto
-  else if (tipo === 'inventario') saldo_posterior = quantidade
+    const saldo_anterior = produto.estoque_atual
+    let saldo_posterior = saldo_anterior
+    
+    // Força quantidade a ser número por segurança
+    const qtd = Number(quantidade)
+    
+    if (tipo === 'entrada') saldo_posterior += qtd
+    else if (tipo === 'saida') saldo_posterior -= qtd
+    else if (tipo === 'ajuste') saldo_posterior = qtd
+    else if (tipo === 'inventario') saldo_posterior = qtd
 
-  if (saldo_posterior < 0) return { sucesso: false, erro: 'Estoque insuficiente' }
+    if (saldo_posterior < 0) return { sucesso: false, erro: 'Estoque insuficiente' }
 
-  const trx = db().transaction(() => {
+    // Executa as operações
     db().prepare('UPDATE produtos SET estoque_atual = ? WHERE id = ?').run(saldo_posterior, produto_id)
+    
     db().prepare(`
       INSERT INTO mov_estoque (produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id || null, usuario_id)
-  })
-  trx()
-  return { sucesso: true, saldo_posterior }
+    `).run(produto_id, tipo, qtd, saldo_anterior, saldo_posterior, motivo, referencia_id || null, usuario_id || 1)
+
+    return { sucesso: true, saldo_posterior }
+  } catch (err) {
+    console.error('[DB ERROR] movimentarEstoque:', err)
+    return { sucesso: false, erro: 'Falha no banco: ' + err.message }
+  }
 }
 
 function historicoEstoque(produtoId, limit = 50) {

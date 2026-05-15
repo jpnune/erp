@@ -52,7 +52,7 @@ export default function Sidebar() {
       {/* Logo */}
       <div className="flex items-center gap-3 px-5 py-6 border-b border-border">
         <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg shadow-accent/20">
-          <Candy size={22} className="text-white" />
+          <Candy size={22} className="text-text-primary" />
         </div>
         <div>
           <h1 className="text-lg font-bold gradient-text">Lollipop</h1>

@@ -34,7 +34,7 @@ export default function Login() {
           {/* Logo */}
           <div className="flex flex-col items-center mb-8">
             <div className="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center mb-4 shadow-lg shadow-accent/30 animate-pulse-glow">
-              <Candy size={32} className="text-white" />
+              <Candy size={32} className="text-text-primary" />
             </div>
             <h1 className="text-2xl font-bold gradient-text">ERP Lollipop</h1>
             <p className="text-text-muted text-sm mt-1">Sistema de Gestão — Loja de Roupas</p>
@@ -106,7 +106,7 @@ export default function Login() {
               id="login-btn"
               type="submit"
               disabled={loading || !login.trim() || !senha.trim()}
-              className="w-full h-12 bg-accent hover:bg-accent-hover text-white font-semibold rounded-xl text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-accent/25 hover:shadow-accent/40 active:scale-[0.98]"
+              className="w-full h-12 bg-accent hover:bg-accent-hover text-[#4A148C] font-semibold rounded-xl text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-accent/25 hover:shadow-accent/40 active:scale-[0.98]"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">

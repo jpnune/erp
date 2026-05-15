@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
-import { X, Save } from 'lucide-react'
+import { X, Save, Calculator, Trash2, AlertTriangle, Package } from 'lucide-react'
+import { invoke } from '@/utils/api'
 import { formatarMoeda } from '@/utils/formatters'
 import type { Produto } from '@/types'
+import { useNavigate } from 'react-router-dom'
 
 interface ProdutoModalProps {
   isOpen: boolean
@@ -13,6 +15,7 @@ interface ProdutoModalProps {
 }
 
 export default function ProdutoModal({ isOpen, onClose, onSave, initialData, title, isQuotation }: ProdutoModalProps) {
+  const navigate = useNavigate()
   const [form, setForm] = useState({
     sku: '',
     nome: '',
@@ -24,22 +27,42 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
     preco_custo: '',
     preco_venda: '',
     estoque_atual: '',
-    estoque_minimo: '5'
+    estoque_minimo: '5',
+    estoque_alerta: '10'
   })
 
   const [loading, setLoading] = useState(false)
-
   const [categoriasExistentes, setCategoriasExistentes] = useState<string[]>([])
+  
+  // Estados para Exclusão Segura
+  const [exibindoExcluir, setExibindoExcluir] = useState(false)
+  const [confirmacaoNome, setConfirmacaoNome] = useState('')
+  const [confirmacaoQtd, setConfirmacaoQtd] = useState('')
+
+  const estoqueAtual = parseInt(form.estoque_atual) || 0
+
+
 
   useEffect(() => {
     if (isOpen) {
-      // Carregar categorias existentes para sugestão
-      invoke<Produto[]>('produtos:listar').then(produtos => {
-        const cats = Array.from(new Set(produtos.map(p => p.categoria).filter(Boolean)))
-        setCategoriasExistentes(cats.slice(0, 8)) // Pega as 8 primeiras únicas
+      setExibindoExcluir(false)
+      setConfirmacaoNome('')
+      setConfirmacaoQtd('')
+      
+      invoke<any>('produtos:listar').then(produtos => {
+        if (Array.isArray(produtos)) {
+          const cats = Array.from(new Set(produtos.map(p => p.categoria).filter(Boolean))) as string[]
+          setCategoriasExistentes(cats.slice(0, 8))
+        }
       }).catch(() => {})
 
       if (initialData) {
+        // Garantimos 2 casas decimais ao carregar os dados
+        const formatDecimal = (val: any) => {
+          const n = parseFloat(val)
+          return isNaN(n) ? '' : n.toFixed(2)
+        }
+
         setForm({
           sku: initialData.sku || '',
           nome: initialData.nome || '',
@@ -48,14 +71,15 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           tamanho: initialData.tamanho || '',
           marca: initialData.marca || '',
           codigo_barras: initialData.codigo_barras || '',
-          preco_custo: String(initialData.preco_custo || ''),
-          preco_venda: String(initialData.preco_venda || ''),
+          preco_custo: formatDecimal(initialData.preco_custo),
+          preco_venda: formatDecimal(initialData.preco_venda),
           estoque_atual: String(initialData.estoque_atual || '0'),
-          estoque_minimo: String(initialData.estoque_minimo || '5')
+          estoque_minimo: String(initialData.estoque_minimo || '5'),
+          estoque_alerta: String(initialData.estoque_alerta || '10')
         })
       } else {
         setForm({
-          sku: `SKU-${Date.now().toString(36).toUpperCase()}`,
+          sku: '', 
           nome: '',
           categoria: '',
           cor: '',
@@ -65,8 +89,10 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           preco_custo: '',
           preco_venda: '',
           estoque_atual: '0',
-          estoque_minimo: '5'
+          estoque_minimo: '5',
+          estoque_alerta: '10'
         })
+        const code = `SKU-${Math.random().toString(36).substring(2, 9).toUpperCase()}`
       }
     }
   }, [isOpen, initialData])
@@ -76,12 +102,29 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
   const handleSave = async () => {
     try {
       setLoading(true)
+      
+      let skuFinal = form.sku
+      let barrasFinal = form.codigo_barras
+
+      // Geração Automática se for novo produto (segue lógica da cotação)
+      if (!initialData?.id) {
+        const catPrefix = (form.categoria || 'PRO').substring(0, 3).toUpperCase().padEnd(3, 'X')
+        const namePrefix = (form.nome || 'SKU').substring(0, 3).toUpperCase().padEnd(3, 'X')
+        const random = Math.floor(10000 + Math.random() * 90000)
+        
+        skuFinal = `${catPrefix}-${namePrefix}-${random}`
+        barrasFinal = `${random}${Date.now().toString().slice(-8)}`
+      }
+
       const dados = {
         ...form,
+        sku: skuFinal,
+        codigo_barras: barrasFinal,
         preco_custo: parseFloat(form.preco_custo) || 0,
         preco_venda: parseFloat(form.preco_venda) || 0,
         estoque_atual: parseInt(form.estoque_atual) || 0,
-        estoque_minimo: parseInt(form.estoque_minimo) || 5,
+        estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
+        estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
         ativo: 1
       }
       await onSave(dados)
@@ -93,203 +136,250 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
     }
   }
 
+  const handleExcluir = async () => {
+    if (confirmacaoNome !== initialData?.nome) return
+    if (estoqueAtual > 0 && confirmacaoQtd !== String(estoqueAtual)) return
+
+    try {
+      setLoading(true)
+      const dadosParaDesativar = {
+        ...form,
+        preco_custo: parseFloat(form.preco_custo) || 0,
+        preco_venda: parseFloat(form.preco_venda) || 0,
+        estoque_atual: estoqueAtual,
+        estoque_minimo: parseInt(form.estoque_minimo) || 5,
+        ativo: 0
+      }
+      await onSave(dadosParaDesativar)
+      onClose()
+    } catch (err: any) {
+      alert(`Erro ao excluir: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const podeExcluir = confirmacaoNome === initialData?.nome && (estoqueAtual === 0 || confirmacaoQtd === String(estoqueAtual))
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100]">
-      <div className="bg-bg-card border border-border rounded-2xl p-6 w-full max-w-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
+      <div className="bg-bg-card border border-border rounded-2xl p-6 w-full max-w-2xl animate-fade-in max-h-[95vh] overflow-y-auto custom-scrollbar shadow-[0_0_50px_rgba(0,0,0,0.5)]">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-lg font-bold text-text-primary">{title || (initialData?.id ? 'Editar Produto' : 'Novo Produto')}</h3>
-            {isQuotation && <p className="text-xs text-accent-light mt-1">Confirmando produto vindo da cotação</p>}
+            <h3 className="text-lg font-bold text-text-primary uppercase tracking-tight">{title || (initialData?.id ? 'Editar Produto' : 'Novo Produto')}</h3>
+            {isQuotation && <p className="text-xs text-accent-light mt-1 font-bold">Confirmando produto vindo da cotação</p>}
           </div>
           <button onClick={onClose} className="text-text-muted hover:text-text-primary transition-colors"><X size={20} /></button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-text-secondary mb-1">Nome do Produto *</label>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Nome do Produto *</label>
             <input
               type="text"
               value={form.nome}
               onChange={e => setForm(prev => ({ ...prev, nome: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm focus:border-accent outline-none"
+              className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-medium focus:border-accent outline-none"
               placeholder="Ex: Camiseta Estampada"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">SKU *</label>
-            <input
-              type="text"
-              value={form.sku}
-              onChange={e => setForm(prev => ({ ...prev, sku: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm font-mono"
-            />
-          </div>
+          {initialData?.id && (
+            <>
+              <div>
+                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">SKU</label>
+                <input
+                  type="text"
+                  value={form.sku}
+                  disabled
+                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm font-mono outline-none cursor-not-allowed"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Código de Barras</label>
-            <input
-              type="text"
-              value={form.codigo_barras}
-              onChange={e => setForm(prev => ({ ...prev, codigo_barras: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm"
-            />
-          </div>
+              <div>
+                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Código de Barras</label>
+                <input
+                  type="text"
+                  value={form.codigo_barras}
+                  disabled
+                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                />
+              </div>
+            </>
+          )}
 
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Categoria</label>
+          <div className={initialData?.id ? 'md:col-span-1' : 'md:col-span-2'}>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Categoria</label>
             <input
               type="text"
               value={form.categoria}
               onChange={e => setForm(prev => ({ ...prev, categoria: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm focus:border-accent outline-none"
-              placeholder="Ex: Masculino"
+              className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {Array.from(new Set([...categoriasExistentes, 'Masculino', 'Feminino', 'Infantil', 'Acessórios'])).map(cat => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setForm(prev => ({ ...prev, categoria: cat }))}
-                  className={`px-2 py-1 text-[10px] rounded-md border transition-all ${
-                    form.categoria === cat 
-                    ? 'bg-accent border-accent text-white' 
-                    : 'bg-bg-sidebar border-border text-text-muted hover:border-accent/50 hover:text-text-secondary'
-                  }`}
-                >
-                  {cat}
-                </button>
+              {Array.from(new Set([...(categoriasExistentes || []), 'Masculino', 'Feminino', 'Infantil', 'Acessórios'])).map(cat => (
+                <button key={cat} type="button" onClick={() => setForm(prev => ({ ...prev, categoria: cat }))} className={`px-2 py-1 text-[9px] rounded-lg border transition-all font-black uppercase ${form.categoria === cat ? 'bg-accent border-accent text-[#4A148C]' : 'bg-white/5 border-border text-text-muted hover:border-accent/50'}`}>{cat}</button>
               ))}
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Marca</label>
-            <input
-              type="text"
-              value={form.marca}
-              onChange={e => setForm(prev => ({ ...prev, marca: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm focus:border-accent outline-none"
-            />
+          <div className={initialData?.id ? 'md:col-span-1' : 'md:col-span-1'}>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Marca</label>
+            <input type="text" value={form.marca} onChange={e => setForm(prev => ({ ...prev, marca: e.target.value }))} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none" />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Cor</label>
-            <input
-              type="text"
-              value={form.cor}
-              onChange={e => setForm(prev => ({ ...prev, cor: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm focus:border-accent outline-none"
-            />
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Cor</label>
+            <input type="text" value={form.cor} onChange={e => setForm(prev => ({ ...prev, cor: e.target.value }))} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none" />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Tamanho</label>
-            <input
-              type="text"
-              value={form.tamanho}
-              onChange={e => setForm(prev => ({ ...prev, tamanho: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm focus:border-accent outline-none"
-              placeholder="Ex: P, M, G, 42"
-            />
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Tamanho</label>
+            <input type="text" value={form.tamanho} onChange={e => setForm(prev => ({ ...prev, tamanho: e.target.value }))} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none" />
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {['P', 'M', 'G', 'GG', 'G1', 'Único'].map(tam => (
-                <button
-                  key={tam}
-                  type="button"
-                  onClick={() => setForm(prev => ({ ...prev, tamanho: tam }))}
-                  className={`px-2 py-1 text-[10px] rounded-md border transition-all ${
-                    form.tamanho === tam 
-                    ? 'bg-accent border-accent text-white' 
-                    : 'bg-bg-sidebar border-border text-text-muted hover:border-accent/50 hover:text-text-secondary'
-                  }`}
-                >
-                  {tam}
-                </button>
+              {['P', 'M', 'G', 'GG', 'G1', 'Único', '36', '38', '40', '42', '44', '46'].map(tam => (
+                <button key={tam} type="button" onClick={() => setForm(prev => ({ ...prev, tamanho: tam }))} className={`px-2 py-1 text-[9px] rounded-lg border transition-all font-black uppercase ${form.tamanho === tam ? 'bg-accent border-accent text-[#4A148C]' : 'bg-white/5 border-border text-text-muted hover:border-accent/50'}`}>{tam}</button>
               ))}
-              <div className="w-full flex flex-wrap gap-1.5 mt-1">
-                {['36', '38', '40', '42', '44', '46'].map(tam => (
-                  <button
-                    key={tam}
-                    type="button"
-                    onClick={() => setForm(prev => ({ ...prev, tamanho: tam }))}
-                    className={`px-2 py-1 text-[10px] rounded-md border transition-all ${
-                      form.tamanho === tam 
-                      ? 'bg-accent border-accent text-white' 
-                      : 'bg-bg-sidebar border-border text-text-muted hover:border-accent/50 hover:text-text-secondary'
-                    }`}
-                  >
-                    {tam}
-                  </button>
-                ))}
+            </div>
+          </div>
+
+          <div className="p-4 bg-bg-sidebar rounded-2xl border border-border space-y-4">
+            <p className="text-[10px] font-black text-text-muted uppercase tracking-widest">Custo e Entrada</p>
+            <div>
+              <label className="block text-xs font-bold text-text-secondary mb-1.5">Preço de Custo (R$)</label>
+              <input 
+                type="number" 
+                step="0.01"
+                value={form.preco_custo} 
+                onChange={e => setForm(prev => ({ ...prev, preco_custo: e.target.value }))} 
+                className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-warning text-sm font-black focus:border-warning outline-none" 
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-text-secondary mb-1.5">Qtd em Estoque</label>
+              <input type="number" value={form.estoque_atual} onChange={e => setForm(prev => ({ ...prev, estoque_atual: e.target.value }))} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-bold focus:border-accent outline-none" />
+            </div>
+          </div>
+
+          <div className="p-4 bg-accent/5 rounded-2xl border border-accent/20 space-y-4">
+            <p className="text-[10px] font-black text-accent uppercase tracking-widest">Venda e Lucro</p>
+            <div>
+              <label className="block text-xs font-bold text-text-secondary mb-1.5">Preço de Venda (R$)</label>
+              <input 
+                type="number" 
+                step="0.01"
+                value={form.preco_venda} 
+                onChange={e => setForm(prev => ({ ...prev, preco_venda: e.target.value }))} 
+                className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-success text-sm font-black focus:border-success outline-none" 
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-black text-text-muted uppercase mb-1.5 tracking-tight">Mínimo (Crítico)</label>
+                <input type="number" value={form.estoque_minimo} onChange={e => setForm(prev => ({ ...prev, estoque_minimo: e.target.value }))} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-danger text-sm font-black focus:border-danger outline-none" />
               </div>
-            </div>
-          </div>
-
-          <div className="p-3 bg-bg-sidebar rounded-xl border border-border space-y-3">
-            <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Custo e Entrada</p>
-            <div>
-              <label className="block text-xs font-medium text-text-secondary mb-1">Preço de Custo (R$)</label>
-              <input
-                type="number"
-                value={form.preco_custo}
-                onChange={e => setForm(prev => ({ ...prev, preco_custo: e.target.value }))}
-                className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm font-bold text-warning"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-text-secondary mb-1">Qtd em Estoque</label>
-              <input
-                type="number"
-                value={form.estoque_atual}
-                onChange={e => setForm(prev => ({ ...prev, estoque_atual: e.target.value }))}
-                className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="p-3 bg-accent/5 rounded-xl border border-accent/20 space-y-3">
-            <p className="text-[10px] font-bold text-accent uppercase tracking-wider">Venda e Lucro</p>
-            <div>
-              <label className="block text-xs font-medium text-text-secondary mb-1">Preço de Venda (R$)</label>
-              <input
-                type="number"
-                value={form.preco_venda}
-                onChange={e => setForm(prev => ({ ...prev, preco_venda: e.target.value }))}
-                className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm font-bold text-success"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-text-secondary mb-1">Estoque Mínimo</label>
-              <input
-                type="number"
-                value={form.estoque_minimo}
-                onChange={e => setForm(prev => ({ ...prev, estoque_minimo: e.target.value }))}
-                className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm"
-              />
+              <div>
+                <label className="block text-[10px] font-black text-text-muted uppercase mb-1.5 tracking-tight">Alerta (Médio)</label>
+                <input type="number" value={form.estoque_alerta} onChange={e => setForm(prev => ({ ...prev, estoque_alerta: e.target.value }))} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-warning text-sm font-black focus:border-warning outline-none" />
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex gap-3 mt-8">
-          <button
-            onClick={onClose}
-            className="flex-1 h-11 border border-border text-text-secondary rounded-xl hover:bg-bg-hover transition-colors text-sm font-medium"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={loading || !form.nome || !form.sku || !form.preco_venda}
-            className="flex-1 h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2"
-          >
-            {loading ? 'Salvando...' : (
-              <>
-                <Save size={18} />
-                {initialData?.id ? 'Salvar Alterações' : 'Cadastrar Produto'}
-              </>
+        {initialData?.id && (
+          <div className="mt-8 pt-6 border-t border-danger/20">
+            {!exibindoExcluir ? (
+              <button 
+                onClick={() => setExibindoExcluir(true)}
+                className="flex items-center gap-2 text-danger/60 hover:text-danger text-xs font-black uppercase tracking-widest transition-all"
+              >
+                <Trash2 size={16} /> Excluir este produto
+              </button>
+            ) : (
+              <div className="bg-danger/5 border border-danger/20 rounded-2xl p-5 animate-slide-up">
+                <div className="flex items-start gap-3 mb-4">
+                  <AlertTriangle className="text-danger shrink-0" size={24} />
+                  <div>
+                    <h4 className="text-sm font-black text-danger uppercase mb-1">Ação Crítica Irreversível</h4>
+                    
+                    {estoqueAtual > 0 ? (
+                      <div className="bg-danger/10 p-3 rounded-xl border border-danger/20 mb-3">
+                        <p className="text-xs text-danger font-black flex items-center gap-2 uppercase tracking-tight">
+                          <Package size={14} /> Atenção: Existem {estoqueAtual} itens no estoque!
+                        </p>
+                        <p className="text-[10px] text-text-secondary mt-1">Você não deve apagar produtos com estoque ativo a menos que seja um erro de cadastro.</p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-text-secondary leading-relaxed mb-3">
+                        Para apagar este produto, digite o nome <span className="text-white font-bold px-1 bg-white/5 rounded">"{initialData.nome}"</span> abaixo:
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-[9px] font-black text-text-muted uppercase mb-1.5">Confirme o Nome do Produto</label>
+                    <input 
+                      type="text" 
+                      value={confirmacaoNome}
+                      onChange={e => setConfirmacaoNome(e.target.value)}
+                      placeholder="Digite o nome aqui..."
+                      className="w-full h-11 px-4 bg-bg-input border border-danger/30 rounded-xl text-white text-sm font-medium focus:border-danger outline-none"
+                    />
+                  </div>
+
+                  {estoqueAtual > 0 && (
+                    <div className="animate-fade-in">
+                      <label className="block text-[9px] font-black text-danger uppercase mb-1.5">Confirme a Quantidade em Estoque para Deletar</label>
+                      <input 
+                        type="text" 
+                        value={confirmacaoQtd}
+                        onChange={e => setConfirmacaoQtd(e.target.value)}
+                        placeholder={`Digite "${estoqueAtual}" para confirmar...`}
+                        className="w-full h-11 px-4 bg-bg-input border border-danger/50 rounded-xl text-white text-sm font-black focus:border-danger outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex gap-3 mt-6">
+                  <button onClick={() => setExibindoExcluir(false)} className="flex-1 h-11 border border-border text-text-secondary rounded-xl hover:bg-white/5 text-xs font-bold uppercase transition-all">Cancelar</button>
+                  <button 
+                    onClick={handleExcluir}
+                    disabled={!podeExcluir || loading}
+                    className="flex-1 h-11 bg-danger hover:bg-danger-hover disabled:opacity-30 text-white rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 shadow-lg shadow-danger/20"
+                  >
+                    <Trash2 size={16} /> {loading ? 'Apagando...' : 'Confirmar Exclusão'}
+                  </button>
+                </div>
+              </div>
             )}
+          </div>
+        )}
+
+        <div className="mt-8 flex flex-col gap-4">
+          <button
+            type="button"
+            onClick={() => { onClose(); navigate('/cotacao') }}
+            className="flex items-center justify-center gap-2 py-2 px-4 bg-bg-sidebar border border-border rounded-xl text-text-secondary hover:text-accent hover:border-accent/50 transition-all text-[10px] font-black uppercase group"
+          >
+            <Calculator size={14} className="group-hover:scale-110 transition-transform" />
+            Abrir Calculadora de Cotação
           </button>
+
+          <div className="flex gap-3">
+            <button onClick={onClose} className="flex-1 h-11 border border-border text-text-secondary rounded-xl hover:bg-white/5 transition-colors text-xs font-black uppercase">Cancelar</button>
+            <button
+              onClick={handleSave}
+              disabled={loading || !form.nome || (!initialData?.id && !form.categoria) || !form.preco_venda || exibindoExcluir}
+              className="flex-1 h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
+            >
+              {loading ? 'Salvando...' : (
+                <><Save size={18} /> {initialData?.id ? 'Salvar Alterações' : 'Cadastrar Produto'}</>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

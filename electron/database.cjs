@@ -5,13 +5,26 @@ const Database = require('better-sqlite3')
 const bcrypt = require('bcryptjs')
 const crypto = require('crypto')
 const path = require('path')
+const fs = require('fs')
 const { app } = require('electron')
 
 let db = null
 
 // ─── Caminho do banco ────────────────────────────────────────────────────────
+// Em desenvolvimento: salva dentro do projeto em /data/lollipop.db (persistente entre recarregamentos)
+// Em produção: salva na pasta userData do Electron (AppData do usuário)
 
 function getCaminhoDb() {
+  const isDev = process.env.VITE_DEV_SERVER_URL !== undefined
+  if (isDev) {
+    // Pasta /data na raiz do projeto — persiste os dados entre reinicializações do dev server
+    const devDataDir = path.join(__dirname, '..', 'data')
+    if (!fs.existsSync(devDataDir)) {
+      fs.mkdirSync(devDataDir, { recursive: true })
+    }
+    return path.join(devDataDir, 'lollipop-dev.db')
+  }
+  // Produção: usa a pasta de dados do usuário do sistema operacional
   const userDataPath = app.getPath('userData')
   return path.join(userDataPath, 'lollipop.db')
 }
@@ -65,6 +78,7 @@ function criarTabelas() {
       preco_venda REAL NOT NULL,
       estoque_atual INTEGER DEFAULT 0,
       estoque_minimo INTEGER DEFAULT 5,
+      estoque_alerta INTEGER DEFAULT 10,
       foto_path TEXT,
       ativo INTEGER DEFAULT 1,
       criado_em TEXT DEFAULT (datetime('now','localtime')),
@@ -340,8 +354,14 @@ function deletarUsuario(id) {
 
 // ─── Exportações ─────────────────────────────────────────────────────────────
 
+// Retorna a instância do banco (usada internamente e pelo mock-seeder)
+function getDb() {
+  if (!db) throw new Error('[DB] Banco não inicializado. Chame inicializar() primeiro.')
+  return db
+}
+
 module.exports = {
-  getCaminhoDb, inicializar, fecharBanco, registrarAudit,
+  getCaminhoDb, inicializar, fecharBanco, registrarAudit, getDb,
   autenticar, verificarBloqueio,
   listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario,
 }

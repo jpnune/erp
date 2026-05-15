@@ -8,7 +8,7 @@ export function useSessionTimeout() {
   const { isAuthenticated, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const timeoutRef = useRef<any>(null)
 
   const resetTimeout = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current)

@@ -35,6 +35,7 @@ export interface Produto {
   preco_venda: number
   estoque_atual: number
   estoque_minimo: number
+  estoque_alerta: number
   foto_path?: string
   ativo: number
   criado_em: string

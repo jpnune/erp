@@ -66,7 +66,7 @@ export default function Relatorios() {
             </div>
           </>
         )}
-        <button onClick={gerarRelatorio} className="h-10 px-5 bg-accent hover:bg-accent-hover text-white rounded-xl text-sm font-medium transition-colors flex items-center gap-2"><Download size={16} /> Gerar</button>
+        <button onClick={gerarRelatorio} className="h-10 px-5 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium transition-colors flex items-center gap-2"><Download size={16} /> Gerar</button>
       </div>
 
       {tipo === 'vendas' && dadosVendas.length > 0 && (

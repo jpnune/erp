@@ -122,7 +122,7 @@ export default function Admin() {
       {tab === 'usuarios' && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <button onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'caixa' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-white rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
+            <button onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'caixa' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
           </div>
           <div className="bg-bg-card border border-border rounded-xl overflow-hidden">
             <table className="w-full text-sm">
@@ -187,13 +187,13 @@ export default function Admin() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
           <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
             <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Manual</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do banco de dados em uma pasta segura (HD externo, pen drive, etc)</p></div>
-            <button onClick={criarBackup} className="w-full h-12 bg-accent hover:bg-accent-hover text-white rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
+            <button onClick={criarBackup} className="w-full h-12 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
             <p className="text-xs text-text-muted text-center">O backup contém todos os dados: produtos, vendas, clientes, estoque e configurações.</p>
           </div>
           
           <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
             <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Backup</h3><p className="text-sm text-text-secondary mt-1">Atenção: Restaurar um backup substituirá TODOS os dados atuais.</p></div>
-            <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-white rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
+            <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
             <p className="text-xs text-text-muted text-center">Recomendado apenas em caso de perda de dados ou migração.</p>
           </div>
         </div>
@@ -210,14 +210,14 @@ export default function Admin() {
               <div><label className="block text-sm font-medium text-text-secondary mb-1">Telefone / Contato</label><input value={configs.telefone_loja} onChange={e => setConfigs({ ...configs, telefone_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
               <div><label className="block text-sm font-medium text-text-secondary mb-1">Endereço Completo</label><input value={configs.endereco_loja} onChange={e => setConfigs({ ...configs, endereco_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
             </div>
-            <button onClick={salvarConfigs} className="w-full h-11 bg-success hover:bg-success/80 text-white rounded-lg font-medium transition-colors">Salvar Configurações</button>
+            <button onClick={salvarConfigs} className="w-full h-11 bg-success hover:bg-success/80 text-[#1B5E20] rounded-lg font-medium transition-colors">Salvar Configurações</button>
           </div>
 
           {/* Dev Mode - Seed Database */}
           <div className="bg-danger/5 border border-danger/20 rounded-xl p-6 space-y-4">
             <h3 className="text-lg font-bold text-danger">Ferramentas de Desenvolvimento</h3>
             <p className="text-sm text-text-secondary">Popule o banco de dados com dados falsos (Mock) para testar os gráficos, relatórios e páginas. <strong>Atenção: Todos os dados atuais serão apagados!</strong></p>
-            <button onClick={seedDatabase} className="w-full h-11 bg-danger hover:bg-danger/80 text-white rounded-lg font-medium transition-colors">
+            <button onClick={seedDatabase} className="w-full h-11 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-lg font-medium transition-colors">
               Preencher Banco com Mock Data (Reset)
             </button>
           </div>
@@ -243,7 +243,7 @@ export default function Admin() {
             </div>
             <div className="flex gap-3 mt-6">
               <button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="flex-1 h-10 border border-border text-text-secondary rounded-xl hover:bg-bg-hover text-sm">Cancelar</button>
-              <button onClick={salvarUsuario} className="flex-1 h-10 bg-accent hover:bg-accent-hover text-white rounded-xl text-sm font-medium">{editingUserId ? 'Salvar Alterações' : 'Criar Usuário'}</button>
+              <button onClick={salvarUsuario} className="flex-1 h-10 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium">{editingUserId ? 'Salvar Alterações' : 'Criar Usuário'}</button>
             </div>
           </div>
         </div>

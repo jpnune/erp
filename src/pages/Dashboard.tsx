@@ -30,106 +30,202 @@ export default function Dashboard() {
   const [kpis, setKpis] = useState<KPIsDashboard | null>(null)
   const [vendas30, setVendas30] = useState<Venda30Dias[]>([])
   const [topProdutos, setTopProdutos] = useState<TopProduto[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     loadData()
   }, [])
 
   async function loadData() {
-    const [k, v, t] = await Promise.all([
-      invoke<KPIsDashboard>('dashboard:kpis'),
-      invoke<Venda30Dias[]>('dashboard:vendas-30-dias'),
-      invoke<TopProduto[]>('dashboard:top-produtos'),
-    ])
-    setKpis(k)
-    setVendas30(v)
-    setTopProdutos(t)
+    setLoading(true)
+    try {
+      const [k, v, t] = await Promise.all([
+        invoke<KPIsDashboard>('dashboard:kpis'),
+        invoke<Venda30Dias[]>('dashboard:vendas-30-dias'),
+        invoke<TopProduto[]>('dashboard:top-produtos'),
+      ])
+      setKpis(k)
+      setVendas30(v)
+      setTopProdutos(t)
+    } finally {
+      setLoading(false)
+    }
   }
 
   const kpiCards = kpis ? [
-    { label: 'Vendas Hoje', value: String(kpis.vendas_dia), sub: formatarMoeda(kpis.valor_dia), icon: <ShoppingCart size={22} />, color: 'text-accent-light', bg: 'bg-accent/10' },
-    { label: 'Ticket Médio', value: formatarMoeda(kpis.ticket_medio), sub: 'por venda', icon: <TrendingUp size={22} />, color: 'text-success', bg: 'bg-success/10' },
-    { label: 'Estoque Crítico', value: String(kpis.estoque_critico), sub: 'produtos abaixo do mínimo', icon: <AlertTriangle size={22} />, color: kpis.estoque_critico > 0 ? 'text-warning' : 'text-success', bg: kpis.estoque_critico > 0 ? 'bg-warning/10' : 'bg-success/10' },
-    { label: 'Caixa', value: kpis.caixa_aberto ? 'Aberto' : 'Fechado', sub: kpis.caixa_aberto ? 'Em operação' : 'Nenhum caixa aberto', icon: <Wallet size={22} />, color: kpis.caixa_aberto ? 'text-success' : 'text-text-muted', bg: kpis.caixa_aberto ? 'bg-success/10' : 'bg-bg-hover' },
+    { 
+      label: 'Faturamento Hoje', 
+      value: formatarMoeda(kpis.valor_dia), 
+      sub: `${kpis.vendas_dia} vendas realizadas`, 
+      icon: <ShoppingCart size={20} />, 
+      color: 'text-accent-light', 
+      bg: 'bg-accent/10' 
+    },
+    { 
+      label: 'Ticket Médio', 
+      value: formatarMoeda(kpis.ticket_medio), 
+      sub: 'valor por cliente', 
+      icon: <TrendingUp size={20} />, 
+      color: 'text-success', 
+      bg: 'bg-success/10' 
+    },
+    { 
+      label: 'Estoque Crítico', 
+      value: String(kpis.estoque_critico), 
+      sub: 'itens abaixo do mínimo', 
+      icon: <AlertTriangle size={20} />, 
+      color: kpis.estoque_critico > 0 ? 'text-error' : 'text-text-muted', 
+      bg: kpis.estoque_critico > 0 ? 'bg-error/10' : 'bg-bg-input' 
+    },
+    { 
+      label: 'Status do Caixa', 
+      value: kpis.caixa_aberto ? 'Operando' : 'Fechado', 
+      sub: kpis.caixa_aberto ? 'Pronto para vendas' : 'Aguardando abertura', 
+      icon: <Wallet size={20} />, 
+      color: kpis.caixa_aberto ? 'text-success' : 'text-text-muted', 
+      bg: kpis.caixa_aberto ? 'bg-success/10' : 'bg-bg-input' 
+    },
   ] : []
 
-  const barColors = ['#7C3AED', '#A78BFA', '#C4B5FD', '#8B5CF6', '#6D28D9']
+  const barColors = ['#8B5CF6', '#7C3AED', '#6D28D9', '#4C1D95', '#2E1065']
+
+  if (loading && !kpis) {
+    return <div className="h-full flex items-center justify-center text-text-muted">Carregando indicadores...</div>
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 pb-8 animate-in fade-in duration-500">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Dashboard</h1>
-        <p className="text-text-secondary text-sm mt-1">Visão geral do seu negócio</p>
+      <div className="flex justify-between items-end">
+        <div>
+          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Dashboard</h1>
+          <p className="text-text-secondary mt-1">Desempenho e indicadores em tempo real</p>
+        </div>
+        <button 
+          onClick={loadData}
+          className="px-4 py-2 bg-bg-sidebar border border-border rounded-lg text-sm font-medium text-text-secondary hover:text-text-primary hover:border-border-light transition-all"
+        >
+          Atualizar Dados
+        </button>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {kpiCards.map((card, i) => (
-          <div key={i} className="bg-bg-card border border-border rounded-xl p-5 hover:border-border-light transition-colors animate-fade-in" style={{ animationDelay: `${i * 80}ms` }}>
-            <div className="flex items-start justify-between mb-3">
-              <div className={`w-10 h-10 rounded-lg ${card.bg} flex items-center justify-center ${card.color}`}>
+          <div 
+            key={i} 
+            className="bg-bg-sidebar border border-border rounded-2xl p-6 hover:border-accent/30 transition-all group relative overflow-hidden"
+          >
+            <div className="flex items-center gap-4 mb-4">
+              <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center ${card.color} group-hover:scale-110 transition-transform`}>
                 {card.icon}
               </div>
+              <span className="text-sm font-medium text-text-muted uppercase tracking-wider">{card.label}</span>
             </div>
-            <p className="text-2xl font-bold text-text-primary">{card.value}</p>
-            <p className="text-xs text-text-muted mt-1">{card.label}</p>
-            <p className="text-xs text-text-secondary mt-0.5">{card.sub}</p>
+            <div>
+              <p className="text-3xl font-bold text-text-primary mb-1">{card.value}</p>
+              <p className="text-sm text-text-secondary">{card.sub}</p>
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Vendas 30 dias */}
-        <div className="lg:col-span-2 bg-bg-card border border-border rounded-xl p-5">
-          <h2 className="text-base font-semibold text-text-primary mb-4">Vendas — Últimos 30 dias</h2>
-          <div className="h-64">
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Main Chart - Area Chart */}
+        <div className="lg:col-span-2 bg-bg-sidebar border border-border rounded-2xl p-8">
+          <div className="flex justify-between items-center mb-8">
+            <h2 className="text-lg font-bold text-text-primary">Faturamento (30 dias)</h2>
+            <div className="flex items-center gap-2 text-xs text-text-muted bg-bg-input px-3 py-1.5 rounded-full border border-border">
+              <div className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              Atualizado agora
+            </div>
+          </div>
+          <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={vendas30}>
+              <AreaChart data={vendas30} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="colorVendas" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.3} />
+                  <linearGradient id="colorValor" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.2} />
                     <stop offset="95%" stopColor="#7C3AED" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2D2D3D" />
-                <XAxis dataKey="data" tick={{ fontSize: 11, fill: '#8B8BA7' }} tickFormatter={(v) => v.slice(5)} />
-                <YAxis tick={{ fontSize: 11, fill: '#8B8BA7' }} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#1E1E2E', border: '1px solid #2D2D3D', borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: '#F1F1F5' }}
-                  formatter={(value: number) => [formatarMoeda(value), 'Valor']}
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2D2D3D" />
+                <XAxis 
+                  dataKey="data" 
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: '#8B8BA7' }} 
+                  tickFormatter={(v) => {
+                    const date = new Date(v);
+                    return `${date.getDate()}/${date.getMonth() + 1}`;
+                  }}
+                  minTickGap={30}
                 />
-                <Area type="monotone" dataKey="valor" stroke="#7C3AED" strokeWidth={2} fill="url(#colorVendas)" />
+                <YAxis 
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: '#8B8BA7' }}
+                  tickFormatter={(v) => `R$ ${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1E1E2E', border: '1px solid #2D2D3D', borderRadius: '12px', padding: '12px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
+                  itemStyle={{ color: '#F1F1F5', fontSize: '13px' }}
+                  labelStyle={{ color: '#8B8BA7', marginBottom: '4px', fontSize: '11px' }}
+                  formatter={(value: any) => [formatarMoeda(Number(value)), 'Faturamento']}
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="valor" 
+                  stroke="#8B5CF6" 
+                  strokeWidth={3} 
+                  fillOpacity={1} 
+                  fill="url(#colorValor)" 
+                  animationDuration={1500}
+                />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Top 5 produtos */}
-        <div className="bg-bg-card border border-border rounded-xl p-5">
-          <h2 className="text-base font-semibold text-text-primary mb-4">Top 5 Produtos</h2>
-          <div className="h-64">
+        {/* Side Chart - Bar Chart */}
+        <div className="bg-bg-sidebar border border-border rounded-2xl p-8 flex flex-col">
+          <h2 className="text-lg font-bold text-text-primary mb-8">Mais Vendidos</h2>
+          <div className="flex-1 w-full min-h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={topProdutos} layout="vertical" margin={{ left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2D2D3D" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11, fill: '#8B8BA7' }} />
-                <YAxis type="category" dataKey="nome" tick={{ fontSize: 10, fill: '#8B8BA7' }} width={100} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#1E1E2E', border: '1px solid #2D2D3D', borderRadius: 8, fontSize: 12 }}
-                  formatter={(value: number) => [`${value} un.`, 'Vendidos']}
+              <BarChart data={topProdutos} layout="vertical" margin={{ left: -20, right: 20 }}>
+                <XAxis type="number" hide />
+                <YAxis 
+                  type="category" 
+                  dataKey="nome" 
+                  width={110} 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: '#F1F1F5', fontWeight: 500 }}
                 />
-                <Bar dataKey="total_vendido" radius={[0, 6, 6, 0]}>
-                  {topProdutos.map((_, i) => (
-                    <Cell key={i} fill={barColors[i % barColors.length]} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+                  contentStyle={{ backgroundColor: '#1E1E2E', border: '1px solid #2D2D3D', borderRadius: '12px' }}
+                  formatter={(value: any) => [`${value} unidades`, 'Vendas']}
+                />
+                <Bar 
+                  dataKey="total_vendido" 
+                  radius={[0, 8, 8, 0]} 
+                  barSize={24}
+                >
+                  {topProdutos.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={barColors[index % barColors.length]} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+          </div>
+          <div className="mt-4 pt-4 border-t border-border">
+            <p className="text-xs text-text-muted text-center italic">Baseado no volume de vendas mensal</p>
           </div>
         </div>
       </div>
     </div>
   )
 }
+

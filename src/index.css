@@ -11,8 +11,8 @@
 
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: #0F0F14;
-  color: #F1F1F5;
+  background-color: #1A1B1E;
+  color: #E9ECEF;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -29,14 +29,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0F0F14;
+  background: #1A1B1E;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2D2D3D;
+  background: #373A40;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3D3D50;
+  background: #4A4D55;
 }
 
 /* Animações */
@@ -51,8 +51,8 @@ body {
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.4); }
-  50% { box-shadow: 0 0 20px 4px rgba(124, 58, 237, 0.2); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(132, 94, 247, 0.4); }
+  50% { box-shadow: 0 0 20px 4px rgba(132, 94, 247, 0.2); }
 }
 
 .animate-fade-in {
@@ -69,14 +69,14 @@ body {
 
 /* Glass effect */
 .glass {
-  background: rgba(30, 30, 46, 0.6);
+  background: rgba(44, 46, 51, 0.6);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 /* Gradient text */
 .gradient-text {
-  background: linear-gradient(135deg, #7C3AED, #A78BFA, #C4B5FD);
+  background: linear-gradient(135deg, #845EF7, #B197FC, #D0BFFF);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -84,12 +84,32 @@ body {
 
 /* Selection */
 ::selection {
-  background-color: rgba(124, 58, 237, 0.3);
+  background-color: rgba(132, 94, 247, 0.3);
   color: white;
 }
 
 /* Focus ring */
 input:focus, select:focus, textarea:focus, button:focus-visible {
-  outline: 2px solid #7C3AED;
+  outline: 2px solid #845EF7;
   outline-offset: 2px;
+}
+
+/* Remover seta padrão do datalist no Chrome/Edge/Safari */
+input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+/* Efeito de Hover Padronizado para Tabelas */
+table tbody tr {
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  cursor: pointer;
+}
+
+/* Ajuste para células da linha em hover se necessário */
+table tbody tr:hover td {
+  color: #fff; /* Opcional: dar um leve brilho no texto ao passar o mouse */
 }
