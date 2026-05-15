@@ -178,7 +178,14 @@ function criarTabelas() {
       email TEXT,
       data_nascimento TEXT,
       endereco TEXT,
+      logradouro TEXT,
+      numero TEXT,
+      complemento TEXT,
+      bairro TEXT,
+      cidade TEXT,
+      cep TEXT,
       saldo_vale_troca REAL DEFAULT 0,
+      saldo_cashback REAL DEFAULT 0,
       criado_em TEXT DEFAULT (datetime('now','localtime'))
     );
 

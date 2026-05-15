@@ -98,8 +98,16 @@ const mockDB = {
     { id: 50, codigo_barras: '789123456050', nome: 'Vestido Envelope', sku: 'VE-050', preco_venda: 155, preco_custo: 68, estoque_atual: 12, estoque_minimo: 10, estoque_alerta: 15, cor: 'Verde Bandeira', tamanho: 'G', categoria: 'Vestidos', ativo: 1 },
   ],
   clientes: [
-    { id: 1, nome: 'Cliente VIP', telefone: '(11) 98888-8888', saldo_vale_troca: 100 },
-    { id: 2, nome: 'Cliente Comum', telefone: '(11) 97777-7777', saldo_vale_troca: 0 },
+    { id: 1, nome: 'Maria Oliveira', cpf: '12345678900', telefone: '(11) 98765-4321', email: 'maria.oli@email.com', logradouro: 'Rua das Flores', numero: '123', bairro: 'Centro', cidade: 'São Paulo', cep: '01001-000', saldo_vale_troca: 150, criado_em: new Date().toISOString() },
+    { id: 2, nome: 'João Santos', cpf: '23456789011', telefone: '(11) 91234-5678', email: 'joao.santos@email.com', logradouro: 'Av. Paulista', numero: '1500', bairro: 'Bela Vista', cidade: 'São Paulo', cep: '01311-200', saldo_vale_troca: 0, criado_em: new Date().toISOString() },
+    { id: 3, nome: 'Ana Costa', cpf: '34567890122', telefone: '(21) 99888-7777', email: 'ana.costa@email.com', logradouro: 'Rua Barão da Torre', numero: '45', bairro: 'Ipanema', cidade: 'Rio de Janeiro', cep: '22411-001', saldo_vale_troca: 50, criado_em: new Date().toISOString() },
+    { id: 4, nome: 'Pedro Souza', cpf: '45678901233', telefone: '(31) 98765-0000', email: 'pedro.souza@email.com', logradouro: 'Rua Fernandes Tourinho', numero: '300', bairro: 'Savassi', cidade: 'Belo Horizonte', cep: '30112-000', saldo_vale_troca: 0, criado_em: new Date().toISOString() },
+    { id: 5, nome: 'Carla Pereira', cpf: '56789012344', telefone: '(41) 95555-4444', email: 'carla.p@email.com', logradouro: 'Rua Desembargador Motta', numero: '120', bairro: 'Batel', cidade: 'Curitiba', cep: '80420-190', saldo_vale_troca: 200, criado_em: new Date().toISOString() },
+    { id: 6, nome: 'Lucas Martins', cpf: '67890123455', telefone: '(51) 94444-3333', email: 'lucas.m@email.com', logradouro: 'Rua Padre Chagas', numero: '88', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', cep: '90570-080', saldo_vale_troca: 0, criado_em: new Date().toISOString() },
+    { id: 7, nome: 'Beatriz Lima', cpf: '78901234566', telefone: '(61) 93333-2222', email: 'bia.lima@email.com', logradouro: 'CLS 405', numero: 'Bl B', bairro: 'Asa Sul', cidade: 'Brasília', cep: '70239-520', saldo_vale_troca: 75, criado_em: new Date().toISOString() },
+    { id: 8, nome: 'Ricardo Rocha', cpf: '89012345677', telefone: '(71) 92222-1111', email: 'ricardo.r@email.com', logradouro: 'Rua Anísio Teixeira', numero: '10', bairro: 'Itaigara', cidade: 'Salvador', cep: '41815-060', saldo_vale_troca: 0, criado_em: new Date().toISOString() },
+    { id: 9, nome: 'Julia Alvez', cpf: '90123456788', telefone: '(81) 91111-0000', email: 'julia.a@email.com', logradouro: 'Av. Boa Viagem', numero: '500', bairro: 'Boa Viagem', cidade: 'Recife', cep: '51011-000', saldo_vale_troca: 30, criado_em: new Date().toISOString() },
+    { id: 10, nome: 'Fernando Gomes', cpf: '01234567899', telefone: '(91) 90000-9999', email: 'fernando.g@email.com', logradouro: 'Av. Nazaré', numero: '200', bairro: 'Nazaré', cidade: 'Belém', cep: '66035-000', saldo_vale_troca: 0, criado_em: new Date().toISOString() },
   ],
   fornecedores: [
     { id: 1, codigo_barras: '789123456001', nome: 'Fornecedor Alpha', cnpj: '11.111.111/0001-11', ativo: 1 },
@@ -158,7 +166,8 @@ function mockHandler(canal: string, dados?: any): unknown {
       if (cIdx >= 0) mockDB.clientes[cIdx] = { ...mockDB.clientes[cIdx], ...dados.dados }
       return { sucesso: true }
     case 'clientes:historico-compras':
-      return mockDB.vendas.filter((v: any) => v.cliente_id === dados).map((v: any) => ({ id: v.id, numero: v.numero, data_hora: v.data_hora, total: v.total, status: v.status }))
+      const cid = typeof dados === 'object' ? dados.clienteId : dados
+      return mockDB.vendas.filter((v: any) => v.cliente_id === cid).map((v: any) => ({ id: v.id, numero: v.numero, data_hora: v.data_hora, total: v.total, status: v.status }))
 
     // Fornecedores
     case 'fornecedores:listar':
@@ -178,9 +187,27 @@ function mockHandler(canal: string, dados?: any): unknown {
     case 'caixa:abrir':
       mockDB.caixa = { id: 1, data_abertura: new Date().toISOString(), fundo_troco: dados.fundoTroco, status: 'aberto' }
       return { sucesso: true, caixaId: 1 }
-    case 'caixa:fechar':
+    case 'caixa:fechar': {
+      const hoje = new Date().toISOString().split('T')[0]
+      const vendasHoje = mockDB.vendas.filter((v: any) => v.data_hora.startsWith(hoje) && v.status !== 'cancelada')
+      const movHoje = mockDB.movimentacoes.filter((m: any) => m.data_hora.startsWith(hoje))
+      
+      const totalVendasDinheiro = vendasHoje.reduce((s: number, v: any) => {
+        const pagDinheiro = v.pagamentos?.find((p: any) => p.forma === 'dinheiro')
+        return s + (pagDinheiro ? pagDinheiro.valor : 0)
+      }, 0)
+      
+      const totalSuprimentos = movHoje.filter((m: any) => m.tipo === 'suprimento').reduce((s: number, m: any) => s + m.valor, 0)
+      const totalSangrias = movHoje.filter((m: any) => m.tipo === 'sangria').reduce((s: number, m: any) => s + m.valor, 0)
+      const fundoInicial = mockDB.caixa?.fundo_troco || 0
+      
+      const saldoEsperado = fundoInicial + totalVendasDinheiro + totalSuprimentos - totalSangrias
+      const valorContado = dados.valorContado || 0
+      const diferenca = valorContado - saldoEsperado
+
       mockDB.caixa = null
-      return { sucesso: true, diferenca: 0 }
+      return { sucesso: true, esperado: saldoEsperado, contado: valorContado, diferenca }
+    }
     case 'caixa:sangria':
     case 'caixa:suprimento':
       mockDB.movimentacoes.push({
@@ -198,8 +225,28 @@ function mockHandler(canal: string, dados?: any): unknown {
       const movHoje = mockDB.movimentacoes.filter((m: any) => m.data_hora.startsWith(hoje))
       
       const totalVendasDinheiro = vendasHoje.reduce((s: number, v: any) => {
-        const pagDinheiro = v.pagamentos?.find((p: any) => p.forma === 'dinheiro')
-        return s + (pagDinheiro ? pagDinheiro.valor : 0)
+        const valor = v.pagamentos?.filter((p: any) => p.forma === 'dinheiro').reduce((sum: number, p: any) => sum + p.valor, 0) || 0
+        return s + valor
+      }, 0)
+
+      const totalVendasCredito = vendasHoje.reduce((s: number, v: any) => {
+        const valor = v.pagamentos?.filter((p: any) => p.forma === 'credito').reduce((sum: number, p: any) => sum + p.valor, 0) || 0
+        return s + valor
+      }, 0)
+
+      const totalVendasDebito = vendasHoje.reduce((s: number, v: any) => {
+        const valor = v.pagamentos?.filter((p: any) => p.forma === 'debito').reduce((sum: number, p: any) => sum + p.valor, 0) || 0
+        return s + valor
+      }, 0)
+
+      const totalVendasPix = vendasHoje.reduce((s: number, v: any) => {
+        const valor = v.pagamentos?.filter((p: any) => p.forma === 'pix').reduce((sum: number, p: any) => sum + p.valor, 0) || 0
+        return s + valor
+      }, 0)
+
+      const totalVendasVale = vendasHoje.reduce((s: number, v: any) => {
+        const valor = v.pagamentos?.filter((p: any) => p.forma === 'vale').reduce((sum: number, p: any) => sum + p.valor, 0) || 0
+        return s + valor
       }, 0)
       
       const totalSuprimentos = movHoje.filter((m: any) => m.tipo === 'suprimento').reduce((s: number, m: any) => s + m.valor, 0)
@@ -211,6 +258,10 @@ function mockHandler(canal: string, dados?: any): unknown {
       return {
         fundo_inicial: fundoInicial,
         vendas_dinheiro: totalVendasDinheiro,
+        vendas_credito: totalVendasCredito,
+        vendas_debito: totalVendasDebito,
+        vendas_pix: totalVendasPix,
+        vendas_vale: totalVendasVale,
         suprimentos: totalSuprimentos,
         sangrias: totalSangrias,
         saldo_dinheiro: saldoDinheiro,

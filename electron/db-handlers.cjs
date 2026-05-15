@@ -119,7 +119,7 @@ function listarClientes(filtros = {}) {
 
 function criarCliente(dados) {
   try {
-    const r = db().prepare('INSERT INTO clientes (nome, cpf, telefone, email, data_nascimento, endereco) VALUES (?, ?, ?, ?, ?, ?)').run(dados.nome, dados.cpf || null, dados.telefone, dados.email, dados.data_nascimento || null, dados.endereco)
+    const r = db().prepare('INSERT INTO clientes (nome, cpf, telefone, email, data_nascimento, endereco, logradouro, numero, complemento, bairro, cidade, cep, saldo_cashback) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(dados.nome, dados.cpf || null, dados.telefone, dados.email, dados.data_nascimento || null, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.cep, dados.saldo_cashback || 0)
     return { sucesso: true, id: r.lastInsertRowid }
   } catch (err) {
     if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'CPF já cadastrado' }
@@ -128,7 +128,7 @@ function criarCliente(dados) {
 }
 
 function atualizarCliente(id, dados) {
-  db().prepare('UPDATE clientes SET nome=?, cpf=?, telefone=?, email=?, data_nascimento=?, endereco=? WHERE id=?').run(dados.nome, dados.cpf, dados.telefone, dados.email, dados.data_nascimento, dados.endereco, id)
+  db().prepare('UPDATE clientes SET nome=?, cpf=?, telefone=?, email=?, data_nascimento=?, endereco=?, logradouro=?, numero=?, complemento=?, bairro=?, cidade=?, cep=?, saldo_cashback=? WHERE id=?').run(dados.nome, dados.cpf, dados.telefone, dados.email, dados.data_nascimento, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.cep, dados.saldo_cashback || 0, id)
   return { sucesso: true }
 }
 

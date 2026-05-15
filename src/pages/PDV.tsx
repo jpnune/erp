@@ -3,7 +3,7 @@ import { invoke } from '@/utils/api'
 import { useAuthStore } from '@/store/authStore'
 import { formatarMoeda, formatarDataHora } from '@/utils/formatters'
 import type { ItemCarrinho, Caixa, Cliente, Venda } from '@/types'
-import { ShoppingCart, Search, Plus, Minus, Trash2, CreditCard, DollarSign, QrCode, Wallet, X, Package, Users, RefreshCcw, Settings, ArrowUpCircle, ArrowDownCircle, Lock, Printer, ShieldCheck } from 'lucide-react'
+import { ShoppingCart, Search, Plus, Minus, Trash2, CreditCard, DollarSign, QrCode, Wallet, X, Package, Users, RefreshCcw, Settings, ArrowUpCircle, ArrowDownCircle, Lock, Printer, ShieldCheck, Check } from 'lucide-react'
 import { useReactToPrint } from 'react-to-print'
 import { Cupom } from '@/components/Cupom'
 
@@ -23,6 +23,9 @@ export default function PDV() {
 
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [clienteSelecionado, setClienteSelecionado] = useState<Cliente | null>(null)
+  const [isConsumidorFinal, setIsConsumidorFinal] = useState(false)
+  const [termoBuscaCliente, setTermoBuscaCliente] = useState('')
+  const [showBuscaCliente, setShowBuscaCliente] = useState(false)
   
   // Estados para pagamentos específicos
   const [formaSelecionada, setFormaSelecionada] = useState<string | null>(null)
@@ -30,8 +33,9 @@ export default function PDV() {
 
   // Estados para o Menu do Caixa
   const [showMenuCaixa, setShowMenuCaixa] = useState(false)
-  const [menuCaixaAcao, setMenuCaixaAcao] = useState<'sangria' | 'suprimento' | 'fechamento' | 'historico' | 'resumo' | null>(null)
+  const [menuCaixaAcao, setMenuCaixaAcao] = useState<'sangria' | 'suprimento' | 'fechamento' | 'historico' | 'resumo' | 'conferencia' | null>(null)
   const [resumoCaixa, setResumoCaixa] = useState<any>(null)
+  const [conferenciaFechamento, setConferenciaFechamento] = useState<any>(null)
   const [acaoValor, setAcaoValor] = useState('')
   const [acaoMotivo, setAcaoMotivo] = useState('')
   const [vendasHoje, setVendasHoje] = useState<Venda[]>([])
@@ -93,17 +97,32 @@ export default function PDV() {
         alert('Erro: ' + res.erro)
       }
     } else if (menuCaixaAcao === 'fechamento') {
-      const res = await invoke<{ sucesso: boolean; esperado?: number; diferenca?: number }>('caixa:fechar', {
-        caixaId: caixa.id, valorContado: valor, operadorId: usuario?.id
+      if (valor <= 0) return alert('Informe o valor contado em caixa')
+      const resumo = await invoke<any>('caixa:resumo')
+      setConferenciaFechamento({
+        ...resumo,
+        contado: valor,
+        diferenca: valor - resumo.saldo_dinheiro
       })
-      if (res.sucesso) {
-        alert(`Caixa Fechado! Diferença: ${formatarMoeda(res.diferenca || 0)}`)
-        setCaixa(null)
-        setShowMenuCaixa(false)
-        setMenuCaixaAcao(null)
-        setAcaoValor('')
-        setAcaoMotivo('')
-      }
+      setMenuCaixaAcao('conferencia')
+    }
+  }
+
+  async function finalizarFechamentoCaixa() {
+    if (!caixa || !conferenciaFechamento) return
+    const res = await invoke<{ sucesso: boolean; esperado?: number; diferenca?: number }>('caixa:fechar', {
+      caixaId: caixa.id, valorContado: conferenciaFechamento.contado, operadorId: usuario?.id
+    })
+    if (res.sucesso) {
+      alert(`Caixa Encerrado com Sucesso!`)
+      setCaixa(null)
+      setShowMenuCaixa(false)
+      setMenuCaixaAcao(null)
+      setConferenciaFechamento(null)
+      setAcaoValor('')
+      setAcaoMotivo('')
+    } else {
+      alert('Erro ao fechar caixa: ' + res.erro)
     }
   }
   
@@ -184,6 +203,9 @@ export default function PDV() {
       setCarrinho([])
       setDescontoGlobal(0)
       setClienteSelecionado(null)
+      setIsConsumidorFinal(false)
+      setTermoBuscaCliente('')
+      setShowBuscaCliente(false)
       setShowPagamento(false)
       setFormaSelecionada(null)
       setValorRecebidoDinheiro('')
@@ -392,29 +414,124 @@ export default function PDV() {
         </div>
 
         {/* Seleção de Cliente */}
-        <div className="bg-bg-sidebar border border-white/5 rounded-2xl p-5 shadow-lg">
+        <div className="bg-bg-sidebar border border-white/5 rounded-2xl p-5 shadow-lg relative">
           <label className="text-xs font-bold text-white/50 uppercase tracking-wider flex items-center gap-2 mb-3">
             <Users size={14} /> Cliente da Venda
           </label>
-          <div className="relative">
-            <select 
-              className="w-full h-12 px-4 bg-black/40 border border-white/10 rounded-xl text-sm font-bold text-white appearance-none cursor-pointer focus:border-accent focus:outline-none transition-colors"
-              value={clienteSelecionado?.id || ''}
-              onChange={(e) => {
-                const id = parseInt(e.target.value)
-                setClienteSelecionado(clientes.find(c => c.id === id) || null)
-              }}
-            >
-              <option value="">Consumidor Final</option>
-              {clientes.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.nome} {c.saldo_vale_troca > 0 ? `(Vale: ${formatarMoeda(c.saldo_vale_troca)})` : ''}
-                </option>
-              ))}
-            </select>
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-white/30">
-              ▼
+          
+          <div className="relative group">
+            <div className="relative">
+              <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" />
+              <input 
+                type="text"
+                placeholder="PESQUISAR CLIENTE..."
+                value={clienteSelecionado ? clienteSelecionado.nome : (isConsumidorFinal ? 'Consumidor Final' : termoBuscaCliente)}
+                onChange={(e) => {
+                  setTermoBuscaCliente(e.target.value)
+                  if (clienteSelecionado) setClienteSelecionado(null)
+                  if (isConsumidorFinal) setIsConsumidorFinal(false)
+                  setShowBuscaCliente(true)
+                }}
+                onFocus={() => setShowBuscaCliente(true)}
+                className={`w-full h-12 pl-10 pr-10 bg-black/40 border ${!clienteSelecionado && !isConsumidorFinal && carrinho.length > 0 ? 'border-warning/50 bg-warning/5' : 'border-white/10'} rounded-xl text-sm font-bold ${clienteSelecionado || isConsumidorFinal || carrinho.length === 0 ? 'text-white' : 'text-warning'} focus:outline-none transition-all placeholder:text-white/10`}
+              />
+              {!clienteSelecionado && !isConsumidorFinal && !showBuscaCliente && carrinho.length > 0 && (
+                <div className="absolute -bottom-5 left-0 flex items-center gap-1 text-[9px] font-black text-warning uppercase tracking-tighter">
+                  <Plus size={8} /> Seleção Obrigatória
+                </div>
+              )}
+              {(clienteSelecionado || isConsumidorFinal || termoBuscaCliente) && (
+                <button 
+                  onClick={() => {
+                    setClienteSelecionado(null)
+                    setIsConsumidorFinal(false)
+                    setTermoBuscaCliente('')
+                    setShowBuscaCliente(false)
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10 text-white/30 hover:text-white transition-all"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
+
+            {/* Dropdown de Busca de Clientes */}
+            {showBuscaCliente && termoBuscaCliente && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowBuscaCliente(false)} />
+                <div className="absolute left-0 right-0 top-full mt-2 bg-bg-sidebar border border-accent/30 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
+                  <div className="max-h-60 overflow-y-auto divide-y divide-white/5">
+                    <button 
+                      onClick={() => {
+                        setClienteSelecionado(null)
+                        setIsConsumidorFinal(true)
+                        setTermoBuscaCliente('')
+                        setShowBuscaCliente(false)
+                      }}
+                      className="w-full px-4 py-3 text-left hover:bg-accent/10 transition-colors flex items-center justify-between group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-white/40 group-hover:bg-accent/20 group-hover:text-accent-light transition-all">
+                          <Users size={14} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-white group-hover:text-accent-light">Consumidor Final</p>
+                          <p className="text-[10px] text-white/30 uppercase font-black">Cliente sem cadastro</p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-black text-white/20 uppercase tracking-tighter bg-white/5 px-2 py-1 rounded">Default</span>
+                    </button>
+
+                    {clientes
+                      .filter(c => 
+                        termoBuscaCliente && (
+                          c.nome.toLowerCase().includes(termoBuscaCliente.toLowerCase()) || 
+                          (c.cpf && c.cpf.includes(termoBuscaCliente))
+                        )
+                      )
+                      .map(c => (
+                        <button 
+                          key={c.id}
+                          onClick={() => {
+                            setClienteSelecionado(c)
+                            setIsConsumidorFinal(false)
+                            setTermoBuscaCliente('')
+                            setShowBuscaCliente(false)
+                          }}
+                          className="w-full px-4 py-3 text-left hover:bg-white/5 transition-colors flex items-center justify-between group"
+                        >
+                          <div>
+                            <p className="text-sm font-bold text-white group-hover:text-accent-light transition-colors">{c.nome}</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              {c.cpf && <p className="text-[10px] text-white/30 font-mono">{c.cpf}</p>}
+                              {c.saldo_vale_troca > 0 && (
+                                <span className="text-[9px] font-black bg-accent/20 text-accent-light px-1.5 py-0.5 rounded uppercase">
+                                  Vale: {formatarMoeda(c.saldo_vale_troca)}
+                                </span>
+                              )}
+                              {c.saldo_cashback > 0 && (
+                                <span className="text-[9px] font-black bg-success/20 text-success px-1.5 py-0.5 rounded uppercase">
+                                  Cashback: {formatarMoeda(c.saldo_cashback)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    
+                    {clientes.filter(c => 
+                        !termoBuscaCliente || 
+                        c.nome.toLowerCase().includes(termoBuscaCliente.toLowerCase()) || 
+                        (c.cpf && c.cpf.includes(termoBuscaCliente))
+                      ).length === 0 && termoBuscaCliente && (
+                      <div className="px-4 py-8 text-center opacity-30">
+                        <p className="text-xs font-bold uppercase tracking-widest">Nenhum cliente encontrado</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -441,17 +558,17 @@ export default function PDV() {
               {formatarMoeda(total)}
             </p>
             
-            <button
+            <button 
+              disabled={carrinho.length === 0 || (!clienteSelecionado && !isConsumidorFinal)}
               onClick={() => setShowPagamento(true)}
-              disabled={carrinho.length === 0}
-              className={`w-full h-12 font-bold text-base rounded-xl transition-colors flex items-center justify-center gap-2 ${
-                carrinho.length > 0 
-                  ? 'bg-success hover:bg-success/80 text-[#1B5E20]' 
-                  : 'bg-bg-input text-text-muted cursor-not-allowed border border-border'
-              }`}
+              className="w-full py-4 bg-white/5 disabled:text-white/20 text-bg-sidebar rounded-xl font-black text-lg shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95 group enabled:bg-accent enabled:hover:bg-accent-light enabled:text-bg-sidebar enabled:shadow-accent/20"
             >
-              <CreditCard size={18} />
-              Finalizar Venda
+              <Check size={24} className="group-hover:scale-125 transition-transform" />
+              {carrinho.length === 0 
+                ? 'CARRINHO VAZIO' 
+                : (!clienteSelecionado && !isConsumidorFinal 
+                  ? 'SELECIONE O CLIENTE' 
+                  : 'FINALIZAR VENDA (F8)')}
             </button>
           </div>
         </div>
@@ -625,6 +742,85 @@ export default function PDV() {
                   </div>
                 ))}
               </div>
+            ) : menuCaixaAcao === 'conferencia' ? (
+              <div className="space-y-6">
+                <div className="flex justify-between items-center mb-2 pb-4 border-b border-border">
+                  <h4 className="text-lg font-bold text-text-primary">Conferência Final</h4>
+                  <button onClick={() => setMenuCaixaAcao('fechamento')} className="text-sm font-bold text-text-secondary hover:text-text-primary transition-colors">Corrigir Valor</button>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-4 bg-bg-input border border-border rounded-xl">
+                      <p className="text-[10px] font-bold text-text-muted uppercase mb-1">Esperado em Gaveta</p>
+                      <p className="text-xl font-black text-text-primary">{formatarMoeda(conferenciaFechamento?.saldo_dinheiro || 0)}</p>
+                    </div>
+                    <div className="p-4 bg-bg-input border border-border rounded-xl">
+                      <p className="text-[10px] font-bold text-text-muted uppercase mb-1">Valor Contado</p>
+                      <p className="text-xl font-black text-accent-light">{formatarMoeda(conferenciaFechamento?.contado || 0)}</p>
+                    </div>
+                  </div>
+
+                  <div className={`p-5 rounded-2xl text-center border-2 ${
+                    Math.abs(conferenciaFechamento?.diferenca || 0) < 0.01 
+                    ? 'bg-success/10 border-success/30' 
+                    : 'bg-danger/10 border-danger/30'
+                  }`}>
+                    <p className="text-xs font-bold uppercase mb-1">
+                      {conferenciaFechamento?.diferenca > 0 ? 'Sobra de Caixa' : conferenciaFechamento?.diferenca < 0 ? 'Falta de Caixa' : 'Caixa Batido'}
+                    </p>
+                    <p className={`text-3xl font-black ${
+                      Math.abs(conferenciaFechamento?.diferenca || 0) < 0.01 
+                      ? 'text-success' 
+                      : 'text-danger'
+                    }`}>
+                      {formatarMoeda(conferenciaFechamento?.diferenca || 0)}
+                    </p>
+                  </div>
+
+                  <div className="p-4 bg-bg-input/50 border border-white/5 rounded-xl space-y-2">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-text-muted">Fundo Inicial:</span>
+                      <span className="text-text-primary font-bold">{formatarMoeda(conferenciaFechamento?.fundo_inicial || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-text-muted">Vendas (Dinheiro):</span>
+                      <span className="text-text-primary font-bold">{formatarMoeda(conferenciaFechamento?.vendas_dinheiro || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-text-muted">Vendas (Crédito):</span>
+                      <span className="text-text-primary font-bold">{formatarMoeda(conferenciaFechamento?.vendas_credito || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-text-muted">Vendas (Débito):</span>
+                      <span className="text-text-primary font-bold">{formatarMoeda(conferenciaFechamento?.vendas_debito || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-text-muted">Vendas (PIX):</span>
+                      <span className="text-text-primary font-bold">{formatarMoeda(conferenciaFechamento?.vendas_pix || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-text-muted">Suprimentos/Sangrias:</span>
+                      <span className="text-text-primary font-bold">{formatarMoeda((conferenciaFechamento?.suprimentos || 0) - (conferenciaFechamento?.sangrias || 0))}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-4">
+                  <button 
+                    onClick={() => { setShowMenuCaixa(false); setMenuCaixaAcao(null); }} 
+                    className="flex-1 h-14 bg-bg-hover text-text-primary font-bold rounded-xl transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button 
+                    onClick={finalizarFechamentoCaixa} 
+                    className="flex-[2] h-14 bg-success hover:bg-success/80 text-[#1B5E20] font-black text-lg rounded-xl transition-colors shadow-lg shadow-success/20"
+                  >
+                    Encerrar e Fechar Caixa
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="space-y-6">
                 <div className="flex justify-between items-center mb-2 pb-4 border-b border-border">
@@ -642,7 +838,7 @@ export default function PDV() {
                   </div>
                 )}
                 <button onClick={executarAcaoCaixa} disabled={!acaoValor} className="w-full h-14 bg-accent hover:bg-accent-hover text-[#4A148C] font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-colors mt-4">
-                  Confirmar {menuCaixaAcao}
+                  {menuCaixaAcao === 'fechamento' ? 'Analisar Fechamento' : `Confirmar ${menuCaixaAcao}`}
                 </button>
               </div>
             )}

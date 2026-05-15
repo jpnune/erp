@@ -51,6 +51,17 @@ export function formatarCNPJ(cnpj: string): string {
  */
 export function formatarTelefone(tel: string): string {
   if (!tel) return ''
+  
+  // Se houver múltiplos números separados por "; "
+  if (tel.includes(';')) {
+    return tel.split('; ').map(t => {
+      const nums = t.replace(/\D/g, '')
+      if (nums.length === 11) return nums.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
+      if (nums.length === 10) return nums.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3')
+      return t
+    }).join('; ')
+  }
+
   const nums = tel.replace(/\D/g, '')
   if (nums.length === 11) return nums.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
   if (nums.length === 10) return nums.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3')

@@ -46,10 +46,23 @@ function seedDatabase() {
   }
 
   // Inserir Clientes
-  const insertCli = dbase.prepare("INSERT INTO clientes (nome, telefone, saldo_vale_troca) VALUES (?, ?, ?)")
+  const insertCli = dbase.prepare("INSERT INTO clientes (nome, cpf, telefone, email, logradouro, numero, bairro, cidade, cep, saldo_vale_troca, saldo_cashback) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+  const mockClientes = [
+    { nome: 'Maria Oliveira', cpf: '12345678900', tel: '(11) 98765-4321', email: 'maria.oli@email.com', rua: 'Rua das Flores', num: '123', bairro: 'Centro', cidade: 'São Paulo', cep: '01001-000', vale: 150, cashback: 45.50 },
+    { nome: 'João Santos', cpf: '23456789011', tel: '(11) 91234-5678', email: 'joao.santos@email.com', rua: 'Av. Paulista', num: '1500', bairro: 'Bela Vista', cidade: 'São Paulo', cep: '01311-200', vale: 0, cashback: 12.00 },
+    { nome: 'Ana Costa', cpf: '34567890122', tel: '(21) 99888-7777', email: 'ana.costa@email.com', rua: 'Rua Barão da Torre', num: '45', bairro: 'Ipanema', cidade: 'Rio de Janeiro', cep: '22411-001', vale: 50, cashback: 8.90 },
+    { nome: 'Pedro Souza', cpf: '45678901233', tel: '(31) 98765-0000', email: 'pedro.souza@email.com', rua: 'Rua Fernandes Tourinho', num: '300', bairro: 'Savassi', cidade: 'Belo Horizonte', cep: '30112-000', vale: 0, cashback: 0 },
+    { nome: 'Carla Pereira', cpf: '56789012344', tel: '(41) 95555-4444', email: 'carla.p@email.com', rua: 'Rua Desembargador Motta', num: '120', bairro: 'Batel', cidade: 'Curitiba', cep: '80420-190', vale: 200, cashback: 120.00 },
+    { nome: 'Lucas Martins', cpf: '67890123455', tel: '(51) 94444-3333', email: 'lucas.m@email.com', rua: 'Rua Padre Chagas', num: '88', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', cep: '90570-080', vale: 0, cashback: 0 },
+    { nome: 'Beatriz Lima', cpf: '78901234566', tel: '(61) 93333-2222', email: 'bia.lima@email.com', rua: 'CLS 405', num: 'Bl B', bairro: 'Asa Sul', cidade: 'Brasília', cep: '70239-520', vale: 75, cashback: 15.30 },
+    { nome: 'Ricardo Rocha', cpf: '89012345677', tel: '(71) 92222-1111', email: 'ricardo.r@email.com', rua: 'Rua Anísio Teixeira', num: '10', bairro: 'Itaigara', cidade: 'Salvador', cep: '41815-060', vale: 0, cashback: 0 },
+    { nome: 'Julia Alvez', cpf: '90123456788', tel: '(81) 91111-0000', email: 'julia.a@email.com', rua: 'Av. Boa Viagem', num: '500', bairro: 'Boa Viagem', cidade: 'Recife', cep: '51011-000', vale: 30, cashback: 5.00 },
+    { nome: 'Fernando Gomes', cpf: '01234567899', tel: '(91) 90000-9999', email: 'fernando.g@email.com', rua: 'Av. Nazaré', num: '200', bairro: 'Nazaré', cidade: 'Belém', cep: '66035-000', vale: 0, cashback: 0 },
+  ]
+
   const clientes = []
-  for (let i = 1; i <= 10; i++) {
-    const id = insertCli.run(`Cliente Teste ${i}`, `(11) 99999-000${i}`, randomInt(0, 50)).lastInsertRowid
+  for (const c of mockClientes) {
+    const id = insertCli.run(c.nome, c.cpf, c.tel, c.email, c.rua, c.num, c.bairro, c.cidade, c.cep, c.vale, c.cashback).lastInsertRowid
     clientes.push(id)
   }
 

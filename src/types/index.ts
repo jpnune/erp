@@ -144,7 +144,14 @@ export interface Cliente {
   email?: string
   data_nascimento?: string
   endereco?: string
+  logradouro?: string
+  numero?: string
+  complemento?: string
+  bairro?: string
+  cidade?: string
+  cep?: string
   saldo_vale_troca: number
+  saldo_cashback: number
   criado_em: string
 }
 
