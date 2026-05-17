@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 import type { Venda } from '@/types'
 import { formatarMoeda, formatarDataHora } from '@/utils/formatters'
 

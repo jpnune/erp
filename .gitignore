@@ -28,3 +28,10 @@ dist-ssr
 *.db
 *.db-shm
 *.db-wal
+
+# Testes e Artefatos
+artifacts/
+test-results/
+scratch/
+debug_tools/
+relatorio_testes.md

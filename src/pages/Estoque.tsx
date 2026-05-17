@@ -2,9 +2,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
 import type { Produto, MovEstoque } from '@/types'
 import {
-  Warehouse, ArrowDownCircle, ArrowUpCircle, RefreshCw,
-  Search, AlertTriangle, ArrowUp, ArrowDown, ArrowUpDown,
-  Barcode, Package, ClipboardList, X, Settings2, FilterX
+  Search, ArrowUp, ArrowDown, ArrowUpDown,
+  Package, ClipboardList, FilterX,
+  Warehouse, ArrowDownCircle, ArrowUpCircle, RefreshCw
 } from 'lucide-react'
 import { formatarDataHora } from '@/utils/formatters'
 import { useAuthStore } from '@/store/authStore'
@@ -33,11 +33,14 @@ export default function Estoque() {
 
   useEffect(() => {
     loadProdutos()
+  }, [termo])
+
+  useEffect(() => {
     loadHistorico()
   }, [])
 
   async function loadProdutos() {
-    const res = await invoke<Produto[]>('produtos:listar', { ativo: 1 })
+    const res = await invoke<Produto[]>('produtos:listar', { termo, ativo: 1 })
     setProdutos(res || [])
   }
 
@@ -318,7 +321,7 @@ export default function Estoque() {
                         </div>
                       </td>
                     </tr>
-                  ) : filtrados.map((p, index) => {
+                  ) : filtrados.map((p) => {
                     const atual = p.estoque_atual
                     const min = p.estoque_minimo !== undefined ? p.estoque_minimo : 5
                     const alerta = p.estoque_alerta !== undefined ? p.estoque_alerta : 10
@@ -380,6 +383,7 @@ export default function Estoque() {
                   <th className="text-right px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Qtd</th>
                   <th className="text-right px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Antes</th>
                   <th className="text-right px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Depois</th>
+                  <th className="text-left px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Motivo</th>
                   <th className="text-left px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Usuário</th>
                   <th className="text-left px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Data</th>
                 </tr>
@@ -394,6 +398,7 @@ export default function Estoque() {
                     <td className="px-6 py-4 text-right font-black text-white">{m.quantidade}</td>
                     <td className="px-6 py-4 text-right text-white/40 text-xs">{m.saldo_anterior}</td>
                     <td className="px-6 py-4 text-right font-bold text-white">{m.saldo_posterior}</td>
+                    <td className="px-6 py-4 text-xs text-white/60 italic truncate max-w-[150px]" title={m.motivo}>{m.motivo || '—'}</td>
                     <td className="px-6 py-4 text-xs text-white/40">{m.usuario_nome}</td>
                     <td className="px-6 py-4 text-[10px] text-white/30">{formatarDataHora(m.criado_em)}</td>
                   </tr>

@@ -3,11 +3,12 @@
 /**
  * Formata valor como moeda brasileira (R$)
  */
-export function formatarMoeda(valor: number): string {
+export function formatarMoeda(valor: number | null | undefined): string {
+  const v = Number(valor) || 0
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(valor)
+  }).format(v)
 }
 
 /**
@@ -82,8 +83,7 @@ export function calcularMargem(custo: number, venda: number): number {
 export const PERFIL_LABELS: Record<string, string> = {
   admin: 'Administrador',
   gerente: 'Gerente',
-  caixa: 'Operador de Caixa',
-  estoquista: 'Estoquista',
+  vendedor: 'Vendedor',
 }
 
 /**

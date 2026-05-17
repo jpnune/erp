@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
-import { formatarCPF, formatarTelefone, formatarMoeda, formatarDataHora } from '@/utils/formatters'
+import { formatarTelefone, formatarMoeda, formatarDataHora } from '@/utils/formatters'
 import type { Cliente } from '@/types'
 import { Users, Plus, Search, Edit, X, History, DollarSign, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 
@@ -30,7 +30,9 @@ export default function Clientes() {
   const [orderBy, setOrderBy] = useState<OrderBy>('nome')
   const [orderDir, setOrderDir] = useState<OrderDir>('asc')
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { 
+    load() 
+  }, [termo]) // Recarregar sempre que a busca mudar
 
   async function load() {
     const res = await invoke<Cliente[]>('clientes:listar', { termo })
@@ -89,13 +91,21 @@ export default function Clientes() {
     if (!editando || !addValeForm) return
     const valor = parseFloat(addValeForm)
     if (isNaN(valor) || valor <= 0) return
-    await invoke('clientes:atualizar', { 
-      id: editando.id, 
-      dados: { ...editando, saldo_vale_troca: editando.saldo_vale_troca + valor } 
+    
+    // Usar o canal correto que implementamos no backend
+    await invoke('clientes:adicionarVale', { 
+      clienteId: editando.id, 
+      valor, 
+      motivo: 'Adição manual via gestão' 
     })
+    
     setAddValeForm('')
-    load()
+    load() // Recarrega a lista principal
+    
+    // Atualiza o estado local para refletir no modal imediatamente
     setEditando({ ...editando, saldo_vale_troca: editando.saldo_vale_troca + valor })
+    
+    // Opcional: Recarregar histórico se tivéssemos uma lista de movimentações de vale aqui
   }
 
   function validar() {
@@ -115,14 +125,24 @@ export default function Clientes() {
 
     // Data Nascimento: > 1900 e >= 18 anos
     if (form.data_nascimento) {
-      const data = new Date(form.data_nascimento)
-      const ano = data.getFullYear()
+      const partes = form.data_nascimento.split('-')
+      const ano = parseInt(partes[0])
+      const mes = parseInt(partes[1])
+      const dia = parseInt(partes[2])
+
       if (ano < 1900) e.data_nascimento = 'Ano deve ser maior que 1900'
+      if (mes < 1 || mes > 12) e.data_nascimento = 'Mês inválido'
+      if (dia < 1 || dia > 31) e.data_nascimento = 'Dia inválido'
       
+      const data = new Date(ano, mes - 1, dia)
+      if (data.getFullYear() !== ano || data.getMonth() !== mes - 1 || data.getDate() !== dia) {
+        e.data_nascimento = 'Data inexistente (ex: 31 de abril)'
+      }
+
       const hoje = new Date()
-      let idade = hoje.getFullYear() - data.getFullYear()
-      const m = hoje.getMonth() - data.getMonth()
-      if (m < 0 || (m === 0 && hoje.getDate() < data.getDate())) idade--
+      let idade = hoje.getFullYear() - ano
+      const m = hoje.getMonth() - (mes - 1)
+      if (m < 0 || (m === 0 && hoje.getDate() < dia)) idade--
       
       if (idade < 18) e.data_nascimento = 'Cliente deve ter mais de 18 anos'
     }
@@ -156,9 +176,17 @@ export default function Clientes() {
       telefone: form.telefones.filter(t => t.trim() !== '').join('; ')
     }
 
-    if (editando) await invoke('clientes:atualizar', { id: editando.id, dados: dadosParaSalvar })
-    else await invoke('clientes:criar', dadosParaSalvar)
-    setShowForm(false); load()
+    let res;
+    if (editando) res = await invoke<{sucesso: boolean, erro?: string}>('clientes:atualizar', { id: editando.id, dados: dadosParaSalvar })
+    else res = await invoke<{sucesso: boolean, erro?: string}>('clientes:criar', dadosParaSalvar)
+    
+    if (res && !res.sucesso) {
+      alert(res.erro || 'Erro ao salvar cliente');
+      return;
+    }
+
+    setShowForm(false);
+    await load();
   }
 
   // Lógica de Filtragem e Ordenação Combinada
@@ -305,12 +333,21 @@ export default function Clientes() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">Nome Completo *</label>
-                  <input value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className={`w-full h-12 px-4 bg-bg-input border ${errors.nome ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all shadow-inner`} />
+                  <input id="input-cliente-nome" value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className={`w-full h-12 px-4 bg-bg-input border ${errors.nome ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all shadow-inner`} />
                   {errors.nome && <p className="text-[10px] text-error font-bold mt-1 ml-1 uppercase">{errors.nome}</p>}
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">CPF</label>
-                  <input value={form.cpf} onChange={e => setForm(p => ({ ...p, cpf: e.target.value }))} placeholder="000.000.000-00" className={`w-full h-12 px-4 bg-bg-input border ${errors.cpf ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} />
+                  <input 
+                    value={form.cpf} 
+                    onChange={e => {
+                      const v = e.target.value.replace(/\D/g, '').substring(0, 11)
+                      setForm(p => ({ ...p, cpf: v }))
+                    }} 
+                    placeholder="00000000000" 
+                    className={`w-full h-12 px-4 bg-bg-input border ${errors.cpf ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} 
+                    id="input-cliente-cpf"
+                  />
                   {errors.cpf && <p className="text-[10px] text-error font-bold mt-1 ml-1 uppercase">{errors.cpf}</p>}
                 </div>
                 <div>
@@ -331,12 +368,14 @@ export default function Clientes() {
                           <input 
                             value={tel} 
                             onChange={e => {
+                              const v = e.target.value.replace(/\D/g, '').substring(0, 11)
                               const newTels = [...form.telefones]
-                              newTels[idx] = e.target.value
+                              newTels[idx] = v
                               setForm(p => ({ ...p, telefones: newTels }))
                             }} 
-                            placeholder="(00) 00000-0000"
+                            placeholder="00000000000"
                             className={`flex-1 h-12 px-4 bg-bg-input border ${errors[`telefone_${idx}`] ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} 
+                            id={`input-cliente-telefone-${idx}`}
                           />
                           {form.telefones.length > 1 && (
                             <button 
@@ -357,7 +396,7 @@ export default function Clientes() {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">Data de Nascimento</label>
-                  <input type="date" value={form.data_nascimento} onChange={e => setForm(p => ({ ...p, data_nascimento: e.target.value }))} className={`w-full h-12 px-4 bg-bg-input border ${errors.data_nascimento ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} />
+                  <input id="input-cliente-data-nasc" type="date" value={form.data_nascimento} onChange={e => setForm(p => ({ ...p, data_nascimento: e.target.value }))} className={`w-full h-12 px-4 bg-bg-input border ${errors.data_nascimento ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} />
                   {errors.data_nascimento && <p className="text-[10px] text-error font-bold mt-1 ml-1 uppercase">{errors.data_nascimento}</p>}
                 </div>
                 <div>
@@ -383,7 +422,14 @@ export default function Clientes() {
                   </div>
                   <div className="col-span-2">
                     <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">Número</label>
-                    <input value={form.numero} onChange={e => setForm(p => ({ ...p, numero: e.target.value }))} className={`w-full h-12 px-4 bg-bg-input border ${errors.numero ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} />
+                    <input 
+                      value={form.numero} 
+                      onChange={e => {
+                        const v = e.target.value.replace(/\D/g, '')
+                        setForm(p => ({ ...p, numero: v }))
+                      }} 
+                      className={`w-full h-12 px-4 bg-bg-input border ${errors.numero ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} 
+                    />
                     {errors.numero && <p className="text-[10px] text-error font-bold mt-1 ml-1 uppercase">{errors.numero}</p>}
                   </div>
                   
@@ -400,9 +446,17 @@ export default function Clientes() {
                     <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">Cidade</label>
                     <input value={form.cidade} onChange={e => setForm(p => ({ ...p, cidade: e.target.value }))} className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all" />
                   </div>
-                  <div className="col-span-3">
+                   <div className="col-span-3">
                     <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">CEP</label>
-                    <input value={form.cep} onChange={e => setForm(p => ({ ...p, cep: e.target.value }))} placeholder="00000-000" className={`w-full h-12 px-4 bg-bg-input border ${errors.cep ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} />
+                    <input 
+                      value={form.cep} 
+                      onChange={e => {
+                        const v = e.target.value.replace(/\D/g, '').substring(0, 8)
+                        setForm(p => ({ ...p, cep: v }))
+                      }} 
+                      placeholder="00000000" 
+                      className={`w-full h-12 px-4 bg-bg-input border ${errors.cep ? 'border-error' : 'border-border'} rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all`} 
+                    />
                     {errors.cep && <p className="text-[10px] text-error font-bold mt-1 ml-1 uppercase">{errors.cep}</p>}
                   </div>
                 </div>
@@ -411,7 +465,7 @@ export default function Clientes() {
 
             <div className="flex gap-4 mt-12 pt-8 border-t border-white/5">
               <button onClick={() => setShowForm(false)} className="flex-1 h-14 border border-border text-text-secondary rounded-2xl hover:bg-white/5 text-xs font-black uppercase transition-all tracking-widest">Cancelar</button>
-              <button onClick={salvar} className="flex-[2] h-14 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-2xl text-xs font-black uppercase transition-all shadow-xl shadow-accent/20 tracking-widest">Confirmar e Salvar</button>
+              <button id="btn-cliente-salvar" onClick={salvar} className="flex-[2] h-14 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-2xl text-xs font-black uppercase transition-all shadow-xl shadow-accent/20 tracking-widest">Confirmar e Salvar</button>
             </div>
           </div>
         </div>
@@ -433,7 +487,7 @@ export default function Clientes() {
               <div className="col-span-1 flex flex-col gap-4">
                 <div className="bg-bg-sidebar border border-border rounded-2xl p-5">
                   <p className="text-[10px] font-bold text-text-muted uppercase mb-1">Saldo Vale-Troca</p>
-                  <p className="text-2xl font-black text-accent-light mb-4 tracking-tight">{formatarMoeda(editando.saldo_vale_troca)}</p>
+                  <p id="saldo-vale-troca-modal" className="text-2xl font-black text-accent-light mb-4 tracking-tight">{formatarMoeda(editando.saldo_vale_troca)}</p>
                   
                   <div className="pt-4 border-t border-white/5">
                     <label className="block text-[10px] font-bold text-text-muted uppercase mb-2">Adicionar Saldo</label>

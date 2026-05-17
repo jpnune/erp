@@ -3,7 +3,7 @@ import { invoke } from '@/utils/api'
 import { useAuthStore } from '@/store/authStore'
 import { formatarMoeda, formatarDataHora } from '@/utils/formatters'
 import type { ItemCarrinho, Caixa, Cliente, Venda } from '@/types'
-import { ShoppingCart, Search, Plus, Minus, Trash2, CreditCard, DollarSign, QrCode, Wallet, X, Package, Users, RefreshCcw, Settings, ArrowUpCircle, ArrowDownCircle, Lock, Printer, ShieldCheck, Check } from 'lucide-react'
+import { ShoppingCart, Search, Plus, Minus, Trash2, CreditCard, DollarSign, QrCode, Wallet, X, Package, Users, User, RefreshCcw, Settings, ArrowUpCircle, ArrowDownCircle, Lock, Printer, ShieldCheck, Check, Shield } from 'lucide-react'
 import { useReactToPrint } from 'react-to-print'
 import { Cupom } from '@/components/Cupom'
 
@@ -17,6 +17,7 @@ export default function PDV() {
   const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([])
   const [termoBusca, setTermoBusca] = useState('')
   const [resultados, setResultados] = useState<ProdutoBusca[]>([])
+  const [buscou, setBuscou] = useState(false)
   const [showPagamento, setShowPagamento] = useState(false)
   const [fundoTroco, setFundoTroco] = useState('')
   const [descontoGlobal, setDescontoGlobal] = useState(0)
@@ -39,6 +40,9 @@ export default function PDV() {
   const [acaoValor, setAcaoValor] = useState('')
   const [acaoMotivo, setAcaoMotivo] = useState('')
   const [vendasHoje, setVendasHoje] = useState<Venda[]>([])
+  const [showAuthModal, setShowAuthModal] = useState(false)
+  const [authForm, setAuthForm] = useState({ login: '', senha: '' })
+  const [authCallback, setAuthCallback] = useState<(() => void) | null>(null)
 
   // Impressão
   const cupomRef = useRef<HTMLDivElement>(null)
@@ -60,6 +64,15 @@ export default function PDV() {
     loadClientes()
   }, [])
 
+  useEffect(() => {
+    if (termoBusca === '') {
+      setResultados([])
+      setBuscou(false)
+    } else {
+      setBuscou(false)
+    }
+  }, [termoBusca])
+
   async function loadClientes() {
     const res = await invoke<Cliente[]>('clientes:listar', {})
     setClientes(res || [])
@@ -72,8 +85,12 @@ export default function PDV() {
 
   async function abrirCaixa() {
     const valor = parseFloat(fundoTroco) || 0
-    const res = await invoke<{ sucesso: boolean; caixaId?: number }>('caixa:abrir', { fundoTroco: valor, operadorId: usuario?.id })
-    if (res.sucesso) checkCaixa()
+    const res = await invoke<{ sucesso: boolean; caixaId?: number; erro?: string }>('caixa:abrir', { fundoTroco: valor, operadorId: usuario?.id })
+    if (res.sucesso) {
+      checkCaixa()
+    } else {
+      alert('Erro ao abrir caixa: ' + (res.erro || 'Erro desconhecido'))
+    }
   }
 
   async function executarAcaoCaixa() {
@@ -98,7 +115,7 @@ export default function PDV() {
       }
     } else if (menuCaixaAcao === 'fechamento') {
       if (valor <= 0) return alert('Informe o valor contado em caixa')
-      const resumo = await invoke<any>('caixa:resumo')
+      const resumo = await invoke<any>('caixa:resumo', { caixaId: caixa.id })
       setConferenciaFechamento({
         ...resumo,
         contado: valor,
@@ -110,7 +127,7 @@ export default function PDV() {
 
   async function finalizarFechamentoCaixa() {
     if (!caixa || !conferenciaFechamento) return
-    const res = await invoke<{ sucesso: boolean; esperado?: number; diferenca?: number }>('caixa:fechar', {
+    const res = await invoke<{ sucesso: boolean; esperado?: number; diferenca?: number; erro?: string }>('caixa:fechar', {
       caixaId: caixa.id, valorContado: conferenciaFechamento.contado, operadorId: usuario?.id
     })
     if (res.sucesso) {
@@ -127,13 +144,33 @@ export default function PDV() {
   }
   
   async function abrirResumoGerencial() {
-    const senha = prompt('Digite a senha de Gerente ou Administrador:')
-    if (senha === 'admin123' || senha === 'gerente123') {
-      const res = await invoke<any>('caixa:resumo')
-      setResumoCaixa(res)
-      setMenuCaixaAcao('resumo')
-    } else if (senha !== null) {
-      alert('Senha incorreta!')
+    if (!caixa) return
+    const res = await invoke<any>('caixa:resumo', { caixaId: caixa.id })
+    setResumoCaixa(res)
+    setMenuCaixaAcao('resumo')
+  }
+
+  async function abrirSangriaComSenha() {
+    setAuthForm({ login: '', senha: '' })
+    setAuthCallback(() => () => setMenuCaixaAcao('sangria'))
+    setShowAuthModal(true)
+  }
+
+  async function confirmarAutorizacao() {
+    if (!authForm.login || !authForm.senha) return alert('Informe login e senha')
+    const res = await invoke<{ sucesso: boolean; usuario?: any; erro?: string }>('auth:login', { login: authForm.login, senha: authForm.senha })
+    console.log('Resultado Autorização:', res)
+    
+    if (res && res.sucesso) {
+      if (res.usuario && (res.usuario.perfil === 'admin' || res.usuario.perfil === 'gerente')) {
+        setShowAuthModal(false)
+        if (authCallback) authCallback()
+      } else {
+        alert('Este usuário não tem permissão de Gerente ou Administrador.')
+      }
+    } else {
+      const msgErro = res?.erro || 'Usuário não encontrado ou senha incorreta'
+      alert('Falha na autorização: ' + msgErro)
     }
   }
 
@@ -164,6 +201,7 @@ export default function PDV() {
     if (!termoBusca.trim()) return
     const res = await invoke<ProdutoBusca[]>('produtos:buscar', { termo: termoBusca })
     setResultados(res || [])
+    setBuscou(true)
   }
 
   function adicionarAoCarrinho(prod: ProdutoBusca) {
@@ -196,7 +234,7 @@ export default function PDV() {
   async function finalizarVenda(forma: string, troco: number = 0) {
     if (carrinho.length === 0 || !caixa) return
     const res = await invoke<{ sucesso: boolean; numero?: string; erro?: string; vendaId?: number }>('vendas:criar', {
-      itens: carrinho, total, pagamentos: [{ forma, valor: total, troco }],
+      itens: carrinho, subtotal, total, pagamentos: [{ forma, valor: total, troco }],
       operador_id: usuario?.id, cliente_id: clienteSelecionado?.id || null, caixa_id: caixa.id, desconto: descontoGlobal,
     })
     if (res.sucesso) {
@@ -302,7 +340,7 @@ export default function PDV() {
         </div>
 
         {/* Resultados da busca */}
-        {resultados.length > 0 && (
+        {resultados.length > 0 ? (
           <div className="bg-bg-sidebar border border-border rounded-xl mb-4 max-h-56 overflow-y-auto divide-y divide-border shadow-xl">
             {resultados.map(p => (
               <button 
@@ -328,6 +366,16 @@ export default function PDV() {
                 </div>
               </button>
             ))}
+          </div>
+        ) : buscou && termoBusca.trim() !== '' && (
+          <div className="bg-bg-sidebar border border-warning/20 rounded-xl mb-4 p-5 flex items-center gap-4 text-warning shadow-xl animate-in fade-in slide-in-from-top-1 duration-300">
+            <div className="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center shrink-0">
+              <Package size={20} className="opacity-80" />
+            </div>
+            <div>
+              <p className="text-sm font-bold uppercase tracking-wide">Nenhum produto encontrado</p>
+              <p className="text-xs opacity-60 font-medium">Não encontramos resultados para "{termoBusca}"</p>
+            </div>
           </div>
         )}
 
@@ -632,6 +680,7 @@ export default function PDV() {
                 <div className="flex gap-3 pt-4 border-t border-border">
                   <button onClick={() => setFormaSelecionada(null)} className="flex-1 h-12 bg-bg-input hover:bg-bg-hover text-text-secondary hover:text-text-primary font-bold rounded-xl transition-colors">Voltar</button>
                   <button 
+                    id="btn-confirmar-pagamento"
                     onClick={() => finalizarVenda('dinheiro', parseFloat(valorRecebidoDinheiro || '0') - total)}
                     disabled={parseFloat(valorRecebidoDinheiro || '0') < total}
                     className="flex-1 h-12 bg-success hover:bg-success/80 text-[#1B5E20] font-bold rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -663,7 +712,7 @@ export default function PDV() {
 
             {!menuCaixaAcao ? (
               <div className="grid grid-cols-2 gap-4">
-                <button onClick={() => setMenuCaixaAcao('sangria')} className="flex flex-col items-center gap-3 p-6 bg-bg-input border border-border rounded-xl hover:bg-bg-hover hover:border-warning/50 transition-colors group">
+                <button onClick={abrirSangriaComSenha} className="flex flex-col items-center gap-3 p-6 bg-bg-input border border-border rounded-xl hover:bg-bg-hover hover:border-warning/50 transition-colors group">
                   <ArrowUpCircle size={28} className="text-warning group-hover:scale-110 transition-transform" /> <span className="text-sm font-bold text-text-primary">Sangria</span>
                 </button>
                 <button onClick={() => setMenuCaixaAcao('suprimento')} className="flex flex-col items-center gap-3 p-6 bg-bg-input border border-border rounded-xl hover:bg-bg-hover hover:border-info/50 transition-colors group">
@@ -676,7 +725,7 @@ export default function PDV() {
                   <Lock size={28} className="text-danger group-hover:scale-110 transition-transform" /> <span className="text-sm font-bold text-danger">Fechar Caixa</span>
                 </button>
                 <button onClick={abrirResumoGerencial} className="col-span-2 flex items-center justify-center gap-3 p-4 bg-accent/10 border border-accent/20 rounded-xl hover:bg-accent/20 transition-colors group">
-                  <ShieldCheck size={20} className="text-accent-light" /> <span className="text-sm font-bold text-accent-light">Resumo Gerencial (Senha Requerida)</span>
+                  <ShieldCheck size={20} className="text-accent-light" /> <span className="text-sm font-bold text-accent-light">Resumo Gerencial</span>
                 </button>
               </div>
             ) : menuCaixaAcao === 'resumo' ? (
@@ -814,6 +863,7 @@ export default function PDV() {
                     Cancelar
                   </button>
                   <button 
+                    id="btn-finalizar-encerramento"
                     onClick={finalizarFechamentoCaixa} 
                     className="flex-[2] h-14 bg-success hover:bg-success/80 text-[#1B5E20] font-black text-lg rounded-xl transition-colors shadow-lg shadow-success/20"
                   >
@@ -829,7 +879,14 @@ export default function PDV() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-2">{menuCaixaAcao === 'fechamento' ? 'Valor Físico em Caixa (R$)' : 'Valor (R$)'}</label>
-                  <input type="number" step="0.01" value={acaoValor} onChange={e => setAcaoValor(e.target.value)} className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-accent outline-none transition-colors" />
+                  <input 
+                    id="input-valor-contado"
+                    type="number" 
+                    step="0.01" 
+                    value={acaoValor} 
+                    onChange={e => setAcaoValor(e.target.value)} 
+                    className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-accent outline-none transition-colors" 
+                  />
                 </div>
                 {menuCaixaAcao !== 'fechamento' && (
                   <div>
@@ -837,7 +894,12 @@ export default function PDV() {
                     <input type="text" value={acaoMotivo} onChange={e => setAcaoMotivo(e.target.value)} className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary focus:border-accent outline-none transition-colors" />
                   </div>
                 )}
-                <button onClick={executarAcaoCaixa} disabled={!acaoValor} className="w-full h-14 bg-accent hover:bg-accent-hover text-[#4A148C] font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-colors mt-4">
+                <button 
+                  id="btn-verificar-conferencia"
+                  onClick={executarAcaoCaixa} 
+                  disabled={!acaoValor} 
+                  className="w-full h-14 bg-accent hover:bg-accent-hover text-[#4A148C] font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-colors mt-4"
+                >
                   {menuCaixaAcao === 'fechamento' ? 'Analisar Fechamento' : `Confirmar ${menuCaixaAcao}`}
                 </button>
               </div>
@@ -850,6 +912,67 @@ export default function PDV() {
       <div className="hidden">
         <Cupom ref={cupomRef} venda={vendaParaImprimir} />
       </div>
+      {/* Modal de Autenticação de Gerente */}
+      {showAuthModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-[100]">
+          <div className="bg-bg-card border border-border rounded-3xl p-8 w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="flex flex-col items-center text-center mb-8">
+              <div className="w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center mb-4">
+                <Shield size={32} className="text-accent-light" />
+              </div>
+              <h3 className="text-xl font-bold text-text-primary">Autorização Necessária</h3>
+              <p className="text-sm text-text-muted mt-1">Um Gerente ou Administrador deve autorizar esta operação.</p>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-2 ml-1">Login do Gerente</label>
+                <div className="relative">
+                  <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
+                  <input 
+                    type="text"
+                    autoFocus
+                    value={authForm.login}
+                    onChange={e => setAuthForm(p => ({ ...p, login: e.target.value }))}
+                    className="w-full h-12 pl-12 pr-4 bg-bg-input border border-border rounded-xl text-text-primary focus:border-accent outline-none transition-colors"
+                    placeholder="Digite o login..."
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-2 ml-1">Senha</label>
+                <div className="relative">
+                  <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
+                  <input 
+                    type="password"
+                    value={authForm.senha}
+                    onChange={e => setAuthForm(p => ({ ...p, senha: e.target.value }))}
+                    onKeyDown={e => e.key === 'Enter' && confirmarAutorizacao()}
+                    className="w-full h-12 pl-12 pr-4 bg-bg-input border border-border rounded-xl text-text-primary focus:border-accent outline-none transition-colors"
+                    placeholder="••••••••"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 mt-8">
+              <button 
+                onClick={confirmarAutorizacao}
+                className="h-12 bg-accent hover:bg-accent-hover text-bg-sidebar font-bold rounded-xl transition-all shadow-lg shadow-accent/20"
+              >
+                Confirmar Autorização
+              </button>
+              <button 
+                onClick={() => setShowAuthModal(false)}
+                className="h-12 text-text-muted hover:text-text-primary font-bold transition-colors"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

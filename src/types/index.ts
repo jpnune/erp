@@ -2,7 +2,7 @@
 
 // ─── Perfis de Acesso ────────────────────────────────────────────────────────
 
-export type Perfil = 'admin' | 'gerente' | 'caixa' | 'estoquista'
+export type Perfil = 'admin' | 'gerente' | 'vendedor'
 
 // ─── Usuário ─────────────────────────────────────────────────────────────────
 
@@ -29,6 +29,7 @@ export interface Produto {
   cor?: string
   tamanho?: string
   marca?: string
+  publico?: string
   fornecedor_id?: number | null
   fornecedor_nome?: string
   preco_custo: number
@@ -165,7 +166,13 @@ export interface Fornecedor {
   telefone?: string
   email?: string
   endereco?: string
-  condicoes_pagamento?: string
+  logradouro?: string
+  numero?: string
+  bairro?: string
+  cidade?: string
+  estado?: string
+  cep?: string
+  formas_pagamento?: string
   ativo: number
   criado_em: string
 }

@@ -22,10 +22,9 @@ export async function invoke<T = unknown>(canal: string, dados?: any): Promise<T
   if (isElectron && !FORCE_TEST_MODE) {
     try {
       const res = await (window as any).electronAPI.invoke(canal, dados)
-      logger.info('IPC', `Sucesso: ${canal}`, res)
       return res as T
     } catch (err) {
-      logger.error('IPC', `Erro em ${canal}`, err)
+      console.error(`Erro IPC em ${canal}:`, err)
       throw err
     }
   }
@@ -43,7 +42,9 @@ export async function invoke<T = unknown>(canal: string, dados?: any): Promise<T
 const mockDB = {
   config: { nome_loja: 'Loja Lollipop (Test Mode)', telefone_loja: '(11) 9999-9999', endereco_loja: 'Rua Mock, 123' },
   usuarios: [
-    { id: 1, nome: 'Admin (Mock)', login: 'admin', perfil: 'admin', ativo: 1, criado_em: new Date().toISOString() }
+    { id: 1, nome: 'Admin (Mock)', login: 'admin', perfil: 'admin', ativo: 1, criado_em: new Date().toISOString() },
+    { id: 2, nome: 'Paulo (Gerente Mock)', login: 'paulo', perfil: 'gerente', ativo: 1, criado_em: new Date().toISOString() },
+    { id: 3, nome: 'Vendedor (Mock)', login: 'vendedor', perfil: 'vendedor', ativo: 1, criado_em: new Date().toISOString() }
   ],
   produtos: [
     { id: 1, codigo_barras: '789123456001', nome: 'Camiseta Básica P', sku: 'CB-001', preco_venda: 50, preco_custo: 20, estoque_atual: 45, estoque_minimo: 10, estoque_alerta: 15, cor: 'Branco', tamanho: 'P', categoria: 'Básicos', ativo: 1 },
@@ -110,7 +111,16 @@ const mockDB = {
     { id: 10, nome: 'Fernando Gomes', cpf: '01234567899', telefone: '(91) 90000-9999', email: 'fernando.g@email.com', logradouro: 'Av. Nazaré', numero: '200', bairro: 'Nazaré', cidade: 'Belém', cep: '66035-000', saldo_vale_troca: 0, criado_em: new Date().toISOString() },
   ],
   fornecedores: [
-    { id: 1, codigo_barras: '789123456001', nome: 'Fornecedor Alpha', cnpj: '11.111.111/0001-11', ativo: 1 },
+    { id: 1, nome: 'Distribuidora Doce Sabor', cnpj: '11.111.111/0001-11', contato: 'Marcos Doce', telefone: '(11) 3333-1111', email: 'vendas@docesabor.com.br', endereco: 'Galpão Principal', logradouro: 'Rua dos Doces', numero: '100', bairro: 'Vila Açucarada', cidade: 'São Paulo', estado: 'SP', cep: '01010-000', condicoes_pagamento: '30/60 dias', formas_pagamento: 'Boleto, Pix', ativo: 1 },
+    { id: 2, nome: 'Lollipop Indústria', cnpj: '22.222.222/0001-22', contato: 'Ana Loli', telefone: '(11) 3333-2222', email: 'contato@lollipop.ind.br', endereco: 'Próximo à estação', logradouro: 'Av. Industrial', numero: '500', bairro: 'Distrito Alpha', cidade: 'São Paulo', estado: 'SP', cep: '02020-000', condicoes_pagamento: 'À vista', formas_pagamento: 'Pix, Transferência', ativo: 1 },
+    { id: 3, nome: 'Artigos de Festa Alegria', cnpj: '33.333.333/0001-33', contato: 'Roberto Festa', telefone: '(21) 2222-3333', email: 'comercial@alegriafestas.com', endereco: 'Loja 01', logradouro: 'Rua da Alegria', numero: '45', bairro: 'Lapa', cidade: 'Rio de Janeiro', estado: 'RJ', cep: '20210-000', condicoes_pagamento: '15 dias', formas_pagamento: 'Boleto', ativo: 1 },
+    { id: 4, nome: 'Embalagens Prime', cnpj: '44.444.444/0001-44', contato: 'Carla Pack', telefone: '(41) 3030-4444', email: 'atendimento@primepack.com', endereco: 'Setor de Carga', logradouro: 'Rua das Caixas', numero: '88', bairro: 'Cidade Industrial', cidade: 'Curitiba', estado: 'PR', cep: '80800-000', condicoes_pagamento: '30 dias', formas_pagamento: 'Boleto, Cartão', ativo: 1 },
+    { id: 5, nome: 'Brinquedos & Cia', cnpj: '55.555.555/0001-55', contato: 'Sérgio Toys', telefone: '(31) 3434-5555', email: 'vendas@toyscia.com.br', endereco: 'Bloco B', logradouro: 'Rua do Lazer', numero: '200', bairro: 'Savassi', cidade: 'Belo Horizonte', estado: 'MG', cep: '30310-000', condicoes_pagamento: '60 dias', formas_pagamento: 'Boleto', ativo: 1 },
+    { id: 6, nome: 'Importadora Global', cnpj: '66.666.666/0001-66', contato: 'John Global', telefone: '(11) 4004-6666', email: 'import@globalimp.com', endereco: 'Armazém 4', logradouro: 'Porto Seco', numero: '10', bairro: 'Jaguaré', cidade: 'São Paulo', estado: 'SP', cep: '05050-000', condicoes_pagamento: 'Antecipado', formas_pagamento: 'Pix, Ted', ativo: 1 },
+    { id: 7, nome: 'Papelaria Criativa', cnpj: '77.777.777/0001-77', contato: 'Bia Papel', telefone: '(51) 3232-7777', email: 'contato@papelcriativa.com', endereco: 'Sala 302', logradouro: 'Rua das Letras', numero: '12', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', estado: 'RS', cep: '90900-000', condicoes_pagamento: '21 dias', formas_pagamento: 'Boleto', ativo: 1 },
+    { id: 8, nome: 'Logística Express', cnpj: '88.888.888/0001-88', contato: 'Fábio Transp', telefone: '(19) 3838-8888', email: 'fretes@logexpress.com', endereco: 'Pátio 2', logradouro: 'Rodovia Anhanguera', numero: 'KM 100', bairro: 'Swiss Park', cidade: 'Campinas', estado: 'SP', cep: '13013-000', condicoes_pagamento: 'Mensal', formas_pagamento: 'Boleto, Pix', ativo: 1 },
+    { id: 9, nome: 'Suprimentos ERP', cnpj: '99.999.999/0001-99', contato: 'Marcela Soft', telefone: '(48) 3333-9999', email: 'suporte@erpsoft.com', endereco: 'Prédio Inovação', logradouro: 'Tecnoparque', numero: 'Bl A', bairro: 'Itacorubi', cidade: 'Florianópolis', estado: 'SC', cep: '88000-000', condicoes_pagamento: 'Anual', formas_pagamento: 'Cartão, Pix', ativo: 1 },
+    { id: 10, nome: 'Tech Lollipop Soluções', cnpj: '00.000.000/0001-00', contato: 'Igor Tech', telefone: '(11) 5555-0000', email: 'contato@techloli.com', endereco: 'Andar 15', logradouro: 'Cyber Street', numero: '101', bairro: 'Pinheiros', cidade: 'São Paulo', estado: 'SP', cep: '05400-000', condicoes_pagamento: '30/60/90 dias', formas_pagamento: 'Boleto, Pix', ativo: 1 },
   ],
   caixa: null as any,
   vendas: [] as any[],
@@ -120,16 +130,16 @@ const mockDB = {
 
 function mockHandler(canal: string, dados?: any): unknown {
   switch (canal) {
-    case 'auth:login':
+    case 'auth:login': {
       const user = mockDB.usuarios.find(u => u.login === dados?.login)
       if (user) {
-        if (dados?.login === 'admin' && dados?.senha === 'admin123') {
-          return { sucesso: true, usuario: user }
-        } else if (dados?.login !== 'admin' && dados?.senha === '123') {
+        // Aceita senhas padrão ou a senha de teste do mock
+        if (dados?.senha === 'admin123' || dados?.senha === 'gerente123' || dados?.senha === '123') {
           return { sucesso: true, usuario: user }
         }
       }
-      return { sucesso: false, mensagem: 'Usuário ou senha inválidos' }
+      return { sucesso: false, erro: 'Usuário ou senha inválidos (Mock)' }
+    }
     // Produtos
     case 'produtos:listar':
       return [...mockDB.produtos]
@@ -168,6 +178,13 @@ function mockHandler(canal: string, dados?: any): unknown {
     case 'clientes:historico-compras':
       const cid = typeof dados === 'object' ? dados.clienteId : dados
       return mockDB.vendas.filter((v: any) => v.cliente_id === cid).map((v: any) => ({ id: v.id, numero: v.numero, data_hora: v.data_hora, total: v.total, status: v.status }))
+    case 'clientes:adicionarVale': {
+      const c = mockDB.clientes.find(cli => cli.id === dados.clienteId)
+      if (c) c.saldo_vale_troca += dados.valor
+      return { sucesso: true }
+    }
+    case 'clientes:historico-vale':
+      return []
 
     // Fornecedores
     case 'fornecedores:listar':
@@ -270,9 +287,17 @@ function mockHandler(canal: string, dados?: any): unknown {
     }
     
     case 'vendas:criar': {
+      const agora = new Date()
+      const dia = String(agora.getDate()).padStart(2, '0')
+      const mes = String(agora.getMonth() + 1).padStart(2, '0')
+      const ano = agora.getFullYear()
+      const prefixo = `VND-${dia}${mes}${ano}-`
+      const seq = mockDB.vendas.filter((v: any) => v.data_hora.startsWith(agora.toISOString().split('T')[0])).length + 1
+      const numero = `${prefixo}${String(seq).padStart(3, '0')}`
+
       const totalVenda = dados.total || (dados.pagamentos?.reduce((s: number, p: any) => s + p.valor, 0)) || 0
       const nVenda = {
-        id: Date.now(), numero: `VND-${Math.floor(Math.random() * 10000)}`, data_hora: new Date().toISOString(),
+        id: Date.now(), numero, data_hora: agora.toISOString(),
         ...dados, total: totalVenda, status: 'concluida'
       }
       mockDB.vendas.push(nVenda)
@@ -329,9 +354,27 @@ function mockHandler(canal: string, dados?: any): unknown {
       }))
     }
     case 'relatorios:estoque':
-      return mockDB.produtos.map(p => ({ ...p, valor_custo: p.preco_custo * p.estoque_atual, valor_venda: p.preco_venda * p.estoque_atual }))
-    case 'relatorios:fluxo-caixa':
-      return []
+      return mockDB.produtos.map(p => ({ 
+        ...p, 
+        fornecedor_nome: 'Fornecedor Mock',
+        valor_custo: p.preco_custo * p.estoque_atual, 
+        valor_venda: p.preco_venda * p.estoque_atual 
+      }))
+    case 'relatorios:fluxo-caixa': {
+      const result = []
+      const hj = new Date()
+      for (let i = 0; i < 7; i++) {
+        const d = new Date()
+        d.setDate(hj.getDate() - i)
+        result.push({ 
+          data: d.toISOString().split('T')[0], 
+          vendas: Math.floor(Math.random() * 5000) + 1000, 
+          sangrias: Math.floor(Math.random() * 500), 
+          suprimentos: Math.floor(Math.random() * 200) 
+        })
+      }
+      return result
+    }
     
     case 'config:todos':
       return mockDB.config
@@ -364,6 +407,9 @@ function mockHandler(canal: string, dados?: any): unknown {
     }
     case 'estoque:historico':
       return []
+    
+    case 'dev:seed-database':
+      return { sucesso: true }
     
     default:
       console.warn(`Nenhum mock definido para ${canal}`)

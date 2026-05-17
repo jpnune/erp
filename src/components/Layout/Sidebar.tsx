@@ -23,15 +23,15 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { path: '/', label: 'Dashboard', icon: <LayoutDashboard size={20} />, profiles: ['admin', 'gerente', 'caixa', 'estoquista'] },
-  { path: '/pdv', label: 'Frente de Caixa', icon: <ShoppingCart size={20} />, profiles: ['admin', 'gerente', 'caixa'] },
-  { path: '/produtos', label: 'Produtos', icon: <Package size={20} />, profiles: ['admin', 'gerente', 'estoquista'] },
-  { path: '/estoque', label: 'Estoque', icon: <Warehouse size={20} />, profiles: ['admin', 'gerente', 'estoquista'] },
-  { path: '/clientes', label: 'Clientes', icon: <Users size={20} />, profiles: ['admin', 'gerente', 'caixa'] },
-  { path: '/fornecedores', label: 'Fornecedores', icon: <Truck size={20} />, profiles: ['admin', 'gerente', 'estoquista'] },
-  { path: '/cotacao', label: 'Cotação de Compra', icon: <Calculator size={20} />, profiles: ['admin', 'gerente', 'estoquista'] },
+  { path: '/', label: 'Dashboard', icon: <LayoutDashboard size={20} />, profiles: ['admin', 'gerente'] },
+  { path: '/pdv', label: 'Frente de Caixa', icon: <ShoppingCart size={20} />, profiles: ['admin', 'gerente', 'vendedor'] },
+  { path: '/produtos', label: 'Produtos', icon: <Package size={20} />, profiles: ['admin', 'gerente'] },
+  { path: '/estoque', label: 'Estoque', icon: <Warehouse size={20} />, profiles: ['admin', 'gerente'] },
+  { path: '/clientes', label: 'Clientes', icon: <Users size={20} />, profiles: ['admin', 'gerente', 'vendedor'] },
+  { path: '/fornecedores', label: 'Fornecedores', icon: <Truck size={20} />, profiles: ['admin', 'gerente'] },
+  { path: '/cotacao', label: 'Cotação de Compra', icon: <Calculator size={20} />, profiles: ['admin', 'gerente'] },
   { path: '/relatorios', label: 'Relatórios', icon: <BarChart3 size={20} />, profiles: ['admin', 'gerente'] },
-  { path: '/admin', label: 'Administração', icon: <Shield size={20} />, profiles: ['admin'] },
+  { path: '/admin', label: 'Administração', icon: <Shield size={20} />, profiles: ['admin', 'gerente'] },
 ]
 
 export default function Sidebar() {

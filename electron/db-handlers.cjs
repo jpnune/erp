@@ -13,13 +13,20 @@ function db() {
 // ─── Produtos ────────────────────────────────────────────────────────────────
 
 function listarProdutos(filtros = {}) {
+  console.log('>>> [IPC MAIN] Listando produtos termo:', filtros.termo || 'Vazio');
   let sql = 'SELECT p.*, f.nome as fornecedor_nome FROM produtos p LEFT JOIN fornecedores f ON p.fornecedor_id = f.id WHERE 1=1'
   const params = []
+  if (filtros.termo) {
+    sql += ' AND (p.nome LIKE ? OR p.sku LIKE ? OR p.codigo_barras LIKE ?)'
+    params.push(`%${filtros.termo}%`, `%${filtros.termo}%`, `%${filtros.termo}%`)
+  }
   if (filtros.categoria) { sql += ' AND p.categoria = ?'; params.push(filtros.categoria) }
   if (filtros.ativo !== undefined) { sql += ' AND p.ativo = ?'; params.push(filtros.ativo ? 1 : 0) }
   if (filtros.marca) { sql += ' AND p.marca = ?'; params.push(filtros.marca) }
   sql += ' ORDER BY p.nome'
-  return db().prepare(sql).all(...params)
+  const rows = db().prepare(sql).all(...params)
+  console.log(`>>> [IPC MAIN] Listando produtos resultado: ${rows.length} encontrados`);
+  return rows
 }
 
 function buscarProdutos(termo) {
@@ -35,11 +42,12 @@ function buscarPorBarras(codigo) {
 }
 
 function criarProduto(dados) {
+  console.log('>>> [IPC MAIN] Criando produto:', dados.nome);
   try {
     const r = db().prepare(`
-      INSERT INTO produtos (sku, codigo_barras, nome, categoria, cor, tamanho, marca, fornecedor_id, preco_custo, preco_venda, estoque_atual, estoque_minimo, estoque_alerta)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_atual || 0, dados.estoque_minimo || 5, dados.estoque_alerta || 10)
+      INSERT INTO produtos (sku, codigo_barras, nome, categoria, cor, tamanho, marca, publico, fornecedor_id, preco_custo, preco_venda, estoque_atual, estoque_minimo, estoque_alerta)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.publico || 'geral', dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_atual || 0, dados.estoque_minimo || 5, dados.estoque_alerta || 10)
     return { sucesso: true, id: r.lastInsertRowid }
   } catch (err) {
     if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'SKU já existe' }
@@ -50,9 +58,9 @@ function criarProduto(dados) {
 function atualizarProduto(id, dados) {
   try {
     db().prepare(`
-      UPDATE produtos SET sku=?, codigo_barras=?, nome=?, categoria=?, cor=?, tamanho=?, marca=?,
+      UPDATE produtos SET sku=?, codigo_barras=?, nome=?, categoria=?, cor=?, tamanho=?, marca=?, publico=?,
       fornecedor_id=?, preco_custo=?, preco_venda=?, estoque_minimo=?, estoque_alerta=?, ativo=? WHERE id=?
-    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_minimo, dados.estoque_alerta, dados.ativo ? 1 : 0, id)
+    `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.publico || 'geral', dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_minimo, dados.estoque_alerta, dados.ativo ? 1 : 0, id)
     return { sucesso: true }
   } catch (err) {
     return { sucesso: false, erro: err.message }
@@ -66,8 +74,9 @@ function produtosEstoqueMinimo() {
 // ─── Estoque ─────────────────────────────────────────────────────────────────
 
 function movimentarEstoque({ produto_id, tipo, quantidade, motivo, usuario_id, referencia_id }) {
+  console.log(`>>> [IPC MAIN] Movimentando estoque PRODUTO: ${produto_id} TIPO: ${tipo} QTD: ${quantidade}`);
   try {
-    const produto = db().prepare('SELECT estoque_atual FROM produtos WHERE id = ?').get(produto_id)
+    const produto = db().prepare('SELECT nome, estoque_atual FROM produtos WHERE id = ?').get(produto_id)
     if (!produto) return { sucesso: false, erro: 'Produto não encontrado' }
 
     const saldo_anterior = produto.estoque_atual
@@ -81,6 +90,8 @@ function movimentarEstoque({ produto_id, tipo, quantidade, motivo, usuario_id, r
     else if (tipo === 'ajuste') saldo_posterior = qtd
     else if (tipo === 'inventario') saldo_posterior = qtd
 
+    console.log(`>>> [IPC MAIN] ${produto.nome} | Saldo: ${saldo_anterior} -> ${saldo_posterior}`);
+
     if (saldo_posterior < 0) return { sucesso: false, erro: 'Estoque insuficiente' }
 
     // Executa as operações
@@ -93,35 +104,47 @@ function movimentarEstoque({ produto_id, tipo, quantidade, motivo, usuario_id, r
 
     return { sucesso: true, saldo_posterior }
   } catch (err) {
-    console.error('[DB ERROR] movimentarEstoque:', err)
+    console.error('>>> [IPC MAIN] ERRO movimentarEstoque:', err)
     return { sucesso: false, erro: 'Falha no banco: ' + err.message }
   }
 }
 
 function historicoEstoque(produtoId, limit = 50) {
+  console.log(`>>> [IPC MAIN] Consultando histórico. ProdutoID: ${produtoId || 'Todos'}, Limit: ${limit}`);
   let sql = 'SELECT m.*, p.nome as produto_nome, u.nome as usuario_nome FROM mov_estoque m LEFT JOIN produtos p ON m.produto_id = p.id LEFT JOIN usuarios u ON m.usuario_id = u.id'
   const params = []
   if (produtoId) { sql += ' WHERE m.produto_id = ?'; params.push(produtoId) }
   sql += ' ORDER BY m.criado_em DESC LIMIT ?'
   params.push(limit)
-  return db().prepare(sql).all(...params)
+  const rows = db().prepare(sql).all(...params)
+  console.log(`>>> [IPC MAIN] Histórico retornado: ${rows.length} registros`);
+  return rows
 }
 
 // ─── Clientes ────────────────────────────────────────────────────────────────
 
 function listarClientes(filtros = {}) {
-  let sql = 'SELECT * FROM clientes WHERE 1=1'
+  console.log('>>> [IPC MAIN] Listando clientes termo:', filtros.termo || 'Vazio');
+  let sql = 'SELECT * FROM clientes WHERE id > 1'
   const params = []
   if (filtros.termo) { sql += ' AND (nome LIKE ? OR cpf LIKE ?)'; params.push(`%${filtros.termo}%`, `%${filtros.termo}%`) }
   sql += ' ORDER BY nome'
-  return db().prepare(sql).all(...params)
+  const rows = db().prepare(sql).all(...params)
+  console.log(`>>> [IPC MAIN] Listando clientes resultado: ${rows.length} registros encontrados`);
+  if (filtros.termo && rows.length === 0) {
+     console.log(`>>> [IPC MAIN] AVISO: Nenhum cliente encontrado para o termo: "${filtros.termo}"`);
+  }
+  return rows
 }
 
-function criarCliente(dados) {
+async function criarCliente(dados) {
+  console.log('>>> [IPC MAIN] Criando cliente:', dados.nome);
   try {
     const r = db().prepare('INSERT INTO clientes (nome, cpf, telefone, email, data_nascimento, endereco, logradouro, numero, complemento, bairro, cidade, cep, saldo_cashback) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(dados.nome, dados.cpf || null, dados.telefone, dados.email, dados.data_nascimento || null, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.cep, dados.saldo_cashback || 0)
+    console.log('>>> [IPC MAIN] Cliente criado com sucesso! ID:', r.lastInsertRowid);
     return { sucesso: true, id: r.lastInsertRowid }
   } catch (err) {
+    console.error('>>> [IPC MAIN] Erro ao criar cliente:', err)
     if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'CPF já cadastrado' }
     return { sucesso: false, erro: err.message }
   }
@@ -133,40 +156,94 @@ function atualizarCliente(id, dados) {
 }
 
 function historicoComprasCliente(clienteId) {
-  return db().prepare('SELECT * FROM vendas WHERE cliente_id = ? AND status = "concluida" ORDER BY data_hora DESC').all(clienteId)
+  return db().prepare("SELECT * FROM vendas WHERE cliente_id = ? AND status = 'concluida' ORDER BY data_hora DESC").all(clienteId)
 }
 
-// ─── Fornecedores ────────────────────────────────────────────────────────────
-
-function listarFornecedores() {
-  return db().prepare('SELECT * FROM fornecedores WHERE ativo = 1 ORDER BY nome').all()
-}
-
-function criarFornecedor(dados) {
+function adicionarVale({ clienteId, valor, motivo }) {
+  console.log(`[DB] Tentando adicionar vale: Cliente=${clienteId}, Valor=${valor}, Motivo=${motivo}`);
   try {
-    const r = db().prepare('INSERT INTO fornecedores (nome, cnpj, contato, telefone, email, endereco, condicoes_pagamento) VALUES (?,?,?,?,?,?,?)').run(dados.nome, dados.cnpj || null, dados.contato, dados.telefone, dados.email, dados.endereco, dados.condicoes_pagamento)
-    return { sucesso: true, id: r.lastInsertRowid }
+    const trx = db().transaction(() => {
+      console.log('[DB] Iniciando transação de vale...');
+      // 1. Registra a movimentação
+      const r1 = db().prepare('INSERT INTO mov_vale_troca (cliente_id, tipo, valor, motivo) VALUES (?, ?, ?, ?)').run(clienteId, 'entrada', valor, motivo)
+      console.log('[DB] Registro de movimentação OK:', r1.lastInsertRowid);
+      
+      // 2. Atualiza o saldo do cliente
+      const r2 = db().prepare('UPDATE clientes SET saldo_vale_troca = saldo_vale_troca + ? WHERE id = ?').run(valor, clienteId)
+      console.log('[DB] Atualização de saldo OK. Rows affected:', r2.changes);
+      
+      return { sucesso: true }
+    })
+    const res = trx()
+    console.log('[DB] Resultado da transação:', res);
+    return res
   } catch (err) {
+    console.error('[DB ERROR] Falha em adicionarVale:', err.message);
     return { sucesso: false, erro: err.message }
   }
 }
 
-function atualizarFornecedor(id, dados) {
-  db().prepare('UPDATE fornecedores SET nome=?, cnpj=?, contato=?, telefone=?, email=?, endereco=?, condicoes_pagamento=? WHERE id=?').run(dados.nome, dados.cnpj, dados.contato, dados.telefone, dados.email, dados.endereco, dados.condicoes_pagamento, id)
-  return { sucesso: true }
+function historicoVale(clienteId) {
+  return db().prepare('SELECT * FROM mov_vale_troca WHERE cliente_id = ? ORDER BY criado_em DESC').all(clienteId)
+}
+
+// ─── Fornecedores ────────────────────────────────────────────────────────────
+
+function listarFornecedores(filtros = {}) {
+  console.log('>>> [IPC MAIN] Listando fornecedores termo:', filtros.termo || 'Vazio');
+  let sql = 'SELECT * FROM fornecedores WHERE ativo = 1'
+  const params = []
+  if (filtros.termo) {
+    sql += ' AND (nome LIKE ? OR cnpj LIKE ? OR contato LIKE ?)'
+    params.push(`%${filtros.termo}%`, `%${filtros.termo}%`, `%${filtros.termo}%`)
+  }
+  sql += ' ORDER BY nome'
+  const rows = db().prepare(sql).all(...params)
+  console.log(`>>> [IPC MAIN] Listando fornecedores resultado: ${rows.length} registros encontrados`);
+  return rows
+}
+
+async function criarFornecedor(dados) {
+  console.log('>>> [IPC MAIN] Criando fornecedor:', dados.nome);
+  try {
+    const r = db().prepare('INSERT INTO fornecedores (nome, cnpj, contato, telefone, email, endereco, logradouro, numero, bairro, cidade, estado, cep, condicoes_pagamento, formas_pagamento) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(dados.nome, dados.cnpj || null, dados.contato, dados.telefone, dados.email, dados.endereco, dados.logradouro, dados.numero, dados.bairro, dados.cidade, dados.estado, dados.cep, dados.condicoes_pagamento, dados.formas_pagamento)
+    console.log('>>> [IPC MAIN] Fornecedor criado com sucesso! ID:', r.lastInsertRowid);
+    return { sucesso: true, id: r.lastInsertRowid }
+  } catch (err) {
+    console.error('>>> [IPC MAIN] Erro ao criar fornecedor:', err)
+    return { sucesso: false, erro: err.message }
+  }
+}
+
+async function atualizarFornecedor(id, dados) {
+  console.log('>>> [IPC MAIN] Atualizando fornecedor ID:', id);
+  try {
+    db().prepare('UPDATE fornecedores SET nome=?, cnpj=?, contato=?, telefone=?, email=?, endereco=?, logradouro=?, numero=?, bairro=?, cidade=?, estado=?, cep=?, condicoes_pagamento=?, formas_pagamento=? WHERE id=?').run(dados.nome, dados.cnpj, dados.contato, dados.telefone, dados.email, dados.endereco, dados.logradouro, dados.numero, dados.bairro, dados.cidade, dados.estado, dados.cep, dados.condicoes_pagamento, dados.formas_pagamento, id)
+    return { sucesso: true }
+  } catch (err) {
+    console.error('>>> [IPC MAIN] Erro ao atualizar fornecedor:', err)
+    return { sucesso: false, erro: err.message }
+  }
 }
 
 // ─── Caixa ───────────────────────────────────────────────────────────────────
 
 function statusCaixa() {
-  return db().prepare('SELECT * FROM caixas WHERE status = "aberto" ORDER BY id DESC LIMIT 1').get() || null
+  return db().prepare("SELECT * FROM caixas WHERE status = 'aberto' ORDER BY id DESC LIMIT 1").get() || null
 }
 
 function abrirCaixa(fundoTroco, operadorId) {
-  const aberto = statusCaixa()
-  if (aberto) return { sucesso: false, erro: 'Já existe um caixa aberto' }
-  const r = db().prepare('INSERT INTO caixas (fundo_troco, operador_id) VALUES (?, ?)').run(fundoTroco, operadorId)
-  return { sucesso: true, caixaId: r.lastInsertRowid }
+  try {
+    const aberto = statusCaixa()
+    if (aberto) return { sucesso: false, erro: 'Já existe um caixa aberto' }
+    if (!operadorId) return { sucesso: false, erro: 'ID do operador não identificado' }
+    
+    const r = db().prepare('INSERT INTO caixas (fundo_troco, operador_id) VALUES (?, ?)').run(fundoTroco, operadorId)
+    return { sucesso: true, caixaId: r.lastInsertRowid }
+  } catch (err) {
+    console.error('[DB ERROR] abrirCaixa:', err)
+    return { sucesso: false, erro: 'Erro ao abrir caixa: ' + err.message }
+  }
 }
 
 function fecharCaixa(caixaId, valorContado) {
@@ -195,22 +272,47 @@ function suprimentoCaixa({ caixa_id, valor, motivo, usuario_id }) {
 }
 
 function resumoCaixa(caixaId) {
+  console.log(`>>> [IPC MAIN] Gerando resumo do caixa ID: ${caixaId}`);
   const cx = db().prepare('SELECT * FROM caixas WHERE id = ?').get(caixaId)
-  const vendas = db().prepare('SELECT COUNT(*) as total, SUM(total) as valor FROM vendas WHERE caixa_id = ? AND status = "concluida"').get(caixaId)
+  if (!cx) return { saldo_dinheiro: 0, vendas_total: 0, sangrias: 0, suprimentos: 0 }
+
+  const saldo_dinheiro = cx.fundo_troco + cx.total_dinheiro + cx.total_suprimentos - cx.total_sangrias
+  const vendas = db().prepare("SELECT COUNT(*) as total, SUM(total) as valor FROM vendas WHERE caixa_id = ? AND status = 'concluida'").get(caixaId)
   const movs = db().prepare('SELECT * FROM mov_caixa WHERE caixa_id = ? ORDER BY criado_em').all(caixaId)
-  return { caixa: cx, vendas, movimentacoes: movs }
+  
+  return { 
+    ...cx, 
+    saldo_dinheiro, 
+    vendas_total: vendas.valor || 0,
+    vendas_count: vendas.total || 0,
+    movimentacoes: movs 
+  }
 }
 
 // ─── Vendas ──────────────────────────────────────────────────────────────────
 
 function gerarNumeroVenda() {
-  const ano = new Date().getFullYear()
-  const ultima = db().prepare('SELECT numero FROM vendas ORDER BY id DESC LIMIT 1').get()
+  const agora = new Date()
+  const dia = String(agora.getDate()).padStart(2, '0')
+  const mes = String(agora.getMonth() + 1).padStart(2, '0')
+  const ano = agora.getFullYear()
+  const prefixo = `VND-${dia}${mes}${ano}-`
+  
+  // Busca a última venda do dia de hoje para incrementar a sequência
+  const ultima = db().prepare(`
+    SELECT numero FROM vendas 
+    WHERE numero LIKE ? 
+    AND date(data_hora) = date('now', 'localtime')
+    ORDER BY id DESC LIMIT 1
+  `).get(prefixo + '%')
+
   let seq = 1
-  if (ultima && ultima.numero.startsWith('V' + ano)) {
-    seq = parseInt(ultima.numero.slice(5)) + 1
+  if (ultima) {
+    const partes = ultima.numero.split('-')
+    seq = parseInt(partes[partes.length - 1]) + 1
   }
-  return `V${ano}${String(seq).padStart(5, '0')}`
+
+  return `${prefixo}${String(seq).padStart(3, '0')}`
 }
 
 function criarVenda({ itens, pagamentos, operador_id, cliente_id, caixa_id, desconto }) {
@@ -270,7 +372,7 @@ function cancelarVenda(vendaId, motivo, usuarioId) {
   if (venda.status === 'cancelada') return { sucesso: false, erro: 'Venda já cancelada' }
 
   const trx = db().transaction(() => {
-    db().prepare('UPDATE vendas SET status = "cancelada", motivo_cancelamento = ? WHERE id = ?').run(motivo, vendaId)
+    db().prepare("UPDATE vendas SET status = 'cancelada', motivo_cancelamento = ? WHERE id = ?").run(motivo, vendaId)
     // Estorna estoque
     const itens = db().prepare('SELECT * FROM itens_venda WHERE venda_id = ?').all(vendaId)
     for (const item of itens) {
@@ -306,7 +408,7 @@ function kpisDashboard() {
   const vendas = db().prepare(`SELECT COUNT(*) as total, COALESCE(SUM(total),0) as valor FROM vendas WHERE status='concluida' AND date(data_hora)=date('now','localtime')`).get()
   const ticketMedio = vendas.total > 0 ? vendas.valor / vendas.total : 0
   const estoqueCritico = db().prepare('SELECT COUNT(*) as total FROM produtos WHERE ativo=1 AND estoque_atual <= estoque_minimo').get()
-  const caixa = db().prepare('SELECT * FROM caixas WHERE status="aberto" ORDER BY id DESC LIMIT 1').get()
+  const caixa = db().prepare("SELECT * FROM caixas WHERE status = 'aberto' ORDER BY id DESC LIMIT 1").get()
   return { vendas_dia: vendas.total, valor_dia: vendas.valor, ticket_medio: ticketMedio, estoque_critico: estoqueCritico.total, caixa_aberto: !!caixa }
 }
 
@@ -353,13 +455,28 @@ function getAllConfigs() {
 
 // ─── Exportações ─────────────────────────────────────────────────────────────
 
+function execSQL(sql, params = []) {
+  try {
+    const stmt = db().prepare(sql);
+    if (sql.trim().toUpperCase().startsWith('SELECT') || sql.trim().toUpperCase().startsWith('PRAGMA')) {
+      return stmt.all(...params);
+    } else {
+      return stmt.run(...params);
+    }
+  } catch (e) {
+    console.error('[DB EXEC ERROR]', e);
+    throw e;
+  }
+}
+
 module.exports = {
   listarProdutos, buscarProdutos, buscarPorBarras, criarProduto, atualizarProduto, produtosEstoqueMinimo,
   movimentarEstoque, historicoEstoque,
-  listarClientes, criarCliente, atualizarCliente, historicoComprasCliente,
+  listarClientes, criarCliente, atualizarCliente, historicoComprasCliente, adicionarVale, historicoVale,
   listarFornecedores, criarFornecedor, atualizarFornecedor,
   statusCaixa, abrirCaixa, fecharCaixa, sangriaCaixa, suprimentoCaixa, resumoCaixa,
   criarVenda, cancelarVenda, vendasHoje, buscarVenda, relatorioVendas,
   kpisDashboard, vendas30Dias, topProdutos, fluxoCaixa, relatorioEstoque,
   listarAuditLog, getConfig, setConfig, getAllConfigs,
+  execSQL
 }

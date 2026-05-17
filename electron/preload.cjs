@@ -25,6 +25,8 @@ const CANAIS_PERMITIDOS = [
   'clientes:criar',
   'clientes:atualizar',
   'clientes:historico-compras',
+  'clientes:adicionarVale',
+  'clientes:historico-vale',
   'fornecedores:listar',
   'fornecedores:criar',
   'fornecedores:atualizar',
@@ -55,7 +57,11 @@ const CANAIS_PERMITIDOS = [
   'backup:escolher-arquivo',
   'app:versao',
   'app:dados-path',
-  'dev:seed-database'
+  'dev:seed-database',
+  'raw-sql',
+  'seguranca:verificar-senha-config',
+  'seguranca:atualizar',
+  'seguranca:obter-email'
 ]
 
 // Expõe a API de forma segura ao renderer
@@ -81,6 +87,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   on: (canal, callback) => {
     if (!CANAIS_PERMITIDOS.includes(canal)) return
     ipcRenderer.on(canal, (_, ...args) => callback(...args))
+  },
+
+  /**
+   * Envia uma mensagem unidirecional para o main process
+   */
+  send: (canal, dados) => {
+    // Permitir log-message mesmo fora da allowlist principal
+    if (canal === 'log-message' || CANAIS_PERMITIDOS.includes(canal)) {
+      ipcRenderer.send(canal, dados)
+    }
   },
 
   /**

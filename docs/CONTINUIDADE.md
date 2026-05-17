@@ -18,12 +18,12 @@
 
 ## Contexto do Usuário
 
-- Loja física de roupas no Brasil
-- Sistema roda em **um único computador** (sem rede local multi-caixa)
-- **HD externo**: usado SOMENTE para backup
-- **Sem emissão fiscal** por enquanto (NF-e / NFC-e fora do escopo)
-- Controle interno apenas
-- Usuário fala **português brasileiro**
+- Loja física de roupas no Brasil.
+- Sistema roda em **um único computador** (sem rede local multi-caixa).
+- **HD externo**: usado SOMENTE para backup.
+- **Sem emissão fiscal** por enquanto (NF-e / NFC-e fora do escopo).
+- Controle interno apenas.
+- Usuário fala **português brasileiro**.
 
 ---
 
@@ -35,86 +35,59 @@ Desktop:      Electron (main process em .cjs, preload em .cjs)
 Banco:        SQLite via better-sqlite3 (arquivo local)
 Estado:       Zustand
 Roteamento:   React Router DOM v7
-Formulários:  React Hook Form + Zod
-Gráficos:     Recharts
-Ícones:       Lucide React
-Datas:        date-fns
-Segurança:    bcryptjs (senhas), electron-store (config)
+E2E Testing:  Playwright (Conectado ao Electron)
 Build:        Vite 5 + electron-builder → .exe Windows
 ```
 
-> **IMPORTANTE:** O main process e preload do Electron usam `.cjs` (CommonJS), NÃO `.ts`,  
-> porque o projeto usa `"type": "module"` no package.json e o Electron precisa de CommonJS.
+> **IMPORTANTE:** O main process e preload do Electron usam `.cjs` (CommonJS). O projeto usa `"type": "module"` no package.json.
 
 ---
 
-## Estado Atual do Desenvolvimento
+## Estado Atual do Desenvolvimento (Atualizado em 17/05/2026)
 
-### ✅ Concluído (Fases 1 a 6 Completas)
-O projeto está com **todas as funcionalidades core** de um ERP implementadas e funcionais:
-- **Autenticação:** Login seguro, timeout por inatividade (30min) e controle de perfil.
-- **PDV e Caixa:** Carrinho, pesquisa por código de barras/nome, pagamentos (Dinheiro com troco, Pix, Cartão, Vale-Troca), cancelamentos, reimpressão de cupom não-fiscal, sangria e suprimento.
-- **Cadastros:** Gestão completa de Clientes (com histórico de compras e saldo de vale), Fornecedores, Produtos e Usuários.
-- **Estoque:** Histórico de movimentações, baixa automática ao vender e relatórios.
-- **Relatórios:** Dashboard visual (KPIs, Gráficos), Vendas por período, Fluxo de Caixa Diário e Potencial/Custo de Estoque.
-- **Segurança e Setup:** Log de auditoria para ações, backup manual/restauração, e configurações da Loja (Nome, CNPJ, etc.).
+### ✅ Concluído (Funcionalidades & Automação)
+- **Funcionalidades Core:** PDV, Clientes, Estoque, Fornecedores, Relatórios e Admin estão 100% implementados.
+- **Automação E2E (Playwright):** Implementada uma infraestrutura robusta de testes que roda diretamente no Electron.
+- **Injeção de IDs:** Quase todas as páginas receberam IDs semânticos (ex: `#input-cliente-nome`, `#btn-venda-finalizar`) para garantir testes resilientes.
 
-### ⏳ Pendente (Fase 7 - Polimento)
-As funcionalidades primárias estão entregues. Os passos finais focam na experiência e distribuição:
-1. Geração do executável `.exe` via `electron-builder` para instalação no Windows.
-2. Adição de Ícone do aplicativo (`.ico`) e tela de Splash.
-3. Tratamento geral de erros de interface (Toast notifications) e testes manuais refinados.
-4. Backup automático usando um `cron` interno no `main.cjs`.
+### 🧪 Status das Suites de Testes (Master Suites)
+As "Master Suites" realizam o ciclo de vida completo de cada módulo:
+- `suite_clientes_master.spec.cjs`: ✅ **PASSOU** (Criação, Busca, Edição, Vale-Troca).
+- `suite_estoque_master.spec.cjs`: ✅ **PASSOU** (Ajuste de Estoque, Histórico).
+- `suite_fornecedores_master.spec.cjs`: ✅ **PASSOU** (Criação, Busca, Edição).
+- `suite_relatorios_master.spec.cjs`: ✅ **PASSOU** (Vendas, Estoque, Fluxo).
+- `suite_pdv_master.spec.cjs`: ✅ **PASSOU** (Venda completa, Sangria, Suprimento).
 
 ---
 
-## Como Rodar o Projeto
+## ⚠️ BLOQUEIOS / PENDÊNCIAS IMEDIATAS
+
+1. **Suite de Administração (`suite_admin_master.spec.cjs`):** 🔴 **FALHANDO**.
+   - O teste de exclusão de usuário falha porque o elemento continua visível na tabela após a confirmação do diálogo.
+   - Suspeita: Delay na atualização do estado do React ou latência no SQLite. Precisa de uma espera mais inteligente ou debug do `invoke`.
+2. **Cotação de Compra:** Módulo ainda não coberto por suite Master de testes.
+3. **Build Final:** Validar o `.exe` gerado após a estabilização total dos testes.
+
+---
+
+## 🛠️ Diretrizes para o Próximo Agente (CRÍTICO)
+
+1. **PROIBIDO BROWSER EXTERNO:** Todos os testes DEVEM rodar via `playwright` conectado ao processo do Electron (`main.cjs`). Nunca tente abrir `http://localhost:5173` no Chrome/Edge.
+2. **IDs SEMÂNTICOS:** Se precisar automatizar algo novo, injete um ID no componente React primeiro. Não use seletores baseados em texto ou CSS volátil.
+3. **LOGS DE CHECKPOINT:** Mantenha o padrão de `updateUI` nos testes para que o usuário veja o progresso em tempo real no overlay do Electron.
+
+---
+
+## Como Rodar os Testes
 
 ```bash
-# Modo desenvolvimento (Vite + Electron juntos) com banco SQLite real
-npm run electron:dev
+# Rodar uma suite específica (ex: Clientes)
+npx playwright test tests/ui/suite_clientes_master.spec.cjs --headed
 
-# Apenas interface web (sem Electron) usando Mock Data em api.ts
-npm run dev
-
-# Build completo → gera .exe para Windows
-npm run electron:build
+# Rodar todos os testes (Sanity Check)
+npx playwright test tests/ui/
 ```
 
 ---
 
-## Banco de Dados
-
-- **Localização em dev:** pasta do app (electron `app.getPath('userData')`)
-- **Arquivo:** `lollipop.db`
-- **Schema completo:** Ver `database/schema.sql`
-- **ORM:** Nenhum — queries SQL diretas via `better-sqlite3` (síncrono)
-- **IPC:** Renderer → preload → main → database (canal seguro)
-
-### Tabelas Principais
-`usuarios`, `produtos`, `vendas`, `itens_venda`, `pagamentos`, `mov_estoque`, `caixas`, `mov_caixa`, `clientes`, `fornecedores`, `audit_log`, `configuracoes`
-
----
-
-## Design System
-
-- **Tema:** Dark mode premium (Glassmorphism)
-- **Cor primária:** Violeta `#7C3AED` (violet-600)
-- **Fundo principal:** `#0F0F14`
-- **Fundo card:** `#1A1A24`
-- **Fundo sidebar:** `#13131C`
-- **Sucesso:** `#10B981` (emerald-500)
-- **Perigo:** `#EF4444` (red-500)
-- **Aviso:** `#F59E0B` (amber-500)
-
----
-
-## Contato / Responsável
-
-- **Usuário:** jpnun
-- **Workspace:** `C:\Users\jpnun\Desktop\erp_lollipop`
-- **Idioma de resposta:** Sempre português brasileiro
-
----
-
-*Última atualização: 13/05/2026 — Fases 1 a 6 Concluídas. Aguardando Build/Deploy*  
+*Última atualização: 17/05/2026 — Fases de automação em estágio avançado. Foco em estabilizar Admin e Cotação.*  

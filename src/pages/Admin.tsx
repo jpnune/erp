@@ -2,19 +2,26 @@ import { useState, useEffect } from 'react'
 import { invoke } from '@/utils/api'
 import type { Usuario, AuditLog } from '@/types'
 import { PERFIL_LABELS, formatarDataHora } from '@/utils/formatters'
-import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2 } from 'lucide-react'
+import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2, Lock } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 
 export default function Admin() {
   const usuarioLogado = useAuthStore(state => state.usuario)
-  const podeDeletar = usuarioLogado?.perfil === 'admin'
+  const isAdmin = usuarioLogado?.perfil === 'admin'
+  const podeDeletar = isAdmin
   const [tab, setTab] = useState<'usuarios' | 'audit' | 'backup' | 'configs'>('usuarios')
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [auditLog, setAuditLog] = useState<AuditLog[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingUserId, setEditingUserId] = useState<number | null>(null)
-  const [form, setForm] = useState({ nome: '', login: '', senha: '', perfil: 'caixa' })
+  const [form, setForm] = useState({ nome: '', login: '', senha: '', perfil: 'vendedor' })
   const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '' })
+  
+  // Estados de Segurança
+  const [showSecurityPrompt, setShowSecurityPrompt] = useState(false)
+  const [securityPassword, setSecurityPassword] = useState('')
+  const [isSecurityValidated, setIsSecurityValidated] = useState(false)
+  const [securityConfigs, setSecurityConfigs] = useState({ alert_email: '', novaSenhaMestra: '', novaSenhaConfig: '' })
 
   useEffect(() => {
     if (tab === 'usuarios') loadUsuarios()
@@ -34,6 +41,45 @@ export default function Admin() {
         telefone_loja: todos.telefone_loja || '',
         cnpj_loja: todos.cnpj_loja || ''
       })
+    }
+    const email = await invoke<string>('seguranca:obter-email')
+    setSecurityConfigs(p => ({ ...p, alert_email: email || '' }))
+  }
+
+  async function validarSenhaSeguranca() {
+    console.log(`[1. GATILHO] Botão Acessar/Enter disparado. Enviando senha para o canal IPC...`);
+    
+    try {
+      const ok = await invoke<boolean>('seguranca:verificar-senha-config', { senha: securityPassword.trim() })
+      
+      console.log(`[4. RESPOSTA] Backend confirmou: ${ok ? 'SENHA CORRETA' : 'SENHA INCORRETA'}`);
+      
+      if (ok) {
+        console.log('[5. SUCESSO] Fechando modal e liberando configurações.');
+        setIsSecurityValidated(true)
+        setShowSecurityPrompt(false)
+        setSecurityPassword('')
+        setTab('configs')
+      } else {
+        console.warn('[AVISO] Senha de segurança inválida!');
+        alert('Senha de segurança incorreta!')
+      }
+    } catch (err) {
+      console.error('[ERRO] Falha na comunicação com o banco:', err);
+    }
+  }
+
+  async function salvarSeguranca() {
+    const res = await invoke<{ sucesso: boolean; erro?: string }>('seguranca:atualizar', {
+      email: securityConfigs.alert_email,
+      novaSenhaMestra: securityConfigs.novaSenhaMestra || null,
+      novaSenhaConfig: securityConfigs.novaSenhaConfig || null
+    })
+    if (res.sucesso) {
+      alert('Configurações de segurança atualizadas!')
+      setSecurityConfigs(p => ({ ...p, novaSenhaMestra: '', novaSenhaConfig: '' }))
+    } else {
+      alert('Erro: ' + res.erro)
     }
   }
 
@@ -90,22 +136,14 @@ export default function Admin() {
     }
   }
 
-  async function seedDatabase() {
-    if (!confirm('ATENÇÃO: ISSO IRÁ APAGAR TODOS OS DADOS ATUAIS (EXCETO USUÁRIOS) E INSERIR DADOS DE TESTE. Tem certeza?')) return
-    const res = await invoke<{ sucesso: boolean; erro?: string }>('dev:seed-database')
-    if (res?.sucesso) {
-      alert('Dados de teste gerados com sucesso! O sistema será recarregado.')
-      window.location.reload()
-    } else {
-      alert(`Erro ou indisponível: ${res?.erro || 'Módulo dev'}`)
-    }
-  }
 
   const tabs = [
     { id: 'usuarios' as const, label: 'Usuários', icon: <Users size={16} /> },
     { id: 'audit' as const, label: 'Log de Auditoria', icon: <ScrollText size={16} /> },
-    { id: 'backup' as const, label: 'Backup', icon: <HardDrive size={16} /> },
-    { id: 'configs' as const, label: 'Configurações', icon: <Shield size={16} /> },
+    ...(isAdmin ? [
+      { id: 'backup' as const, label: 'Backup', icon: <HardDrive size={16} /> },
+      { id: 'configs' as const, label: 'Configurações', icon: <Shield size={16} /> },
+    ] : [])
   ]
 
   return (
@@ -114,7 +152,20 @@ export default function Admin() {
 
       <div className="flex gap-2 border-b border-border pb-0">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? 'border-accent text-accent-light' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>{t.icon}{t.label}</button>
+          <button 
+            key={t.id} 
+            id={`tab-admin-${t.id}`}
+            onClick={() => {
+              if (t.id === 'configs' && !isSecurityValidated) {
+                setShowSecurityPrompt(true)
+              } else {
+                setTab(t.id)
+              }
+            }} 
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? 'border-accent text-accent-light' : 'border-transparent text-text-secondary hover:text-text-primary'}`}
+          >
+            {t.icon}{t.label}
+          </button>
         ))}
       </div>
 
@@ -122,7 +173,7 @@ export default function Admin() {
       {tab === 'usuarios' && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <button onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'caixa' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
+            <button id="btn-admin-usuario-novo" onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'vendedor' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
           </div>
           <div className="bg-bg-card border border-border rounded-xl overflow-hidden">
             <table className="w-full text-sm">
@@ -213,13 +264,78 @@ export default function Admin() {
             <button onClick={salvarConfigs} className="w-full h-11 bg-success hover:bg-success/80 text-[#1B5E20] rounded-lg font-medium transition-colors">Salvar Configurações</button>
           </div>
 
-          {/* Dev Mode - Seed Database */}
-          <div className="bg-danger/5 border border-danger/20 rounded-xl p-6 space-y-4">
-            <h3 className="text-lg font-bold text-danger">Ferramentas de Desenvolvimento</h3>
-            <p className="text-sm text-text-secondary">Popule o banco de dados com dados falsos (Mock) para testar os gráficos, relatórios e páginas. <strong>Atenção: Todos os dados atuais serão apagados!</strong></p>
-            <button onClick={seedDatabase} className="w-full h-11 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-lg font-medium transition-colors">
-              Preencher Banco com Mock Data (Reset)
+          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+            <h3 className="text-lg font-bold text-accent-light mb-4 flex items-center gap-2">
+              <KeyRound size={20} /> Segurança Avançada
+            </h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-text-secondary mb-1">E-mail para Alertas de Emergência</label>
+                <input 
+                  type="email"
+                  value={securityConfigs.alert_email} 
+                  onChange={e => setSecurityConfigs({ ...securityConfigs, alert_email: e.target.value })} 
+                  className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" 
+                  placeholder="exemplo@gmail.com"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-text-secondary mb-1">Nova Senha Mestra (Bypass)</label>
+                  <input 
+                    type="password"
+                    value={securityConfigs.novaSenhaMestra} 
+                    onChange={e => setSecurityConfigs({ ...securityConfigs, novaSenhaMestra: e.target.value })} 
+                    className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" 
+                    placeholder="Deixe vazio para manter"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-text-secondary mb-1">Nova Senha de Configurações</label>
+                  <input 
+                    type="password"
+                    value={securityConfigs.novaSenhaConfig} 
+                    onChange={e => setSecurityConfigs({ ...securityConfigs, novaSenhaConfig: e.target.value })} 
+                    className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" 
+                    placeholder="Deixe vazio para manter"
+                  />
+                </div>
+              </div>
+            </div>
+            <button onClick={salvarSeguranca} className="w-full h-11 bg-accent/20 hover:bg-accent/30 text-accent-light border border-accent/30 rounded-lg font-medium transition-colors">
+              Atualizar Credenciais de Segurança
             </button>
+          </div>
+
+        </div>
+      )}
+
+      {/* Modal de Senha de Segurança */}
+      {showSecurityPrompt && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-[60]">
+          <div className="bg-bg-card border border-accent/30 rounded-2xl p-8 w-full max-w-sm animate-in zoom-in-95 duration-200 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-accent/10 rounded-full flex items-center justify-center mx-auto mb-4 text-accent-light">
+                <Lock size={32} />
+              </div>
+              <h3 className="text-xl font-bold text-text-primary">Acesso Restrito</h3>
+              <p className="text-sm text-text-secondary mt-2">Informe a senha de configurações para continuar.</p>
+            </div>
+            <div className="space-y-4">
+              <input 
+                type="password" 
+                autoFocus
+                value={securityPassword}
+                onChange={e => setSecurityPassword(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && validarSenhaSeguranca()}
+                placeholder="Senha de segurança"
+                className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-center text-lg font-bold text-text-primary focus:border-accent transition-all"
+              />
+              <div className="flex gap-3">
+                <button onClick={() => setShowSecurityPrompt(false)} className="flex-1 h-12 border border-border text-text-secondary rounded-xl hover:bg-bg-hover font-medium">Cancelar</button>
+                <button onClick={validarSenhaSeguranca} className="flex-1 h-12 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl font-bold shadow-lg shadow-accent/20">Acessar</button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -230,20 +346,22 @@ export default function Admin() {
           <div className="bg-bg-card border border-border rounded-2xl p-6 w-full max-w-md animate-fade-in">
             <div className="flex items-center justify-between mb-6"><h3 className="text-lg font-bold text-text-primary">{editingUserId ? 'Editar Usuário' : 'Novo Usuário'}</h3><button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="text-text-muted hover:text-text-primary"><X size={20} /></button></div>
             <div className="space-y-4">
-              <div><label className="block text-xs font-medium text-text-secondary mb-1">Nome *</label><input value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
-              <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              <div><label className="block text-xs font-medium text-text-secondary mb-1">Nome *</label><input id="input-admin-usuario-nome" value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input id="input-admin-usuario-login" value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
               {!editingUserId && (
-                <div><label className="block text-xs font-medium text-text-secondary mb-1">Senha *</label><input type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+                <div><label className="block text-xs font-medium text-text-secondary mb-1">Senha *</label><input id="input-admin-usuario-senha" type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
               )}
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Perfil *</label>
-                <select value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
-                  <option value="caixa">Operador de Caixa</option><option value="estoquista">Estoquista</option><option value="gerente">Gerente</option><option value="admin">Administrador</option>
+                <select id="select-admin-usuario-perfil" value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
+                  <option value="vendedor">Vendedor</option>
+                  <option value="gerente">Gerente</option>
+                  <option value="admin">Administrador</option>
                 </select>
               </div>
             </div>
             <div className="flex gap-3 mt-6">
               <button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="flex-1 h-10 border border-border text-text-secondary rounded-xl hover:bg-bg-hover text-sm">Cancelar</button>
-              <button onClick={salvarUsuario} className="flex-1 h-10 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium">{editingUserId ? 'Salvar Alterações' : 'Criar Usuário'}</button>
+              <button id="btn-admin-usuario-salvar" onClick={salvarUsuario} className="flex-1 h-10 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium">{editingUserId ? 'Salvar Alterações' : 'Criar Usuário'}</button>
             </div>
           </div>
         </div>

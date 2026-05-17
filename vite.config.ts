@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
@@ -16,12 +16,17 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    assetsDir: '.', // Coloca tudo na mesma pasta para evitar erros de caminho
+    rollupOptions: {
+      output: {
+        manualChunks: undefined,
+        entryFileNames: `assets/[name].js`,
+        chunkFileNames: `assets/[name].js`,
+        assetFileNames: `assets/[name].[ext]`
+      },
+    },
   },
   server: {
     port: 5173,
-  },
-  test: {
-    globals: true,
-    environment: 'node',
   },
 })

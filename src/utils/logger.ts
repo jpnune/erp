@@ -1,20 +1,20 @@
-// Utilitário de log para facilitar o debug em tempo real
-const IS_DEV = import.meta.env.DEV
+// Utilitário de log que envia mensagens para o Processo Principal (Electron)
+// Isso permite que erros no React fiquem gravados no app-debug.log físico.
 
-export const logger = {
-  info: (modulo: string, mensagem: string, dados?: any) => {
-    if (IS_DEV) {
-      console.log(`%c[${modulo}] %c${mensagem}`, 'color: #7C3AED; font-weight: bold;', 'color: inherit;', dados || '')
-    }
-  },
-  error: (modulo: string, mensagem: string, erro?: any) => {
-    if (IS_DEV) {
-      console.error(`%c[${modulo}] %cERROR: ${mensagem}`, 'color: #EF4444; font-weight: bold;', 'color: #EF4444;', erro || '')
-    }
-  },
-  warn: (modulo: string, mensagem: string, dados?: any) => {
-    if (IS_DEV) {
-      console.warn(`%c[${modulo}] %cWARN: ${mensagem}`, 'color: #F59E0B; font-weight: bold;', 'color: inherit;', dados || '')
-    }
+type LogLevel = 'info' | 'warn' | 'error';
+
+function sendToMain(level: LogLevel, msg: string, data?: any) {
+  if (typeof window !== 'undefined' && (window as any).electronAPI?.send) {
+    (window as any).electronAPI.send('log-message', { level, msg, data });
+  } else {
+    // Fallback para console se não estiver no Electron
+    const consoleMethod = level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log';
+    console[consoleMethod](`[${level.toUpperCase()}] ${msg}`, data || '');
   }
 }
+
+export const logger = {
+  info: (tag: string, msg: string, data?: any) => sendToMain('info', `[${tag}] ${msg}`, data),
+  warn: (tag: string, msg: string, data?: any) => sendToMain('warn', `[${tag}] ${msg}`, data),
+  error: (tag: string, msg: string, data?: any) => sendToMain('error', `[${tag}] ${msg}`, data),
+};

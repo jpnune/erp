@@ -28,21 +28,38 @@ function seedDatabase() {
   `)
 
   // Inserir Fornecedores
-  const insertForn = dbase.prepare("INSERT INTO fornecedores (nome, cnpj) VALUES (?, ?)")
-  const f1 = insertForn.run('Fornecedor Alpha', '11.111.111/0001-11').lastInsertRowid
-  const f2 = insertForn.run('Fornecedor Beta', '22.222.222/0001-22').lastInsertRowid
+  const insertForn = dbase.prepare(`
+    INSERT INTO fornecedores (nome, cnpj, contato, telefone, email, endereco, logradouro, numero, bairro, cidade, estado, cep, formas_pagamento, ativo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  
+  const fornecedoresMock = [
+    { nome: 'Distribuidora Doce Sabor', cnpj: '11.111.111/0001-11', contato: 'Marcos Doce', telefone: '(11) 3333-1111', email: 'vendas@docesabor.com.br', endereco: 'Galpão Principal', logradouro: 'Rua dos Doces', numero: '100', bairro: 'Vila Açucarada', cidade: 'São Paulo', estado: 'SP', cep: '01010-000', formas_pagamento: 'Boleto, Pix', ativo: 1 },
+    { nome: 'Lollipop Indústria', cnpj: '22.222.222/0001-22', contato: 'Ana Loli', telefone: '(11) 3333-2222', email: 'contato@lollipop.ind.br', endereco: 'Próximo à estação', logradouro: 'Av. Industrial', numero: '500', bairro: 'Distrito Alpha', cidade: 'São Paulo', estado: 'SP', cep: '02020-000', formas_pagamento: 'Pix, Transferência', ativo: 1 },
+  ]
+
+  const fornecedoresIds = []
+  for (const f of fornecedoresMock) {
+    const id = insertForn.run(f.nome, f.cnpj, f.contato, f.telefone, f.email, f.endereco, f.logradouro, f.numero, f.bairro, f.cidade, f.estado, f.cep, f.formas_pagamento, f.ativo).lastInsertRowid
+    fornecedoresIds.push(id)
+  }
 
   // Inserir Produtos
   const insertProd = dbase.prepare(`
-    INSERT INTO produtos (sku, nome, preco_custo, preco_venda, estoque_atual, estoque_minimo, fornecedor_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO produtos (sku, codigo_barras, nome, categoria, cor, tamanho, marca, publico, preco_custo, preco_venda, estoque_atual, estoque_minimo, fornecedor_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
+
+  const produtosMock = [
+    { sku: 'CAM-BAS-001', cod: '789123456001', nome: 'Camiseta Básica Algodão', cat: 'Básicos', cor: 'Branco', tam: 'M', marca: 'Hering', pub: 'Adulto', custo: 15.90, venda: 39.90, est: 50 },
+    { sku: 'BER-INF-004', cod: '789123456004', nome: 'Bermuda Sarja Infantil', cat: 'Infantil', cor: 'Bege', tam: '08', marca: 'Kyly', pub: 'Infantil', custo: 22.00, venda: 55.00, est: 30 },
+  ]
+
   const produtos = []
-  for (let i = 1; i <= 15; i++) {
-    const custo = randomInt(20, 100)
-    const venda = custo * 2.5
-    const id = insertProd.run(`PRD-${1000 + i}`, `Produto Teste ${i}`, custo, venda, randomInt(5, 50), 10, i % 2 === 0 ? f1 : f2).lastInsertRowid
-    produtos.push({ id, preco_venda: venda })
+  for (const p of produtosMock) {
+    const fornId = fornecedoresIds[randomInt(0, fornecedoresIds.length - 1)]
+    const id = insertProd.run(p.sku, p.cod, p.nome, p.cat, p.cor, p.tam, p.marca, p.pub, p.custo, p.venda, p.est, 10, fornId).lastInsertRowid
+    produtos.push({ id, preco_venda: p.venda })
   }
 
   // Inserir Clientes
@@ -105,7 +122,13 @@ function seedDatabase() {
       itensVendidos.push({ pid: p.id, qtd, preco: p.preco_venda, total: p.preco_venda * qtd })
     }
 
-    const vendaId = insertVenda.run(`VND-${Math.floor(Math.random() * 100000)}`, dataVenda, cli, subtotal, subtotal, caixaHoje).lastInsertRowid
+    const dt = new Date(dataVenda)
+    const dia = String(dt.getDate()).padStart(2, '0')
+    const mes = String(dt.getMonth() + 1).padStart(2, '0')
+    const ano = dt.getFullYear()
+    const numeroVenda = `VND-${dia}${mes}${ano}-${String(i).padStart(3, '0')}`
+
+    const vendaId = insertVenda.run(numeroVenda, dataVenda, cli, subtotal, subtotal, caixaHoje).lastInsertRowid
 
     for (const item of itensVendidos) {
       insertItem.run(vendaId, item.pid, item.qtd, item.preco, item.total)

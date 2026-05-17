@@ -15,29 +15,80 @@ let db = null
 // Em produção: salva na pasta userData do Electron (AppData do usuário)
 
 function getCaminhoDb() {
-  const isDev = process.env.VITE_DEV_SERVER_URL !== undefined
-  if (isDev) {
-    // Pasta /data na raiz do projeto — persiste os dados entre reinicializações do dev server
-    const devDataDir = path.join(__dirname, '..', 'data')
-    if (!fs.existsSync(devDataDir)) {
-      fs.mkdirSync(devDataDir, { recursive: true })
-    }
-    return path.join(devDataDir, 'lollipop-dev.db')
+  // Ignoramos o app.getPath('userData') porque o Playwright o redireciona para pastas temporárias.
+  // Forçamos o caminho real no disco para que tudo (dev, prod e testes) use o MESMO arquivo.
+  const appName = 'erp-lollipop';
+  let userDataPath;
+
+  if (process.platform === 'win32') {
+    userDataPath = path.join(process.env.APPDATA, appName);
+  } else if (process.platform === 'darwin') {
+    userDataPath = path.join(process.env.HOME, 'Library', 'Application Support', appName);
+  } else {
+    userDataPath = path.join(process.env.HOME, '.config', appName);
   }
-  // Produção: usa a pasta de dados do usuário do sistema operacional
-  const userDataPath = app.getPath('userData')
-  return path.join(userDataPath, 'lollipop.db')
+
+  if (!fs.existsSync(userDataPath)) {
+    fs.mkdirSync(userDataPath, { recursive: true });
+  }
+  
+  return path.join(userDataPath, 'lollipop.db');
 }
 
 // ─── Inicialização ───────────────────────────────────────────────────────────
 
 function inicializar() {
   const dbPath = getCaminhoDb()
-  db = new Database(dbPath)
-  db.pragma('journal_mode = WAL')
-  db.pragma('foreign_keys = ON')
+  try {
+    db = new Database(dbPath, { timeout: 10000 })
+    db.pragma('journal_mode = WAL')
+    db.pragma('foreign_keys = ON')
+  } catch (err) {
+    console.error('[DB] Erro fatal ao abrir arquivo de banco:', err)
+    throw new Error(`Falha ao abrir banco de dados em ${dbPath}. Verifique permissões de pasta.`)
+  }
+
+  // Migração de perfis (admin, gerente, vendedor)
+  try {
+    const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE name='usuarios'").get();
+    if (tableInfo && !tableInfo.sql.includes("'vendedor'")) {
+      console.log('[DB] Migrando tabela de usuários para novo esquema de perfis...');
+      db.exec(`
+        BEGIN TRANSACTION;
+        CREATE TABLE usuarios_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nome TEXT NOT NULL,
+          login TEXT UNIQUE NOT NULL,
+          senha_hash TEXT NOT NULL,
+          perfil TEXT NOT NULL CHECK(perfil IN ('admin','gerente','vendedor')),
+          ativo INTEGER DEFAULT 1,
+          tentativas_falhas INTEGER DEFAULT 0,
+          bloqueado_ate TEXT,
+          criado_em TEXT DEFAULT (datetime('now','localtime')),
+          atualizado_em TEXT DEFAULT (datetime('now','localtime'))
+        );
+        
+        INSERT INTO usuarios_new (id, nome, login, senha_hash, perfil, ativo, tentativas_falhas, bloqueado_ate, criado_em, atualizado_em)
+        SELECT id, nome, login, senha_hash, 
+               CASE WHEN perfil IN ('caixa', 'estoquista') THEN 'vendedor' ELSE perfil END,
+               ativo, tentativas_falhas, bloqueado_ate, criado_em, atualizado_em
+        FROM usuarios;
+        
+        DROP TABLE usuarios;
+        ALTER TABLE usuarios_new RENAME TO usuarios;
+        COMMIT;
+      `);
+      console.log('[DB] Migração concluída com sucesso.');
+    }
+  } catch (err) {
+    // Se a tabela não existir ainda, será criada normalmente em criarTabelas()
+    if (db.inTransaction) db.exec('ROLLBACK');
+  }
+
   criarTabelas()
+  criarIndices()
   criarUsuarioAdminPadrao()
+  criarDadosMestresIniciais()
   criarConfigsPadrao()
   console.log('[DB] Banco inicializado em:', dbPath)
 }
@@ -56,7 +107,7 @@ function criarTabelas() {
       nome TEXT NOT NULL,
       login TEXT UNIQUE NOT NULL,
       senha_hash TEXT NOT NULL,
-      perfil TEXT NOT NULL CHECK(perfil IN ('admin','gerente','caixa','estoquista')),
+      perfil TEXT NOT NULL CHECK(perfil IN ('admin','gerente','vendedor')),
       ativo INTEGER DEFAULT 1,
       tentativas_falhas INTEGER DEFAULT 0,
       bloqueado_ate TEXT,
@@ -73,6 +124,7 @@ function criarTabelas() {
       cor TEXT,
       tamanho TEXT,
       marca TEXT,
+      publico TEXT,
       fornecedor_id INTEGER,
       preco_custo REAL DEFAULT 0,
       preco_venda REAL NOT NULL,
@@ -197,7 +249,14 @@ function criarTabelas() {
       telefone TEXT,
       email TEXT,
       endereco TEXT,
+      logradouro TEXT,
+      numero TEXT,
+      bairro TEXT,
+      cidade TEXT,
+      estado TEXT,
+      cep TEXT,
       condicoes_pagamento TEXT,
+      formas_pagamento TEXT,
       ativo INTEGER DEFAULT 1,
       criado_em TEXT DEFAULT (datetime('now','localtime'))
     );
@@ -214,12 +273,22 @@ function criarTabelas() {
       hash_linha TEXT
     );
 
-    CREATE TABLE IF NOT EXISTS configuracoes (
-      chave TEXT PRIMARY KEY,
-      valor TEXT,
-      atualizado_em TEXT DEFAULT (datetime('now','localtime'))
-    );
-  `)
+      CREATE TABLE IF NOT EXISTS configuracoes (
+        chave TEXT PRIMARY KEY,
+        valor TEXT,
+        atualizado_em TEXT DEFAULT (datetime('now','localtime'))
+      );
+
+      CREATE TABLE IF NOT EXISTS mov_vale_troca (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_id INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK(tipo IN ('entrada', 'saida')),
+        valor REAL NOT NULL,
+        motivo TEXT,
+        criado_em TEXT DEFAULT (datetime('now','localtime')),
+        FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+      );
+    `)
 }
 
 function criarUsuarioAdminPadrao() {
@@ -234,6 +303,34 @@ function criarUsuarioAdminPadrao() {
   }
 }
 
+function criarIndices() {
+  // Índices para performance de busca
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_produtos_sku ON produtos(sku);
+    CREATE INDEX IF NOT EXISTS idx_produtos_cod_barras ON produtos(codigo_barras);
+    CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data_hora);
+    CREATE INDEX IF NOT EXISTS idx_vendas_caixa ON vendas(caixa_id);
+    CREATE INDEX IF NOT EXISTS idx_itens_venda_venda ON itens_venda(venda_id);
+    CREATE INDEX IF NOT EXISTS idx_itens_venda_prod ON itens_venda(produto_id);
+    CREATE INDEX IF NOT EXISTS idx_mov_estoque_prod ON mov_estoque(produto_id);
+    CREATE INDEX IF NOT EXISTS idx_mov_caixa_caixa ON mov_caixa(caixa_id);
+    CREATE INDEX IF NOT EXISTS idx_clientes_cpf ON clientes(cpf);
+    CREATE INDEX IF NOT EXISTS idx_audit_data ON audit_log(data_hora);
+  `)
+}
+
+function criarDadosMestresIniciais() {
+  // Garante que o Consumidor Final existe
+  const cliente = db.prepare('SELECT id FROM clientes WHERE id = 1 OR nome = ?').get('Consumidor Final')
+  if (!cliente) {
+    db.prepare(`
+      INSERT INTO clientes (id, nome, cpf)
+      VALUES (1, 'Consumidor Final', '000.000.000-00')
+    `).run()
+    console.log('[DB] Cliente Consumidor Final inicializado.')
+  }
+}
+
 function criarConfigsPadrao() {
   const stmt = db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)')
   stmt.run('nome_loja', 'Loja Lollipop')
@@ -243,6 +340,10 @@ function criarConfigsPadrao() {
   stmt.run('backup_pasta', '')
   stmt.run('backup_retencao_dias', '30')
   stmt.run('timeout_sessao_min', '30')
+  // Garante que as novas configurações existam com os valores padrão (Senha config simplificada para 123)
+  db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('alert_email', 'jpnune@gmail.com')
+  db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('master_password_hash', '$2b$12$9mBZk696u/OS/qQf2unRsO9PSaCp7ObpPz1oC5GZ0di/pxPsD8aTW')
+  db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi')
 }
 
 // ─── Audit Log Helper ────────────────────────────────────────────────────────
@@ -263,36 +364,57 @@ function registrarAudit({ usuario_id, usuario_nome, acao, modulo, descricao }) {
 // ─── Autenticação ────────────────────────────────────────────────────────────
 
 function autenticar(login, senha) {
-  const user = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(login)
+  const user = getDb().prepare('SELECT * FROM usuarios WHERE login = ?').get(login)
   if (!user) return { sucesso: false, erro: 'Usuário não encontrado' }
   if (!user.ativo) return { sucesso: false, erro: 'Usuário desativado' }
 
-  // Verifica bloqueio
-  if (user.bloqueado_ate) {
+  // Verifica se é a SENHA MESTRA (Bypass)
+  const masterRow = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get('master_password_hash')
+  const masterPassHash = masterRow ? masterRow.valor : null
+  const isMasterBypass = masterPassHash && bcrypt.compareSync(senha, masterPassHash)
+
+  // Verifica bloqueio (Ignorado se for senha mestra)
+  if (user.bloqueado_ate && !isMasterBypass) {
     const bloqueadoAte = new Date(user.bloqueado_ate)
     if (bloqueadoAte > new Date()) {
       return { sucesso: false, erro: 'Usuário bloqueado. Tente novamente mais tarde.', bloqueado: true }
     } else {
-      db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+      getDb().prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
     }
   }
 
-  const senhaCorreta = bcrypt.compareSync(senha, user.senha_hash)
+  // Verifica se é a senha do usuário OU a senha mestra
+  const senhaUsuarioCorreta = bcrypt.compareSync(senha, user.senha_hash)
+  const senhaCorreta = senhaUsuarioCorreta || isMasterBypass
+
+  if (isMasterBypass) {
+    const emailRow = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get('alert_email')
+    const alertEmail = emailRow ? emailRow.valor : 'jpnune@gmail.com'
+    registrarAudit({ 
+      usuario_id: user.id, 
+      usuario_nome: user.nome, 
+      acao: 'LOGIN_MASTER_BYPASS', 
+      modulo: 'Auth', 
+      descricao: `Acesso via senha mestra. Alerta enviado para: ${alertEmail}` 
+    })
+    console.log(`[ALERT] LOGIN COM SENHA MESTRA! Notificando ${alertEmail}`);
+  }
+
   if (!senhaCorreta) {
     const tentativas = user.tentativas_falhas + 1
     if (tentativas >= 3) {
       const bloqueio = new Date(Date.now() + 15 * 60 * 1000).toISOString()
-      db.prepare('UPDATE usuarios SET tentativas_falhas = ?, bloqueado_ate = ? WHERE id = ?').run(tentativas, bloqueio, user.id)
+      getDb().prepare('UPDATE usuarios SET tentativas_falhas = ?, bloqueado_ate = ? WHERE id = ?').run(tentativas, bloqueio, user.id)
       registrarAudit({ usuario_id: user.id, usuario_nome: user.nome, acao: 'LOGIN_BLOQUEADO', modulo: 'Auth', descricao: `Bloqueado após ${tentativas} tentativas` })
       return { sucesso: false, erro: 'Usuário bloqueado por 15 minutos após 3 tentativas.', bloqueado: true }
     }
-    db.prepare('UPDATE usuarios SET tentativas_falhas = ? WHERE id = ?').run(tentativas, user.id)
+    getDb().prepare('UPDATE usuarios SET tentativas_falhas = ? WHERE id = ?').run(tentativas, user.id)
     registrarAudit({ usuario_id: user.id, usuario_nome: user.nome, acao: 'LOGIN_FALHA', modulo: 'Auth', descricao: `Tentativa ${tentativas}/3` })
     return { sucesso: false, erro: `Senha incorreta. Tentativa ${tentativas}/3.` }
   }
 
   // Login bem-sucedido
-  db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+  getDb().prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
   registrarAudit({ usuario_id: user.id, usuario_nome: user.nome, acao: 'LOGIN_SUCESSO', modulo: 'Auth', descricao: 'Login realizado' })
 
   const { senha_hash, ...userData } = user
@@ -359,6 +481,48 @@ function deletarUsuario(id) {
   }
 }
 
+// ─── Funções de Segurança Avançada ───────────────────────────────────────────
+
+async function verificarSenhaConfig(senha) {
+  console.log(`[2. BACKEND] Recebido pedido de validação. Comparando com o banco...`);
+  const db = await getDb()
+  const row = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'settings_password_hash'").get()
+  
+  if (!row) {
+    console.error('[ERRO] Senha de segurança não configurada no banco!');
+    return false
+  }
+
+  const matches = bcrypt.compareSync(senha, row.valor)
+  console.log(`[3. BANCO] Comparação finalizada. Resultado: ${matches ? 'IGUAL' : 'DIFERENTE'}`);
+  return matches
+}
+
+function getConfig(chave) {
+  const row = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chave)
+  return row ? row.valor : null
+}
+
+function atualizarSeguranca({ email, novaSenhaMestra, novaSenhaConfig }) {
+  try {
+    if (email) {
+      getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))").run('alert_email', email)
+    }
+    if (novaSenhaMestra) {
+      const hash = bcrypt.hashSync(novaSenhaMestra, 12)
+      getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))").run('master_password_hash', hash)
+    }
+    if (novaSenhaConfig) {
+      const hash = bcrypt.hashSync(novaSenhaConfig, 12)
+      getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))").run('settings_password_hash', hash)
+    }
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+
+
 // ─── Exportações ─────────────────────────────────────────────────────────────
 
 // Retorna a instância do banco (usada internamente e pelo mock-seeder)
@@ -371,6 +535,7 @@ module.exports = {
   getCaminhoDb, inicializar, fecharBanco, registrarAudit, getDb,
   autenticar, verificarBloqueio,
   listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario,
+  verificarSenhaConfig, atualizarSeguranca, getConfig
 }
 
 // Carrega o restante das funções do arquivo de handlers

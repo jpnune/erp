@@ -24,6 +24,7 @@ function ProtectedRoute({ children, allowedProfiles }: { children: React.ReactNo
 
 function AppContent() {
   useSessionTimeout()
+  const { usuario } = useAuthStore()
 
   return (
     <Routes>
@@ -33,44 +34,48 @@ function AppContent() {
           <Layout />
         </ProtectedRoute>
       }>
-        <Route index element={<Dashboard />} />
+        <Route index element={
+          usuario?.perfil === 'vendedor' 
+            ? <Navigate to="/pdv" replace /> 
+            : <Dashboard />
+        } />
         <Route path="pdv" element={
-          <ProtectedRoute allowedProfiles={['admin', 'gerente', 'caixa']}>
+          <ProtectedRoute allowedProfiles={['admin', 'gerente', 'vendedor']}>
             <PDV />
           </ProtectedRoute>
         } />
-          <Route path="produtos" element={
-            <ProtectedRoute allowedProfiles={['admin', 'gerente', 'estoquista']}>
-              <Produtos />
-            </ProtectedRoute>
-          } />
-          <Route path="estoque" element={
-            <ProtectedRoute allowedProfiles={['admin', 'gerente', 'estoquista']}>
-              <Estoque />
-            </ProtectedRoute>
-          } />
-          <Route path="clientes" element={
-            <ProtectedRoute allowedProfiles={['admin', 'gerente', 'caixa']}>
-              <Clientes />
-            </ProtectedRoute>
-          } />
-          <Route path="fornecedores" element={
-            <ProtectedRoute allowedProfiles={['admin', 'gerente', 'estoquista']}>
-              <Fornecedores />
-            </ProtectedRoute>
-          } />
-          <Route path="cotacao" element={
-            <ProtectedRoute allowedProfiles={['admin', 'gerente', 'estoquista']}>
-              <Cotacao />
-            </ProtectedRoute>
-          } />
-          <Route path="relatorios" element={
-            <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
-              <Relatorios />
-            </ProtectedRoute>
-          } />
+        <Route path="produtos" element={
+          <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
+            <Produtos />
+          </ProtectedRoute>
+        } />
+        <Route path="estoque" element={
+          <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
+            <Estoque />
+          </ProtectedRoute>
+        } />
+        <Route path="clientes" element={
+          <ProtectedRoute allowedProfiles={['admin', 'gerente', 'vendedor']}>
+            <Clientes />
+          </ProtectedRoute>
+        } />
+        <Route path="fornecedores" element={
+          <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
+            <Fornecedores />
+          </ProtectedRoute>
+        } />
+        <Route path="cotacao" element={
+          <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
+            <Cotacao />
+          </ProtectedRoute>
+        } />
+        <Route path="relatorios" element={
+          <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
+            <Relatorios />
+          </ProtectedRoute>
+        } />
         <Route path="admin" element={
-          <ProtectedRoute allowedProfiles={['admin']}>
+          <ProtectedRoute allowedProfiles={['admin', 'gerente']}>
             <Admin />
           </ProtectedRoute>
         } />

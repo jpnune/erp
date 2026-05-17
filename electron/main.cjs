@@ -4,63 +4,166 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
+const logger = require('./logger.cjs')
 
-// Importa o módulo de banco de dados
-const db = require('./database.cjs')
-const mockSeeder = require('./mock-seeder.cjs')
+// Importa o módulo de banco de dados com segurança
+let db = null;
+try {
+  db = require('./database.cjs')
+  console.log('[MAIN] Módulo de banco de dados carregado.')
+} catch (err) {
+  console.error('[FATAL] Falha ao carregar módulo nativo SQLite:', err)
+  // Criamos um mock para evitar crash imediato ao chamar db.inicializar()
+  db = { 
+    inicializar: () => { throw new Error('SQLite não pôde ser carregado: ' + err.message) },
+    getCaminhoDb: () => 'erro'
+  }
+}
 
 const isDev = !!(process.env.VITE_DEV_SERVER_URL) || process.argv.includes('--dev')
+const isDebug = process.argv.includes('--debug') || process.argv.includes('--devtools')
 const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'
 
-let mainWindow = null
+// Início do log de sessão
+logger.info('Iniciando ERP Lollipop...');
+logger.info(`Ambiente: ${isDev ? 'DESENVOLVIMENTO' : 'PRODUÇÃO'}`);
+logger.info(`Caminho de Logs: ${logger.getLogPath()}`);
 
-function createWindow() {
+// Tratamento global de exceções para evitar fechamento silencioso
+process.on('uncaughtException', (err) => {
+  logger.error('Exceção Não Tratada (Main):', err.stack || err.message);
+  dialog.showErrorBox('Erro Crítico no Sistema', `O aplicativo encontrou um erro e pode precisar ser reiniciado.\n\nDetalhes: ${err.message}`);
+});
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('Rejeição de Promise Não Tratada (Main):', reason);
+});
+
+const http = require('http')
+const url = require('url')
+
+let mainWindow = null
+let localServer = null
+
+// Servidor estático nativo para produção
+function startLocalServer() {
+  // Busca a pasta dist relativa ao local deste arquivo (main.cjs em electron/)
+  const distPath = path.join(__dirname, '..', 'dist')
+  
+  localServer = http.createServer((req, res) => {
+    const pathname = url.parse(req.url).pathname
+    let filePath = path.join(distPath, pathname)
+    if (filePath.endsWith(path.sep)) filePath = path.join(filePath, 'index.html')
+    
+    console.log(`[SERVER] Request: ${req.url} -> ${filePath}`);
+
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        console.warn(`[SERVER] Arquivo não encontrado: ${filePath}. Tentando fallback...`);
+        // Fallback para index.html (suporte a SPA routing)
+        fs.readFile(path.join(distPath, 'index.html'), (err2, data2) => {
+          if (err2) {
+            res.writeHead(404)
+            res.end('Not Found')
+            return
+          }
+          res.writeHead(200)
+          res.end(data2)
+        })
+        return
+      }
+
+      // MIME types básicos
+      const ext = path.extname(filePath)
+      const mimeTypes = {
+        '.html': 'text/html',
+        '.js': 'text/javascript',
+        '.css': 'text/css',
+        '.png': 'image/png',
+        '.svg': 'image/svg+xml',
+        '.json': 'application/json'
+      }
+      res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' })
+      res.end(data)
+    })
+  })
+
+  return new Promise((resolve) => {
+    localServer.listen(0, '127.0.0.1', () => {
+      const port = localServer.address().port
+      logger.info(`[SERVER] Rodando em http://127.0.0.1:${port}`);
+      resolve(port)
+    })
+  })
+}
+
+async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 1024,
-    minHeight: 700,
     backgroundColor: '#0F0F14',
-    titleBarStyle: 'default',
-    title: 'ERP Lollipop',
-    icon: path.join(__dirname, '../public/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      webSecurity: true,
+      webSecurity: true // Agora podemos reativar a segurança!
     },
   })
 
-  console.log('[APP] isDev:', isDev, '| URL:', devServerUrl)
+  mainWindow.on('closed', () => {
+    logger.info('Janela principal fechada.');
+    mainWindow = null;
+  });
 
-  // Carrega a URL de dev ou o build estático
+  // Capturar crashes da janela de renderização
+  mainWindow.webContents.on('render-process-gone', (event, details) => {
+    logger.error('PROCESSO DE RENDERIZAÇÃO CAIU (CRASH):', details);
+  });
+
+  mainWindow.webContents.on('unresponsive', () => {
+    logger.warn('Janela parou de responder.');
+  });
+
   if (isDev) {
     mainWindow.loadURL(devServerUrl)
-    mainWindow.webContents.openDevTools({ mode: 'detach' })
+    // mainWindow.webContents.openDevTools()
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+    const port = await startLocalServer()
+    mainWindow.loadURL(`http://127.0.0.1:${port}`)
+    if (isDebug) {
+      // mainWindow.webContents.openDevTools()
+    }
   }
 
-  // Remove o menu padrão do Electron
   mainWindow.setMenuBarVisibility(false)
-
-  mainWindow.on('closed', () => {
-    mainWindow = null
-  })
 }
 
-// ─── Inicialização do App ────────────────────────────────────────────────────
+app.whenReady().then(async () => {
+  try { 
+    if (db && typeof db.inicializar === 'function') {
+      db.inicializar() 
+    }
 
-app.whenReady().then(() => {
-  // Inicializa o banco de dados antes de abrir a janela
-  db.inicializar()
-  createWindow()
+    // Lógica de Seed via linha de comando
+    if (process.argv.includes('--seed')) {
+      console.log('[SEED] Iniciando população do banco de dados oficial...');
+      const mockSeeder = require('./mock-seeder.cjs');
+      const resultado = mockSeeder.seedDatabase();
+      console.log('[SEED] Resultado:', resultado.sucesso ? 'SUCESSO ✅' : 'FALHA ❌');
+      app.quit();
+      return;
+    }
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
+  } catch(e) {
+    logger.error('[MAIN] Erro ao inicializar banco:', e);
+    dialog.showErrorBox('Erro de Banco de Dados', `Não foi possível inicializar o banco de dados.\n${e.message}`)
+  }
+  await createWindow()
+})
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow()
 })
 
 app.on('window-all-closed', () => {
@@ -135,12 +238,14 @@ ipcMain.handle('estoque:movimentar', async (_, dados) => {
   return db.movimentarEstoque(dados)
 })
 
-ipcMain.handle('estoque:historico', async (_, { produtoId, limit }) => {
+ipcMain.handle('estoque:historico', async (_, filtros = {}) => {
+  const { produtoId, limit } = filtros
   return db.historicoEstoque(produtoId, limit)
 })
 
 // ─── IPC Handlers — Clientes ─────────────────────────────────────────────────
 
+ipcMain.handle('raw-sql', (e, { sql, params }) => db.execSQL(sql, params))
 ipcMain.handle('clientes:listar', async (_, filtros) => {
   return db.listarClientes(filtros)
 })
@@ -157,10 +262,19 @@ ipcMain.handle('clientes:historico-compras', async (_, { clienteId }) => {
   return db.historicoComprasCliente(clienteId)
 })
 
+ipcMain.handle('clientes:adicionarVale', async (_, dados) => {
+  console.log('>>> [IPC MAIN] Recebido clientes:adicionarVale:', dados);
+  return db.adicionarVale(dados)
+})
+
+ipcMain.handle('clientes:historico-vale', async (_, { clienteId }) => {
+  return db.historicoVale(clienteId)
+})
+
 // ─── IPC Handlers — Fornecedores ─────────────────────────────────────────────
 
-ipcMain.handle('fornecedores:listar', async () => {
-  return db.listarFornecedores()
+ipcMain.handle('fornecedores:listar', async (_, filtros = {}) => {
+  return db.listarFornecedores(filtros)
 })
 
 ipcMain.handle('fornecedores:criar', async (_, dados) => {
@@ -241,7 +355,19 @@ ipcMain.handle('relatorios:estoque', async () => {
   return db.relatorioEstoque()
 })
 
-// ─── IPC Handlers — Audit Log ────────────────────────────────────────────────
+ipcMain.handle('seguranca:verificar-senha-config', async (_, { senha }) => {
+  return db.verificarSenhaConfig(senha)
+})
+
+ipcMain.handle('seguranca:atualizar', async (_, dados) => {
+  return db.atualizarSeguranca(dados)
+})
+
+ipcMain.handle('seguranca:obter-email', async () => {
+  return db.getConfig('alert_email')
+})
+
+// ─── IPC Handlers — Auditoria ────────────────────────────────────────────────
 
 ipcMain.handle('audit:listar', async (_, { limit, offset }) => {
   return db.listarAuditLog(limit, offset)
@@ -256,6 +382,13 @@ ipcMain.handle('audit:registrar', async (_, entrada) => {
 ipcMain.handle('config:get', async (_, { chave }) => {
   return db.getConfig(chave)
 })
+
+// Handler para Logs do Frontend
+ipcMain.on('log-message', (event, { level, msg, data }) => {
+  if (level === 'error') logger.error(`[RENDER] ${msg}`, data);
+  else if (level === 'warn') logger.warn(`[RENDER] ${msg}`, data);
+  else logger.info(`[RENDER] ${msg}`, data);
+});
 
 ipcMain.handle('config:set', async (_, { chave, valor }) => {
   return db.setConfig(chave, valor)
