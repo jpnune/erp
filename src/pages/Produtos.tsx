@@ -3,7 +3,7 @@ import { invoke } from '@/utils/api'
 import { toast } from 'react-hot-toast'
 import { formatarMoeda, calcularMargem } from '@/utils/formatters'
 import type { Produto } from '@/types'
-import { Plus, Search, Package, Edit, Filter, X, AlertTriangle, ArrowUp, ArrowDown, ArrowUpDown, Barcode } from 'lucide-react'
+import { Plus, Search, Package, Edit, Filter, X, ArrowUp, ArrowDown, ArrowUpDown, Barcode } from 'lucide-react'
 import ProdutoModal from '@/components/Modals/ProdutoModal'
 
 type OrderBy = 'nome' | 'sku' | 'codigo_barras' | 'categoria' | 'preco_custo' | 'preco_venda' | 'margem' | 'cor' | 'tamanho' | 'publico'
@@ -13,7 +13,6 @@ export default function Produtos() {
   const [produtos, setProdutos] = useState<Produto[]>([])
   const [termo, setTermo] = useState('')
   const [categoriaFiltro, setCategoriaFiltro] = useState('')
-  const [apenasEstoqueBaixo, setApenasEstoqueBaixo] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editando, setEditando] = useState<Produto | null>(null)
   const [categorias, setCategorias] = useState<string[]>([])
@@ -78,12 +77,13 @@ export default function Produtos() {
         p.nome.toLowerCase().includes(termoLower) || 
         p.sku.toLowerCase().includes(termoLower) ||
         (p.codigo_barras && p.codigo_barras.includes(termoLower)) ||
+        (p.categoria && p.categoria.toLowerCase().includes(termoLower)) ||
+        (p.publico && p.publico.toLowerCase().includes(termoLower)) ||
         String(p.id).includes(termoLower)
       
       const matchesCategoria = !categoriaFiltro || p.categoria === categoriaFiltro
-      const matchesEstoque = !apenasEstoqueBaixo || (p.estoque_atual <= (p.estoque_minimo || 0))
       
-      return matchesAtivo && matchesBusca && matchesCategoria && matchesEstoque
+      return matchesAtivo && matchesBusca && matchesCategoria
     })
 
     return result.sort((a, b) => {
@@ -102,12 +102,11 @@ export default function Produtos() {
       if (valA > valB) return orderDir === 'asc' ? 1 : -1
       return 0
     })
-  }, [produtos, termo, categoriaFiltro, apenasEstoqueBaixo, orderBy, orderDir])
+  }, [produtos, termo, categoriaFiltro, orderBy, orderDir])
 
   const limparFiltros = () => {
     setTermo('')
     setCategoriaFiltro('')
-    setApenasEstoqueBaixo(false)
   }
 
   const SortHeader = ({ col, label, align = 'left', className = '' }: { col: OrderBy, label: string, align?: 'left' | 'right' | 'center', className?: string }) => {
@@ -179,19 +178,7 @@ export default function Produtos() {
           </select>
         </div>
 
-        <button 
-          onClick={() => setApenasEstoqueBaixo(!apenasEstoqueBaixo)}
-          className={`h-11 px-5 flex items-center gap-2 rounded-xl text-xs font-black uppercase transition-all border ${
-            apenasEstoqueBaixo 
-              ? 'bg-danger/10 border-danger text-danger' 
-              : 'bg-bg-input border-border text-white/40 hover:bg-white/5'
-          }`}
-        >
-          <AlertTriangle size={16} />
-          Estoque Crítico
-        </button>
-
-        {(termo || categoriaFiltro || apenasEstoqueBaixo) && (
+        {(termo || categoriaFiltro) && (
           <button 
             onClick={limparFiltros}
             className="h-11 w-11 flex items-center justify-center rounded-xl bg-bg-input border border-border text-white/40 hover:text-white transition-all"
@@ -202,7 +189,7 @@ export default function Produtos() {
       </div>
 
       <div className="bg-bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex-1">
-        <div className="overflow-x-auto h-full">
+        <div className="overflow-auto max-h-[calc(100vh-270px)]">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">

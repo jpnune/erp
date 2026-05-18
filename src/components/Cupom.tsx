@@ -14,6 +14,20 @@ export const Cupom = forwardRef<HTMLDivElement, CupomProps>(({ venda, nomeLoja =
 
   return (
     <div ref={ref} className="bg-white text-black p-4 text-[12px] font-mono w-[300px]">
+      <style>{`
+        @page {
+          size: auto;
+          margin: 0mm;
+        }
+        @media print {
+          body {
+            margin: 0;
+            padding: 0;
+            background: white !important;
+            color: black !important;
+          }
+        }
+      `}</style>
       <div className="text-center mb-4">
         <h2 className="font-bold text-[14px] uppercase">{nomeLoja}</h2>
         <p>{enderecoLoja}</p>
@@ -27,6 +41,9 @@ export const Cupom = forwardRef<HTMLDivElement, CupomProps>(({ venda, nomeLoja =
         <p>Data/Hora: {formatarDataHora(venda.data_hora)}</p>
         <p>Cupom: {venda.numero}</p>
         <p>Operador: {venda.operador_nome || 'Caixa'}</p>
+        {venda.cliente_id && venda.cliente_cpf && (
+          <p>CPF: {venda.cliente_cpf}</p>
+        )}
         <p>----------------------------------------</p>
       </div>
 
@@ -67,16 +84,26 @@ export const Cupom = forwardRef<HTMLDivElement, CupomProps>(({ venda, nomeLoja =
 
       <div className="mb-4">
         <p className="font-bold mb-1">PAGAMENTOS:</p>
-        {venda.pagamentos?.map(pag => (
-          <div key={pag.id} className="flex justify-between">
-            <span className="uppercase">{pag.forma}</span>
-            <span>{formatarMoeda(pag.valor)}</span>
+        {venda.pagamentos?.map((pag, idx) => (
+          <div key={pag.id || idx} className="space-y-0.5">
+            <div className="flex justify-between">
+              <span className="uppercase font-bold">
+                {pag.forma === 'pix' ? 'PIX' : pag.forma === 'credito' ? 'CARTÃO CRÉDITO' : pag.forma === 'debito' ? 'CARTÃO DÉBITO' : pag.forma === 'vale' ? 'VALE-TROCA' : 'DINHEIRO'}
+              </span>
+              <span>{formatarMoeda(pag.valor)}</span>
+            </div>
+            {pag.forma === 'dinheiro' && pag.troco > 0 && (
+              <div className="flex justify-between text-gray-700 pl-2 text-[11px]">
+                <span>(-) TROCO DINHEIRO:</span>
+                <span>{formatarMoeda(pag.troco)}</span>
+              </div>
+            )}
           </div>
         ))}
-        {venda.pagamentos?.some(p => p.troco > 0) && (
+        {venda.pagamentos?.some(p => p.forma === 'dinheiro' && p.troco > 0) && (
           <div className="flex justify-between font-bold mt-1">
-            <span>TROCO:</span>
-            <span>{formatarMoeda(venda.pagamentos.reduce((acc, p) => acc + p.troco, 0))}</span>
+            <span>TROCO TOTAL:</span>
+            <span>{formatarMoeda(venda.pagamentos.filter(p => p.forma === 'dinheiro').reduce((acc, p) => acc + p.troco, 0))}</span>
           </div>
         )}
       </div>

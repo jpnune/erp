@@ -18,25 +18,26 @@ test('Clientes: Cadastro de Novo Cliente', async () => {
 
   await page.click('nav >> text=Clientes');
   
-  const nomeCliente = `CLIENTE-TESTE-${Math.floor(Math.random() * 9999)}`;
+  const ts = Date.now();
+  const nomeCliente = `CLIENTE-TESTE-${ts}`;
+  const cpfCliente = ts.toString().substring(0, 11).padStart(11, '0');
   
   // Abrir Form
   await page.click('button:has-text("Novo Cliente")');
   await page.waitForSelector('text=Novo Cliente', { state: 'visible' });
 
-  // Preencher Campos
-  // Nota: Usando seletores baseados em labels ou placeholders conforme Clientes.tsx
-  await page.locator('label:has-text("Nome Completo") + input').fill(nomeCliente);
-  await page.fill('input[placeholder="00000000000"]', '12345678901'); // CPF
-  await page.locator('input[placeholder="00000000000"]').nth(1).fill('11999999999'); // Telefone (o primeiro)
-  await page.locator('label:has-text("Bairro") + input').fill('Bairro Teste');
-  await page.locator('label:has-text("Cidade") + input').fill('Cidade Teste');
+  // Preencher Campos usando IDs Semânticos Resilientes
+  await page.fill('#input-cliente-nome', nomeCliente);
+  await page.fill('#input-cliente-cpf', cpfCliente); // CPF dinâmico único
+  await page.fill('#input-cliente-telefone-0', '11999999999'); // Telefone
+  await page.fill('label:has-text("Bairro") + input', 'Bairro Teste');
+  await page.fill('label:has-text("Cidade") + input', 'Cidade Teste');
 
   // Salvar
-  await page.click('button:has-text("Confirmar e Salvar")');
+  await page.click('#btn-cliente-salvar');
   
   // Validar na lista
-  await page.fill('input[placeholder*="Buscar"]', nomeCliente);
+  await page.fill('input[placeholder*="Buscar por nome"]', nomeCliente);
   await page.waitForTimeout(1000);
   
   const textContent = await page.locator('tbody').innerText();

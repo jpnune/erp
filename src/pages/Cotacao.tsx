@@ -224,7 +224,7 @@ export default function Cotacao() {
       </div>
 
       <div className="bg-bg-sidebar border border-accent/20 rounded-2xl p-6 shadow-xl">
-        <div className="grid grid-cols-12 gap-6">
+        <div className="grid grid-cols-12 gap-4">
           <div className="col-span-12 lg:col-span-5">
             <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Nome do Produto</label>
             <input type="text" value={novoItem.nome} onChange={e => setNovoItem({...novoItem, nome: e.target.value})} className="w-full h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-medium focus:border-accent outline-none" placeholder="Ex: Blusa de Seda" />
@@ -241,9 +241,9 @@ export default function Cotacao() {
             <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Lucro Desejado</label>
             <div className="flex gap-2">
               <input type="number" value={novoItem.margem_valor} onChange={e => setNovoItem({...novoItem, margem_valor: e.target.value})} className="flex-1 h-11 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-bold focus:border-accent outline-none" placeholder="0" />
-              <select value={novoItem.margem_tipo} onChange={e => setNovoItem({...novoItem, margem_tipo: e.target.value as 'percent' | 'fixed'})} className="w-48 h-11 px-3 bg-bg-input border border-border rounded-xl text-text-secondary text-xs font-bold uppercase cursor-pointer">
-                <option value="percent">% (Porcentagem)</option>
-                <option value="fixed">R$ (Valor Fixo)</option>
+              <select value={novoItem.margem_tipo} onChange={e => setNovoItem({...novoItem, margem_tipo: e.target.value as 'percent' | 'fixed'})} className="w-24 h-11 px-3 bg-bg-input border border-border rounded-xl text-text-secondary text-xs font-bold uppercase cursor-pointer">
+                <option value="percent">%</option>
+                <option value="fixed">R$</option>
               </select>
             </div>
           </div>
@@ -295,7 +295,7 @@ export default function Cotacao() {
 
       {/* TABELA LIMPA COM ÍCONES SEMPRE VISÍVEIS */}
       <div className="bg-bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex-1 min-h-[400px]">
-        <div className="overflow-x-auto h-full">
+        <div className="overflow-auto max-h-[calc(100vh-440px)]">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
@@ -337,21 +337,21 @@ export default function Cotacao() {
                   <tr key={item.id} className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-default">
                     <td className="px-6 py-4" onDoubleClick={() => setEditando({id: item.id, campo: 'nome'})}>
                       {editando?.id === item.id && editando.campo === 'nome' ? (
-                        <input autoFocus className="bg-bg-input border border-accent rounded px-2 py-1 w-full text-sm font-bold outline-none text-text-primary" value={item.nome} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { nome: e.target.value })} />
+                        <input autoFocus onFocus={e => e.target.select()} className="bg-bg-input border border-accent rounded px-2 py-1 w-full text-sm font-bold outline-none text-text-primary" value={item.nome} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { nome: e.target.value })} />
                       ) : (
                         <p className="font-bold text-text-primary text-sm cursor-pointer hover:text-accent transition-colors">{item.nome}</p>
                       )}
                     </td>
                     <td className="px-6 py-4 text-center" onDoubleClick={() => setEditando({id: item.id, campo: 'qtd'})}>
                       {editando?.id === item.id && editando.campo === 'qtd' ? (
-                        <input type="number" autoFocus className="bg-bg-input border border-accent rounded px-1 py-1 w-16 text-center text-sm font-bold outline-none text-text-primary" value={item.quantidade} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { quantidade: parseInt(e.target.value) || 0 })} />
+                        <input type="number" autoFocus onFocus={e => e.target.select()} className="bg-bg-input border border-accent rounded px-1 py-1 w-16 text-center text-sm font-bold outline-none text-text-primary" value={item.quantidade} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { quantidade: parseInt(e.target.value) || 0 })} />
                       ) : (
                         <span className="text-text-secondary font-bold cursor-pointer hover:text-accent text-sm">{item.quantidade}</span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right" onDoubleClick={() => setEditando({id: item.id, campo: 'preco'})}>
                       {editando?.id === item.id && editando.campo === 'preco' ? (
-                        <input type="number" autoFocus className="bg-bg-input border border-accent rounded px-2 py-1 w-24 text-right text-sm font-bold outline-none text-text-primary" value={item.preco_base} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { preco_base: parseFloat(e.target.value) || 0 })} />
+                        <input type="number" autoFocus onFocus={e => e.target.select()} className="bg-bg-input border border-accent rounded px-2 py-1 w-24 text-right text-sm font-bold outline-none text-text-primary" value={item.preco_base} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { preco_base: parseFloat(e.target.value) || 0 })} />
                       ) : (
                         <span className="font-medium text-text-primary text-sm cursor-pointer hover:text-accent">{formatarMoeda(item.preco_base)}</span>
                       )}
@@ -361,14 +361,45 @@ export default function Cotacao() {
                     <td className="px-6 py-4 text-center" onDoubleClick={() => setEditando({id: item.id, campo: 'margem'})}>
                       {editando?.id === item.id && editando.campo === 'margem' ? (
                         <div className="flex items-center justify-center gap-1">
-                          <input type="number" autoFocus className="bg-bg-input border border-accent rounded px-1 py-1 w-16 text-center text-xs font-bold outline-none text-text-primary" value={item.margem_valor} onBlur={() => setEditando(null)} onKeyDown={e => e.key === 'Enter' && setEditando(null)} onChange={e => atualizarItem(item.id, { margem_valor: parseFloat(e.target.value) || 0 })} />
-                          <span className="text-[10px] font-bold text-text-muted">{item.margem_tipo === 'percent' ? '%' : 'R$'}</span>
+                          <input 
+                            type="number" 
+                            autoFocus 
+                            onFocus={e => e.target.select()}
+                            className="bg-bg-input border border-accent rounded px-1 py-1 w-20 text-center text-xs font-bold outline-none text-text-primary" 
+                            value={Number((item.margem_tipo === 'percent' ? item.margem_valor : custoUnitario > 0 ? (item.margem_valor / custoUnitario) * 100 : 0).toFixed(1))} 
+                            onBlur={() => setEditando(null)} 
+                            onKeyDown={e => e.key === 'Enter' && setEditando(null)} 
+                            onChange={e => atualizarItem(item.id, { margem_tipo: 'percent', margem_valor: parseFloat(e.target.value) || 0 })} 
+                          />
+                          <span className="text-[10px] font-bold text-accent">%</span>
                         </div>
                       ) : (
-                        <span className="text-xs font-black text-text-muted cursor-pointer hover:text-accent">{item.margem_valor}{item.margem_tipo === 'percent' ? '%' : 'R$'}</span>
+                        <span className="text-xs font-black text-text-primary cursor-pointer hover:text-accent">
+                          {Number((item.margem_tipo === 'percent' ? item.margem_valor : custoUnitario > 0 ? (item.margem_valor / custoUnitario) * 100 : 0).toFixed(1))}%
+                        </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-right font-bold text-text-secondary text-sm">{formatarMoeda(valorLucro)}</td>
+                    <td className="px-6 py-4 text-right" onDoubleClick={() => setEditando({id: item.id, campo: 'lucro'})}>
+                      {editando?.id === item.id && editando.campo === 'lucro' ? (
+                        <div className="flex items-center justify-end gap-1">
+                          <span className="text-[10px] font-bold text-accent">R$</span>
+                          <input 
+                            type="number" 
+                            autoFocus 
+                            onFocus={e => e.target.select()}
+                            className="bg-bg-input border border-accent rounded px-2 py-1 w-24 text-right text-xs font-bold outline-none text-text-primary" 
+                            value={Number(valorLucro.toFixed(2))} 
+                            onBlur={() => setEditando(null)} 
+                            onKeyDown={e => e.key === 'Enter' && setEditando(null)} 
+                            onChange={e => atualizarItem(item.id, { margem_tipo: 'fixed', margem_valor: parseFloat(e.target.value) || 0 })} 
+                          />
+                        </div>
+                      ) : (
+                        <span className="font-bold text-text-secondary text-sm cursor-pointer hover:text-accent">
+                          {formatarMoeda(valorLucro)}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-right font-black text-success text-base">{formatarMoeda(precoVenda)}</td>
                     <td className="px-6 py-4 text-center">
                       {/* Ícone de remoção sempre visível */}

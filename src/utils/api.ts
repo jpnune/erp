@@ -125,7 +125,25 @@ const mockDB = {
   caixa: null as any,
   vendas: [] as any[],
   auditLog: [] as any[],
-  movimentacoes: [] as any[]
+  movimentacoes: [] as any[],
+  tamanhos: [
+    { id: 1, nome: 'P' }, { id: 2, nome: 'M' }, { id: 3, nome: 'G' }, { id: 4, nome: 'GG' },
+    { id: 5, nome: 'Único' }, { id: 6, nome: '36' }, { id: 7, nome: '38' }, { id: 8, nome: '40' },
+    { id: 9, nome: '42' }, { id: 10, nome: '44' }, { id: 11, nome: '46' }
+  ] as any[],
+  cores: [
+    { id: 1, nome: 'Preto' }, { id: 2, nome: 'Branco' }, { id: 3, nome: 'Vermelho' },
+    { id: 4, nome: 'Azul' }, { id: 5, nome: 'Verde' }, { id: 6, nome: 'Rosa' },
+    { id: 7, nome: 'Amarelo' }, { id: 8, nome: 'Cinza' }
+  ] as any[],
+  categorias: [
+    { id: 1, nome: 'Masculino' }, { id: 2, nome: 'Feminino' },
+    { id: 3, nome: 'Infantil' }, { id: 4, nome: 'Acessórios' }
+  ] as any[],
+  marcas: [
+    { id: 1, nome: 'Lollipop' }, { id: 2, nome: 'Nike' }, { id: 3, nome: 'Adidas' },
+    { id: 4, nome: 'Puma' }, { id: 5, nome: 'Zara' }, { id: 6, nome: 'H&M' }
+  ] as any[]
 }
 
 function mockHandler(canal: string, dados?: any): unknown {
@@ -140,6 +158,59 @@ function mockHandler(canal: string, dados?: any): unknown {
       }
       return { sucesso: false, erro: 'Usuário ou senha inválidos (Mock)' }
     }
+    // Atributos de Produtos
+    case 'tamanhos:listar':
+      return [...mockDB.tamanhos]
+    case 'tamanhos:criar': {
+      const { nome } = dados || {}
+      if (!nome) return { sucesso: false, erro: 'Nome é obrigatório' }
+      if (mockDB.tamanhos.some(t => t.nome.toLowerCase() === nome.toLowerCase())) {
+        return { sucesso: false, erro: 'Tamanho já cadastrado' }
+      }
+      const novo = { id: mockDB.tamanhos.length + 1, nome }
+      mockDB.tamanhos.push(novo)
+      return { sucesso: true, id: novo.id }
+    }
+
+    case 'cores:listar':
+      return [...mockDB.cores]
+    case 'cores:criar': {
+      const { nome } = dados || {}
+      if (!nome) return { sucesso: false, erro: 'Nome é obrigatório' }
+      if (mockDB.cores.some(c => c.nome.toLowerCase() === nome.toLowerCase())) {
+        return { sucesso: false, erro: 'Cor já cadastrada' }
+      }
+      const novo = { id: mockDB.cores.length + 1, nome }
+      mockDB.cores.push(novo)
+      return { sucesso: true, id: novo.id }
+    }
+
+    case 'categorias:listar':
+      return [...mockDB.categorias]
+    case 'categorias:criar': {
+      const { nome } = dados || {}
+      if (!nome) return { sucesso: false, erro: 'Nome é obrigatório' }
+      if (mockDB.categorias.some(c => c.nome.toLowerCase() === nome.toLowerCase())) {
+        return { sucesso: false, erro: 'Categoria já cadastrada' }
+      }
+      const novo = { id: mockDB.categorias.length + 1, nome }
+      mockDB.categorias.push(novo)
+      return { sucesso: true, id: novo.id }
+    }
+
+    case 'marcas:listar':
+      return [...mockDB.marcas]
+    case 'marcas:criar': {
+      const { nome } = dados || {}
+      if (!nome) return { sucesso: false, erro: 'Nome é obrigatório' }
+      if (mockDB.marcas.some(m => m.nome.toLowerCase() === nome.toLowerCase())) {
+        return { sucesso: false, erro: 'Marca já cadastrada' }
+      }
+      const novo = { id: mockDB.marcas.length + 1, nome }
+      mockDB.marcas.push(novo)
+      return { sucesso: true, id: novo.id }
+    }
+
     // Produtos
     case 'produtos:listar':
       return [...mockDB.produtos]

@@ -182,9 +182,6 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                 <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em]">Marca</th>
                 <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-center">Cor</th>
                 <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-center">Tamanho</th>
-                <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-right">Custo</th>
-                <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-right">Venda</th>
-                <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-center">Estoque</th>
               </tr>
             </thead>
             <tbody>
@@ -250,7 +247,7 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                     />
                   </td>
 
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 last:rounded-r-2xl">
                     <ComboInput 
                       value={item.tamanho}
                       onChange={val => atualizarItem(item.id, 'tamanho', val)}
@@ -265,39 +262,6 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                           atualizarItem(item.id, 'tamanho', nova)
                         }
                       }}
-                    />
-                  </td>
-
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <span className="text-[10px] font-black text-white/20">R$</span>
-                      <input 
-                        type="number" step="0.01"
-                        className="bg-transparent border-none text-warning text-base font-black text-right outline-none w-20"
-                        value={item.preco_custo}
-                        onChange={e => atualizarItem(item.id, 'preco_custo', Number(e.target.value))}
-                      />
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <span className="text-[10px] font-black text-white/20">R$</span>
-                      <input 
-                        type="number" step="0.01"
-                        className="bg-transparent border-none text-success text-base font-black text-right outline-none w-20"
-                        value={item.preco_venda}
-                        onChange={e => atualizarItem(item.id, 'preco_venda', Number(e.target.value))}
-                      />
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-4 text-center last:rounded-r-2xl">
-                    <input 
-                      type="number"
-                      className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white text-center w-16 font-bold"
-                      value={item.estoque_atual}
-                      onChange={e => atualizarItem(item.id, 'estoque_atual', Number(e.target.value))}
                     />
                   </td>
                 </tr>

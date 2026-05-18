@@ -175,7 +175,7 @@ export default function Admin() {
           <div className="flex justify-end">
             <button id="btn-admin-usuario-novo" onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'vendedor' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
           </div>
-          <div className="bg-bg-card border border-border rounded-xl overflow-hidden">
+          <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-bg-sidebar">
                 <th className="text-left px-4 py-3 text-text-secondary font-medium">Nome</th>
@@ -209,7 +209,7 @@ export default function Admin() {
 
       {/* Audit Log */}
       {tab === 'audit' && (
-        <div className="bg-bg-card border border-border rounded-xl overflow-hidden max-h-[60vh] overflow-y-auto">
+        <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-bg-sidebar"><tr className="border-b border-border">
               <th className="text-left px-4 py-3 text-text-secondary font-medium">Data/Hora</th>

@@ -92,12 +92,6 @@ test.describe('Filtros de Produtos', () => {
     }
     await window.waitForTimeout(1000);
 
-    // 5. FILTRO DE ESTOQUE CRÍTICO
-    await logStatus('⚠️ Ativando Filtro: Estoque Crítico...');
-    const btnEstoque = window.locator('button:has-text("Estoque Crítico")');
-    await btnEstoque.click();
-    await window.waitForTimeout(1000);
-
     // 6. LIMPAR FILTROS
     await logStatus('🧹 Clicando no botão "X" para limpar tudo...');
     // Seletor mais específico: botão que contém o ícone X dentro da área de filtros

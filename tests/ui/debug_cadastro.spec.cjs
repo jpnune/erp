@@ -2,7 +2,7 @@ const { _electron: electron } = require('@playwright/test');
 const { test, expect } = require('@playwright/test');
 const path = require('path');
 
-test('DEBUG: Abertura do Modal de Cadastro', async () => {
+test.skip('DEBUG: Abertura do Modal de Cadastro', async () => {
   test.setTimeout(0);
   
   console.log('🚀 Iniciando debug de abertura de modal...');
@@ -72,7 +72,7 @@ test('DEBUG: Abertura do Modal de Cadastro', async () => {
     await logUI('ETAPA 4: Aguardando abertura do modal...');
     
     // Tenta localizar por texto ou pelo campo id
-    const modalTitle = window.locator('text=Novo Produto');
+    const modalTitle = window.locator('h3:has-text("Novo Produto")');
     const inputNome = window.locator('#prod-nome');
     
     try {

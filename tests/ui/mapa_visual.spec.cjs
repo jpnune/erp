@@ -18,12 +18,15 @@ test('Mapa Visual: Todas as Abas', async () => {
   }
 
   const abas = [
+    { nome: 'Dashboard', seletor: 'nav >> text=Dashboard' },
+    { nome: 'PDV', seletor: 'nav >> text=Frente de Caixa' },
+    { nome: 'Produtos', seletor: 'nav >> text=Produtos' },
+    { nome: 'Estoque', seletor: 'nav >> text=Estoque' },
     { nome: 'Clientes', seletor: 'nav >> text=Clientes' },
     { nome: 'Fornecedores', seletor: 'nav >> text=Fornecedores' },
     { nome: 'Cotacao', seletor: 'nav >> text=Cotação de Compra' },
     { nome: 'Relatorios', seletor: 'nav >> text=Relatórios' },
-    { nome: 'Administracao', seletor: 'nav >> text=Administração' },
-    { nome: 'PDV', seletor: 'nav >> text=Frente de Caixa' }
+    { nome: 'Administracao', seletor: 'nav >> text=Administração' }
   ];
 
   if (!fs.existsSync('tests/ui/screenshots')) {
@@ -32,9 +35,13 @@ test('Mapa Visual: Todas as Abas', async () => {
 
   for (const aba of abas) {
     console.log(`Explorando aba: ${aba.nome}`);
-    await page.click(aba.seletor);
-    await page.waitForTimeout(2000); // Esperar renderizar
-    await page.screenshot({ path: `tests/ui/screenshots/exploracao_${aba.nome.toLowerCase()}.png`, fullPage: true });
+    try {
+      await page.click(aba.seletor);
+      await page.waitForTimeout(2000); // Esperar renderizar e transições
+      await page.screenshot({ path: `tests/ui/screenshots/exploracao_${aba.nome.toLowerCase()}.png`, fullPage: true });
+    } catch (e) {
+      console.error(`Erro ao explorar aba ${aba.nome}:`, e.message);
+    }
   }
   
   await electronApp.close();

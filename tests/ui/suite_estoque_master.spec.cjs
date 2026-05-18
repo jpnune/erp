@@ -98,7 +98,7 @@ test.describe('Checkpoints: Master Estoque', () => {
       await page.click('button:has-text("Confirmar Entrada")');
       
       await expect(page.locator('text=Movimentar Estoque')).not.toBeVisible({ timeout: 15000 });
-      await expect(row.locator('td').filter({ hasText: '15' })).toBeVisible({ timeout: 15000 });
+      await expect(row.locator('td').filter({ hasText: /^15$/ })).toBeVisible({ timeout: 15000 });
       await updateUI('✅ CHECK 2: Saldo atualizado para 15!', '#10B981');
     });
 
@@ -115,7 +115,7 @@ test.describe('Checkpoints: Master Estoque', () => {
       await page.click('button:has-text("Confirmar Saída")');
       
       await expect(page.locator('text=Movimentar Estoque')).not.toBeVisible({ timeout: 15000 });
-      await expect(row.locator('td').filter({ hasText: '12' })).toBeVisible({ timeout: 15000 });
+      await expect(row.locator('td').filter({ hasText: /^12$/ })).toBeVisible({ timeout: 15000 });
       await updateUI('✅ CHECK 3: Saldo atualizado para 12!', '#10B981');
     });
 

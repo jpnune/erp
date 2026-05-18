@@ -113,6 +113,10 @@ test.describe('Checkpoints: Master PDV', () => {
       await page.click('#btn-confirmar-pagamento');
       
       await expect(page.locator('text=Seu carrinho está vazio')).toBeVisible({ timeout: 15000 });
+      
+      // Fechar modal de visualização de cupom térmico
+      await page.click('button:has-text("Fechar Visualização")');
+      
       await updateUI('✅ CHECK 2: Venda concluída!', '#10B981');
     });
 

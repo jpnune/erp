@@ -5,6 +5,8 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const logger = require('./logger.cjs')
+const { exec } = require('child_process')
+const { autoUpdater } = require('electron-updater')
 
 // Importa o módulo de banco de dados com segurança
 let db = null;
@@ -139,6 +141,119 @@ async function createWindow() {
   mainWindow.setMenuBarVisibility(false)
 }
 
+function isVersaoMaisNova(vNova, vAtual) {
+  const partsNova = String(vNova).split('.').map(Number)
+  const partsAtual = String(vAtual).split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    const pN = partsNova[i] || 0
+    const pA = partsAtual[i] || 0
+    if (pN > pA) return true
+    if (pN < pA) return false
+  }
+  return false
+}
+
+// Configurar o autoUpdater do electron-updater
+autoUpdater.autoDownload = true
+
+async function executarBootloaderDeAtualizacao() {
+  console.log('[BOOTLOADER] Iniciando verificação de atualizações em cascata...');
+  logger.info('[BOOTLOADER] Iniciando verificação de atualizações em cascata...');
+
+  // ─── FASE 1: Varredura de Pen Drives (Discos Locais) ───
+  const driveLetters = 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+  for (const letter of driveLetters) {
+    const driveRoot = `${letter}:\\`
+    try {
+      const updateFolderPath = path.join(driveRoot, 'lollipop_update')
+      const updateJsonPath = path.join(updateFolderPath, 'update.json')
+      
+      if (fs.existsSync(updateJsonPath)) {
+        console.log(`[BOOTLOADER] Pasta de atualização encontrada em: ${driveRoot}`)
+        const rawData = fs.readFileSync(updateJsonPath, 'utf8')
+        const updateInfo = JSON.parse(rawData)
+
+        // Validação Estrita de Assinatura
+        if (updateInfo.identificador === 'ERP_LOLLIPOP_OFFICIAL_UPDATE') {
+          const versaoInstalador = updateInfo.versao
+          const versaoAtual = app.getVersion()
+
+          console.log(`[BOOTLOADER] Assinatura válida! Versão Pen Drive: ${versaoInstalador} | Versão Atual: ${versaoAtual}`)
+          logger.info(`[BOOTLOADER] Assinatura válida! Versão Pen Drive: ${versaoInstalador} | Versão Atual: ${versaoAtual}`)
+
+          if (isVersaoMaisNova(versaoInstalador, versaoAtual)) {
+            const executavelPath = path.join(updateFolderPath, updateInfo.executavel)
+            
+            if (fs.existsSync(executavelPath)) {
+              const result = await dialog.showMessageBox(mainWindow, {
+                type: 'info',
+                title: 'Atualização Física Disponível',
+                message: `🎉 Nova versão física detectada no Pen Drive (v${versaoInstalador})!`,
+                detail: 'Deseja instalar a atualização agora? O aplicativo atual será fechado e o instalador será iniciado.',
+                buttons: ['Sim, Atualizar Agora', 'Não, Lembrar Mais Tarde'],
+                defaultId: 0,
+                cancelId: 1
+              })
+
+              if (result.response === 0) {
+                logger.info(`[BOOTLOADER] Iniciando instalação do Pen Drive para v${versaoInstalador}...`)
+                const child = exec(`"${executavelPath}"`, { detached: true, stdio: 'ignore' })
+                child.unref()
+                app.quit()
+                return true
+              } else {
+                logger.info('[BOOTLOADER] Usuário escolheu não atualizar via Pen Drive agora.')
+                break;
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      // Ignora erros de leitura de leitores vazios ou portas bloqueadas
+    }
+  }
+
+  // ─── FASE 2: Varredura Online (GitHub Releases) ───
+  if (!isDev) {
+    try {
+      console.log('[BOOTLOADER] Verificando atualizações online no GitHub...')
+      logger.info('[BOOTLOADER] Verificando atualizações online no GitHub...')
+      
+      autoUpdater.logger = {
+        info: (msg) => logger.info(`[AUTO-UPDATER] ${msg}`),
+        warn: (msg) => logger.warn(`[AUTO-UPDATER] ${msg}`),
+        error: (msg) => logger.error(`[AUTO-UPDATER] ${msg}`)
+      }
+
+      autoUpdater.on('update-downloaded', async (info) => {
+        logger.info(`[AUTO-UPDATER] Download da versão ${info.version} concluído.`);
+        const result = await dialog.showMessageBox(mainWindow, {
+          type: 'info',
+          title: 'Atualização Pronta',
+          message: `⚡ Uma nova versão (${info.version}) foi baixada com sucesso!`,
+          detail: 'Deseja reiniciar o ERP Lollipop agora para aplicar as melhorias e correções?',
+          buttons: ['Reiniciar Agora', 'Depois'],
+          defaultId: 0,
+          cancelId: 1
+        })
+
+        if (result.response === 0) {
+          autoUpdater.quitAndInstall()
+        }
+      })
+
+      await autoUpdater.checkForUpdatesAndNotify()
+    } catch (err) {
+      logger.error('[AUTO-UPDATER] Falha na busca automática no GitHub:', err.message);
+    }
+  } else {
+    console.log('[BOOTLOADER] Pulando verificação online em modo Dev.')
+  }
+
+  return false
+}
+
 app.whenReady().then(async () => {
   try { 
     if (db && typeof db.inicializar === 'function') {
@@ -160,6 +275,11 @@ app.whenReady().then(async () => {
     dialog.showErrorBox('Erro de Banco de Dados', `Não foi possível inicializar o banco de dados.\n${e.message}`)
   }
   await createWindow()
+  
+  // Roda a verificação de atualizações em cascata após abrir a janela
+  executarBootloaderDeAtualizacao().catch(err => {
+    logger.error('[BOOTLOADER] Erro no fluxo de atualizações:', err);
+  })
 })
 
 app.on('activate', () => {
@@ -230,6 +350,36 @@ ipcMain.handle('produtos:atualizar', async (_, { id, dados }) => {
 
 ipcMain.handle('produtos:estoque-minimo', async () => {
   return db.produtosEstoqueMinimo()
+})
+
+// ─── IPC Handlers — Atributos de Produtos ────────────────────────────────────
+
+ipcMain.handle('tamanhos:listar', async () => {
+  return db.listarTamanhos()
+})
+ipcMain.handle('tamanhos:criar', async (_, { nome }) => {
+  return db.criarTamanho(nome)
+})
+
+ipcMain.handle('cores:listar', async () => {
+  return db.listarCores()
+})
+ipcMain.handle('cores:criar', async (_, { nome }) => {
+  return db.criarCor(nome)
+})
+
+ipcMain.handle('categorias:listar', async () => {
+  return db.listarCategorias()
+})
+ipcMain.handle('categorias:criar', async (_, { nome }) => {
+  return db.criarCategoria(nome)
+})
+
+ipcMain.handle('marcas:listar', async () => {
+  return db.listarMarcas()
+})
+ipcMain.handle('marcas:criar', async (_, { nome }) => {
+  return db.criarMarca(nome)
 })
 
 // ─── IPC Handlers — Estoque ──────────────────────────────────────────────────

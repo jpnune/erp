@@ -143,7 +143,7 @@ export default function Relatorios() {
             <div className="bg-bg-card border border-border rounded-xl p-4 flex-1"><p className="text-xs text-text-muted">Valor Total</p><p className="text-2xl font-bold text-accent-light">{formatarMoeda(totalVendas)}</p></div>
             <div className="bg-bg-card border border-border rounded-xl p-4 flex-1"><p className="text-xs text-text-muted">Ticket Médio</p><p className="text-2xl font-bold text-success">{formatarMoeda(totalVendas / dadosVendas.length)}</p></div>
           </div>
-          <div className="bg-bg-card border border-border rounded-xl overflow-hidden">
+          <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-bg-sidebar">
                 <th className="text-left px-4 py-3 text-text-secondary font-medium">Nº</th>
@@ -179,7 +179,7 @@ export default function Relatorios() {
             <div className="bg-bg-card border border-border rounded-xl p-4 flex-1"><p className="text-xs text-text-muted">Total Custo (Estoque Atual)</p><p className="text-2xl font-bold text-warning">{formatarMoeda(totalCustoEstoque)}</p></div>
             <div className="bg-bg-card border border-border rounded-xl p-4 flex-1"><p className="text-xs text-text-muted">Total Venda (Potencial)</p><p className="text-2xl font-bold text-success">{formatarMoeda(totalVendaEstoque)}</p></div>
           </div>
-          <div className="bg-bg-card border border-border rounded-xl overflow-hidden overflow-x-auto">
+          <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-bg-sidebar">
                 <th className="text-left px-4 py-3 text-text-secondary font-medium">Produto</th>
@@ -216,7 +216,7 @@ export default function Relatorios() {
 
       {tipo === 'fluxo_caixa' && dadosFluxo.length > 0 && (
         <div className="space-y-4 animate-fade-in">
-          <div className="bg-bg-card border border-border rounded-xl overflow-hidden overflow-x-auto">
+          <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-bg-sidebar">
                 <th className="text-left px-4 py-3 text-text-secondary font-medium">Data (Fechamento)</th>

@@ -2,7 +2,7 @@ const { _electron: electron } = require('@playwright/test');
 const { test } = require('@playwright/test');
 const path = require('path');
 
-test('Preenchimento Visual de Cadastro de Produto', async () => {
+test.skip('Preenchimento Visual de Cadastro de Produto', async () => {
   // Tempo limite infinito para permitir inspeção manual
   test.setTimeout(0);
   

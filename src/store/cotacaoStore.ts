@@ -39,7 +39,7 @@ export const useCotacaoStore = create<CotacaoState>()(
       freteGlobal: 0,
       outrasDespesas: 0,
       limiteFreteBom: 10,   // Padrão: 10%
-      limiteFreteMedio: 20, // Padrão: 20%
+      limiteFreteMedio: 13, // Padrão: 13%
 
       adicionarItem: (item) => {
         logger.info('CotacaoStore', `Adicionando item: ${item.nome}`)

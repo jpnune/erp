@@ -87,7 +87,9 @@ export default function Estoque() {
     const filteredProdutos = produtos.filter(p => {
       const matchTermo = p.nome.toLowerCase().includes(termo.toLowerCase()) || 
                         p.sku.toLowerCase().includes(termo.toLowerCase()) ||
-                        (p.categoria && p.categoria.toLowerCase().includes(termo.toLowerCase()))
+                        (p.codigo_barras && p.codigo_barras.toLowerCase().includes(termo.toLowerCase())) ||
+                        (p.categoria && p.categoria.toLowerCase().includes(termo.toLowerCase())) ||
+                        (p.publico && p.publico.toLowerCase().includes(termo.toLowerCase()))
       
       if (!matchTermo) return false
       
@@ -203,7 +205,7 @@ export default function Estoque() {
           <div className="bg-bg-sidebar border border-accent/20 rounded-2xl p-6 shadow-xl relative">
             <div className="grid grid-cols-12 gap-6">
               {/* BUSCA */}
-              <div className="col-span-12 lg:col-span-6">
+              <div className="col-span-12 lg:col-span-5">
                 <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 flex items-center gap-1">
                   <Search size={10} /> Localizar Produto
                 </label>
@@ -219,29 +221,33 @@ export default function Estoque() {
               </div>
 
               {/* CONTADOR DE RESULTADOS INTEGRADO */}
-              <div className="col-span-12 lg:col-span-3">
+              <div className="col-span-12 lg:col-span-4">
                 <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">
                   Resultados da Busca
                 </label>
-                <div className="h-11 bg-white/5 border border-border rounded-xl flex items-center px-4 gap-3">
-                  <div className={`p-1.5 rounded-lg ${filtroAtivo ? 'bg-accent/20 text-accent' : 'bg-white/5 text-white/10'}`}>
+                <div className="h-11 bg-white/5 border border-border rounded-xl flex items-center px-3 gap-2">
+                  <div className={`p-1.5 rounded-lg shrink-0 ${filtroAtivo ? 'bg-accent/20 text-accent' : 'bg-white/5 text-white/10'}`}>
                     <Package size={14} />
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-baseline gap-1">
-                      <p className="text-xl font-black text-white leading-none">
+                  <div className="flex items-center justify-between flex-1 min-w-0 gap-2">
+                    <div className="flex items-baseline gap-1 min-w-0">
+                      <p className="text-base font-black text-white leading-none shrink-0">
                         {filtrados.length}
                       </p>
-                      <span className="text-[10px] font-bold text-white/40 uppercase tracking-[0.2em]">Localizados</span>
+                      <span className="text-[9px] font-bold text-white/40 uppercase tracking-wider truncate">
+                        Localizados
+                      </span>
                     </div>
                     
-                    <div className="w-px h-6 bg-white/10 mx-1"></div>
+                    <div className="w-px h-5 bg-white/10 shrink-0"></div>
                     
-                    <div className="flex items-baseline gap-1">
-                      <p className="text-sm font-bold text-white/60 leading-none">
+                    <div className="flex items-baseline gap-1 min-w-0">
+                      <p className="text-sm font-bold text-white/60 leading-none shrink-0">
                         {produtos.length}
                       </p>
-                      <span className="text-[9px] font-medium text-white/20 uppercase tracking-widest">No Total</span>
+                      <span className="text-[9px] font-medium text-white/20 uppercase tracking-wider truncate">
+                        Total
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -293,7 +299,7 @@ export default function Estoque() {
 
           {/* TABELA */}
           <div className="bg-bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex-1">
-            <div className="overflow-x-auto h-full text-sm">
+            <div className="overflow-auto max-h-[calc(100vh-340px)] text-sm">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
@@ -374,7 +380,7 @@ export default function Estoque() {
       {/* ─── ABA: HISTÓRICO ──────────────────────────────── */}
       {aba === 'historico' && (
         <div className="bg-bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex-1">
-          <div className="overflow-x-auto h-full text-sm">
+          <div className="overflow-auto max-h-[calc(100vh-340px)] text-sm">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">

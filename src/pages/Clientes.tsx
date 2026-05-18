@@ -2,7 +2,13 @@ import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
 import { formatarTelefone, formatarMoeda, formatarDataHora } from '@/utils/formatters'
 import type { Cliente } from '@/types'
-import { Users, Plus, Search, Edit, X, History, DollarSign, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
+import { Users, Plus, Search, Edit, X, History, DollarSign, ArrowUp, ArrowDown, ArrowUpDown, ChevronDown } from 'lucide-react'
+
+const UFS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA',
+  'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN',
+  'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
+]
 
 interface VendaHistorico {
   id: number; numero: string; data_hora: string; total: number; status: string
@@ -20,7 +26,7 @@ export default function Clientes() {
   const [historico, setHistorico] = useState<VendaHistorico[]>([])
   const [form, setForm] = useState({ 
     nome: '', cpf: '', telefone: '', telefones: [''], email: '', data_nascimento: '', 
-    logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', cep: '',
+    logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '',
     saldo_cashback: 0
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -65,6 +71,7 @@ export default function Clientes() {
         complemento: c.complemento || '',
         bairro: c.bairro || '',
         cidade: c.cidade || '',
+        estado: c.estado || '',
         cep: c.cep || '',
         saldo_cashback: c.saldo_cashback || 0
       }) 
@@ -72,7 +79,7 @@ export default function Clientes() {
       setEditando(null)
       setForm({ 
         nome: '', cpf: '', telefone: '', telefones: [''], email: '', data_nascimento: '', 
-        logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', cep: '',
+        logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '',
         saldo_cashback: 0
       }) 
     }
@@ -172,6 +179,7 @@ export default function Clientes() {
       logradouro: sanitizar(form.logradouro),
       bairro: sanitizar(form.bairro),
       cidade: sanitizar(form.cidade),
+      estado: form.estado,
       complemento: sanitizar(form.complemento, 50),
       telefone: form.telefones.filter(t => t.trim() !== '').join('; ')
     }
@@ -260,7 +268,7 @@ export default function Clientes() {
       </div>
 
       <div className="bg-bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex-1">
-        <div className="overflow-x-auto h-full">
+        <div className="overflow-auto max-h-[calc(100vh-270px)]">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
@@ -284,8 +292,8 @@ export default function Clientes() {
                 </tr>
               ) : filtrados.map(c => (
                 <tr key={c.id} className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-default">
-                  <td className="px-6 py-4">
-                    <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors">{c.nome}</p>
+                  <td className="px-6 py-4 min-w-0 max-w-[220px]">
+                    <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors truncate" title={c.nome}>{c.nome}</p>
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-xs text-text-secondary font-bold">{c.telefone ? formatarTelefone(c.telefone) : '—'}</span>
@@ -442,11 +450,27 @@ export default function Clientes() {
                     <input value={form.bairro} onChange={e => setForm(p => ({ ...p, bairro: e.target.value }))} className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all" />
                   </div>
 
-                  <div className="col-span-3">
+                  <div className="col-span-2">
                     <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">Cidade</label>
                     <input value={form.cidade} onChange={e => setForm(p => ({ ...p, cidade: e.target.value }))} className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all" />
                   </div>
-                   <div className="col-span-3">
+                  <div className="col-span-2">
+                    <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">Estado (UF)</label>
+                    <div className="relative">
+                      <select 
+                        value={form.estado} 
+                        onChange={e => setForm(p => ({ ...p, estado: e.target.value }))} 
+                        className="w-full h-12 pl-4 pr-10 bg-bg-input border border-border rounded-xl text-white text-sm font-medium focus:border-accent outline-none transition-all appearance-none cursor-pointer"
+                      >
+                        <option value="">Selecione...</option>
+                        {UFS.map(uf => (
+                          <option key={uf} value={uf} className="bg-bg-card">{uf}</option>
+                        ))}
+                      </select>
+                      <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
+                    </div>
+                  </div>
+                  <div className="col-span-2">
                     <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5 ml-1">CEP</label>
                     <input 
                       value={form.cep} 

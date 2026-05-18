@@ -68,7 +68,13 @@ test('Rotina de Cadastro de Produto - ERP Lollipop', async () => {
       await window.waitForSelector('#prod-nome', { timeout: 20000 });
       
       await window.fill('#prod-nome', nomeProd);
-      await window.fill('#prod-categoria', 'TESTE');
+      
+      // Fluxo de Cadastro Dinâmico da nova Categoria
+      await window.click('button[title="Cadastrar Nova Categoria"]');
+      await window.fill('input[placeholder="Digite o nome..."]', 'TESTE');
+      await window.click('#btn-salvar-atributo');
+      await window.waitForTimeout(1000);
+
       await window.fill('#prod-custo', '50.00');
       await window.fill('#prod-estoque', '10');
       await window.fill('#prod-venda', '100.00');

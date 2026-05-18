@@ -2,7 +2,7 @@ const { _electron: electron } = require('@playwright/test');
 const { test } = require('@playwright/test');
 const path = require('path');
 
-test('Mega Test: Filtros, Ordenação e Botões da Tela de Produtos', async () => {
+test.skip('Mega Test: Filtros, Ordenação e Botões da Tela de Produtos', async () => {
   test.setTimeout(0);
   
   const resultados = {

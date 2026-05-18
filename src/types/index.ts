@@ -51,6 +51,8 @@ export interface Venda {
   operador_id: number
   operador_nome?: string
   cliente_id?: number | null
+  cliente_nome?: string
+  cliente_cpf?: string
   subtotal: number
   desconto: number
   total: number
@@ -93,6 +95,7 @@ export interface ItemCarrinho {
   quantidade: number
   desconto_item: number
   subtotal: number
+  estoque_disponivel?: number
 }
 
 // ─── Caixa ───────────────────────────────────────────────────────────────────
@@ -150,6 +153,7 @@ export interface Cliente {
   complemento?: string
   bairro?: string
   cidade?: string
+  estado?: string
   cep?: string
   saldo_vale_troca: number
   saldo_cashback: number

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Save, Calculator, Trash2, AlertTriangle, Package } from 'lucide-react'
+import { X, Save, Calculator, Trash2, AlertTriangle, Package, Tag } from 'lucide-react'
 import { invoke } from '@/utils/api'
 import type { Produto } from '@/types'
 import { useNavigate } from 'react-router-dom'
@@ -32,7 +32,37 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
   })
 
   const [loading, setLoading] = useState(false)
-  const [categoriasExistentes, setCategoriasExistentes] = useState<string[]>([])
+  
+  // Atributos dinâmicos persistidos no banco
+  const [categorias, setCategorias] = useState<{ id: number; nome: string }[]>([])
+  const [marcas, setMarcas] = useState<{ id: number; nome: string }[]>([])
+  const [cores, setCores] = useState<{ id: number; nome: string }[]>([])
+  const [tamanhos, setTamanhos] = useState<{ id: number; nome: string }[]>([])
+
+  // Estado do sub-modal de cadastro rápido
+  const [modalAtributo, setModalAtributo] = useState<{
+    aberto: boolean
+    tipo: 'Categoria' | 'Marca' | 'Cor' | 'Tamanho' | ''
+    valor: string
+    erro: string
+  }>({ aberto: false, tipo: '', valor: '', erro: '' })
+
+  const carregarAtributos = async () => {
+    try {
+      const [cats, mrcs, crs, tams] = await Promise.all([
+        invoke<any>('categorias:listar'),
+        invoke<any>('marcas:listar'),
+        invoke<any>('cores:listar'),
+        invoke<any>('tamanhos:listar')
+      ])
+      if (Array.isArray(cats)) setCategorias(cats)
+      if (Array.isArray(mrcs)) setMarcas(mrcs)
+      if (Array.isArray(crs)) setCores(crs)
+      if (Array.isArray(tams)) setTamanhos(tams)
+    } catch (e) {
+      console.error('Erro ao carregar atributos:', e)
+    }
+  }
   
   // Estados para Exclusão Segura
   const [exibindoExcluir, setExibindoExcluir] = useState(false)
@@ -41,20 +71,13 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
 
   const estoqueAtual = parseInt(form.estoque_atual) || 0
 
-
-
   useEffect(() => {
     if (isOpen) {
       setExibindoExcluir(false)
       setConfirmacaoNome('')
       setConfirmacaoQtd('')
       
-      invoke<any>('produtos:listar').then(produtos => {
-        if (Array.isArray(produtos)) {
-          const cats = Array.from(new Set(produtos.map(p => p.categoria).filter(Boolean))) as string[]
-          setCategoriasExistentes(cats.slice(0, 8))
-        }
-      }).catch(() => {})
+      carregarAtributos()
 
       if (initialData) {
         // Garantimos 2 casas decimais ao carregar os dados
@@ -214,23 +237,52 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
 
           <div className={initialData?.id ? 'md:col-span-1' : 'md:col-span-2'}>
             <label htmlFor="prod-categoria" className="block text-[10px] font-bold text-text-muted uppercase mb-1">Categoria</label>
-            <input
-              id="prod-categoria"
-              type="text"
-              value={form.categoria}
-              onChange={e => setForm(prev => ({ ...prev, categoria: e.target.value }))}
-              className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
-            />
-            <div className="flex flex-wrap gap-1 mt-1.5">
-              {Array.from(new Set([...(categoriasExistentes || []), 'Masculino', 'Feminino', 'Infantil', 'Acessórios'])).map(cat => (
-                <button key={cat} type="button" onClick={() => setForm(prev => ({ ...prev, categoria: cat }))} className={`px-2 py-0.5 text-[8px] rounded-lg border transition-all font-black uppercase ${form.categoria === cat ? 'bg-accent border-accent text-[#4A148C]' : 'bg-white/5 border-border text-text-muted hover:border-accent/50'}`}>{cat}</button>
-              ))}
+            <div className="flex gap-2">
+              <select
+                id="prod-categoria"
+                value={form.categoria}
+                onChange={e => setForm(prev => ({ ...prev, categoria: e.target.value }))}
+                className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
+              >
+                <option value="">Selecione uma Categoria</option>
+                {categorias.map(cat => (
+                  <option key={cat.id} value={cat.nome}>{cat.nome}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setModalAtributo({ aberto: true, tipo: 'Categoria', valor: '', erro: '' })}
+                className="w-10 h-10 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold text-lg"
+                title="Cadastrar Nova Categoria"
+              >
+                +
+              </button>
             </div>
           </div>
 
           <div className="md:col-span-1">
             <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Marca</label>
-            <input id="prod-marca" type="text" value={form.marca} onChange={e => setForm(prev => ({ ...prev, marca: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none" />
+            <div className="flex gap-2">
+              <select
+                id="prod-marca"
+                value={form.marca}
+                onChange={e => setForm(prev => ({ ...prev, marca: e.target.value }))}
+                className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
+              >
+                <option value="">Selecione uma Marca</option>
+                {marcas.map(m => (
+                  <option key={m.id} value={m.nome}>{m.nome}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setModalAtributo({ aberto: true, tipo: 'Marca', valor: '', erro: '' })}
+                className="w-10 h-10 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold text-lg"
+                title="Cadastrar Nova Marca"
+              >
+                +
+              </button>
+            </div>
           </div>
 
           <div className="md:col-span-1">
@@ -251,16 +303,51 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
 
           <div>
             <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Cor</label>
-            <input id="prod-cor" type="text" value={form.cor} onChange={e => setForm(prev => ({ ...prev, cor: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none" />
+            <div className="flex gap-2">
+              <select
+                id="prod-cor"
+                value={form.cor}
+                onChange={e => setForm(prev => ({ ...prev, cor: e.target.value }))}
+                className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
+              >
+                <option value="">Selecione uma Cor</option>
+                {cores.map(c => (
+                  <option key={c.id} value={c.nome}>{c.nome}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setModalAtributo({ aberto: true, tipo: 'Cor', valor: '', erro: '' })}
+                className="w-10 h-10 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold text-lg"
+                title="Cadastrar Nova Cor"
+              >
+                +
+              </button>
+            </div>
           </div>
 
           <div>
             <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Tamanho</label>
-            <input id="prod-tamanho" type="text" value={form.tamanho} onChange={e => setForm(prev => ({ ...prev, tamanho: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none" />
-            <div className="flex flex-wrap gap-1 mt-1.5">
-              {['P', 'M', 'G', 'GG', 'Único', '36', '38', '40', '42', '44', '46'].map(tam => (
-                <button key={tam} type="button" onClick={() => setForm(prev => ({ ...prev, tamanho: tam }))} className={`px-2 py-0.5 text-[8px] rounded-lg border transition-all font-black uppercase ${form.tamanho === tam ? 'bg-accent border-accent text-[#4A148C]' : 'bg-white/5 border-border text-text-muted hover:border-accent/50'}`}>{tam}</button>
-              ))}
+            <div className="flex gap-2">
+              <select
+                id="prod-tamanho"
+                value={form.tamanho}
+                onChange={e => setForm(prev => ({ ...prev, tamanho: e.target.value }))}
+                className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
+              >
+                <option value="">Selecione um Tamanho</option>
+                {tamanhos.map(t => (
+                  <option key={t.id} value={t.nome}>{t.nome}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setModalAtributo({ aberto: true, tipo: 'Tamanho', valor: '', erro: '' })}
+                className="w-10 h-10 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold text-lg"
+                title="Cadastrar Novo Tamanho"
+              >
+                +
+              </button>
             </div>
           </div>
 
@@ -322,9 +409,17 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
               <div className="bg-danger/5 border border-danger/20 rounded-2xl p-5 animate-slide-up">
                 <div className="flex items-start gap-3 mb-4">
                   <AlertTriangle className="text-danger shrink-0" size={24} />
-                  <div>
+                  <div className="w-full">
                     <h4 className="text-sm font-black text-danger uppercase mb-1">Ação Crítica Irreversível</h4>
                     
+                    {/* Card de Aviso com o Nome do Produto */}
+                    <div className="bg-white/5 p-3 rounded-xl border border-white/10 mb-3">
+                      <p className="text-[9px] text-text-muted font-black uppercase tracking-wider mb-0.5">Produto a ser Excluído</p>
+                      <p className="text-sm font-black text-text-primary uppercase flex items-center gap-2">
+                        <Tag size={14} className="text-accent" /> {initialData?.nome}
+                      </p>
+                    </div>
+
                     {estoqueAtual > 0 ? (
                       <div className="bg-danger/10 p-3 rounded-xl border border-danger/20 mb-3">
                         <p className="text-xs text-danger font-black flex items-center gap-2 uppercase tracking-tight">
@@ -334,7 +429,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                       </div>
                     ) : (
                       <p className="text-xs text-text-secondary leading-relaxed mb-3">
-                        Para apagar este produto, digite o nome <span className="text-white font-bold px-1 bg-white/5 rounded">"{initialData.nome}"</span> abaixo:
+                        Para apagar este produto, digite o nome <span className="text-white font-bold px-1 bg-white/5 rounded">"{initialData?.nome}"</span> abaixo:
                       </p>
                     )}
                   </div>
@@ -406,6 +501,87 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           </div>
         </div>
       </div>
+
+      {modalAtributo.aberto && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+          <div className="bg-bg-card border border-border rounded-2xl p-5 w-full max-w-sm shadow-2xl animate-fade-in">
+            <div className="flex items-center justify-between mb-4">
+              <h4 className="text-sm font-bold text-text-primary uppercase">Cadastrar {modalAtributo.tipo}</h4>
+              <button 
+                type="button"
+                onClick={() => setModalAtributo({ aberto: false, tipo: '', valor: '', erro: '' })} 
+                className="text-text-muted hover:text-text-primary transition-colors p-1"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Nome do(a) {modalAtributo.tipo}</label>
+                <input
+                  type="text"
+                  value={modalAtributo.valor}
+                  onChange={e => setModalAtributo(prev => ({ ...prev, valor: e.target.value, erro: '' }))}
+                  className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
+                  placeholder={`Digite o nome...`}
+                  autoFocus
+                />
+                {modalAtributo.erro && <p className="text-[10px] text-danger mt-1 font-bold">{modalAtributo.erro}</p>}
+              </div>
+              <div className="flex gap-2">
+                <button 
+                  type="button"
+                  id="btn-cancelar-atributo"
+                  onClick={() => setModalAtributo({ aberto: false, tipo: '', valor: '', erro: '' })} 
+                  className="flex-1 h-10 border border-border text-text-secondary rounded-xl hover:bg-white/5 text-xs font-bold uppercase transition-all"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  id="btn-salvar-atributo"
+                  onClick={async () => {
+                    if (!modalAtributo.valor.trim()) {
+                      setModalAtributo(prev => ({ ...prev, erro: 'O nome é obrigatório' }))
+                      return
+                    }
+                    const nomeAttr = modalAtributo.valor.trim()
+                    try {
+                      let res: any
+                      if (modalAtributo.tipo === 'Categoria') {
+                        res = await invoke('categorias:criar', { nome: nomeAttr })
+                      } else if (modalAtributo.tipo === 'Marca') {
+                        res = await invoke('marcas:criar', { nome: nomeAttr })
+                      } else if (modalAtributo.tipo === 'Cor') {
+                        res = await invoke('cores:criar', { nome: nomeAttr })
+                      } else if (modalAtributo.tipo === 'Tamanho') {
+                        res = await invoke('tamanhos:criar', { nome: nomeAttr })
+                      }
+
+                      if (res && res.sucesso === false) {
+                        setModalAtributo(prev => ({ ...prev, erro: res.erro || 'Erro ao cadastrar' }))
+                        return
+                      }
+
+                      await carregarAtributos()
+
+                      const chave = modalAtributo.tipo.toLowerCase() as 'categoria' | 'marca' | 'cor' | 'tamanho'
+                      setForm(prev => ({ ...prev, [chave]: nomeAttr }))
+
+                      setModalAtributo({ aberto: false, tipo: '', valor: '', erro: '' })
+                    } catch (e: any) {
+                      setModalAtributo(prev => ({ ...prev, erro: e.message || 'Erro ao cadastrar' }))
+                    }
+                  }}
+                  className="flex-1 h-10 bg-accent text-[#4A148C] hover:bg-accent-hover rounded-xl text-xs font-black uppercase transition-all"
+                >
+                  Cadastrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

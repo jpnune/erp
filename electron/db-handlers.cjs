@@ -17,8 +17,8 @@ function listarProdutos(filtros = {}) {
   let sql = 'SELECT p.*, f.nome as fornecedor_nome FROM produtos p LEFT JOIN fornecedores f ON p.fornecedor_id = f.id WHERE 1=1'
   const params = []
   if (filtros.termo) {
-    sql += ' AND (p.nome LIKE ? OR p.sku LIKE ? OR p.codigo_barras LIKE ?)'
-    params.push(`%${filtros.termo}%`, `%${filtros.termo}%`, `%${filtros.termo}%`)
+    sql += ' AND (p.nome LIKE ? OR p.sku LIKE ? OR p.codigo_barras LIKE ? OR p.categoria LIKE ? OR p.publico LIKE ?)'
+    params.push(`%${filtros.termo}%`, `%${filtros.termo}%`, `%${filtros.termo}%`, `%${filtros.termo}%`, `%${filtros.termo}%`)
   }
   if (filtros.categoria) { sql += ' AND p.categoria = ?'; params.push(filtros.categoria) }
   if (filtros.ativo !== undefined) { sql += ' AND p.ativo = ?'; params.push(filtros.ativo ? 1 : 0) }
@@ -32,9 +32,9 @@ function listarProdutos(filtros = {}) {
 function buscarProdutos(termo) {
   return db().prepare(`
     SELECT * FROM produtos
-    WHERE ativo = 1 AND (nome LIKE ? OR sku LIKE ? OR codigo_barras LIKE ?)
+    WHERE ativo = 1 AND (nome LIKE ? OR sku LIKE ? OR codigo_barras LIKE ? OR categoria LIKE ? OR publico LIKE ?)
     ORDER BY nome LIMIT 50
-  `).all(`%${termo}%`, `%${termo}%`, `%${termo}%`)
+  `).all(`%${termo}%`, `%${termo}%`, `%${termo}%`, `%${termo}%`, `%${termo}%`)
 }
 
 function buscarPorBarras(codigo) {
@@ -140,7 +140,7 @@ function listarClientes(filtros = {}) {
 async function criarCliente(dados) {
   console.log('>>> [IPC MAIN] Criando cliente:', dados.nome);
   try {
-    const r = db().prepare('INSERT INTO clientes (nome, cpf, telefone, email, data_nascimento, endereco, logradouro, numero, complemento, bairro, cidade, cep, saldo_cashback) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(dados.nome, dados.cpf || null, dados.telefone, dados.email, dados.data_nascimento || null, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.cep, dados.saldo_cashback || 0)
+    const r = db().prepare('INSERT INTO clientes (nome, cpf, telefone, email, data_nascimento, endereco, logradouro, numero, complemento, bairro, cidade, estado, cep, saldo_cashback) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(dados.nome, dados.cpf || null, dados.telefone, dados.email, dados.data_nascimento || null, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.estado || null, dados.cep, dados.saldo_cashback || 0)
     console.log('>>> [IPC MAIN] Cliente criado com sucesso! ID:', r.lastInsertRowid);
     return { sucesso: true, id: r.lastInsertRowid }
   } catch (err) {
@@ -151,7 +151,7 @@ async function criarCliente(dados) {
 }
 
 function atualizarCliente(id, dados) {
-  db().prepare('UPDATE clientes SET nome=?, cpf=?, telefone=?, email=?, data_nascimento=?, endereco=?, logradouro=?, numero=?, complemento=?, bairro=?, cidade=?, cep=?, saldo_cashback=? WHERE id=?').run(dados.nome, dados.cpf, dados.telefone, dados.email, dados.data_nascimento, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.cep, dados.saldo_cashback || 0, id)
+  db().prepare('UPDATE clientes SET nome=?, cpf=?, telefone=?, email=?, data_nascimento=?, endereco=?, logradouro=?, numero=?, complemento=?, bairro=?, cidade=?, estado=?, cep=?, saldo_cashback=? WHERE id=?').run(dados.nome, dados.cpf, dados.telefone, dados.email, dados.data_nascimento, dados.endereco, dados.logradouro, dados.numero, dados.complemento, dados.bairro, dados.cidade, dados.estado || null, dados.cep, dados.saldo_cashback || 0, id)
   return { sucesso: true }
 }
 
@@ -391,7 +391,7 @@ function vendasHoje() {
 }
 
 function buscarVenda(vendaId) {
-  const venda = db().prepare('SELECT v.*, u.nome as operador_nome FROM vendas v LEFT JOIN usuarios u ON v.operador_id = u.id WHERE v.id = ?').get(vendaId)
+  const venda = db().prepare('SELECT v.*, u.nome as operador_nome, c.nome as cliente_nome, c.cpf as cliente_cpf FROM vendas v LEFT JOIN usuarios u ON v.operador_id = u.id LEFT JOIN clientes c ON v.cliente_id = c.id WHERE v.id = ?').get(vendaId)
   if (!venda) return null
   venda.itens = db().prepare('SELECT iv.*, p.nome as produto_nome, p.sku FROM itens_venda iv LEFT JOIN produtos p ON iv.produto_id = p.id WHERE iv.venda_id = ?').all(vendaId)
   venda.pagamentos = db().prepare('SELECT * FROM pagamentos WHERE venda_id = ?').all(vendaId)
@@ -478,5 +478,58 @@ module.exports = {
   criarVenda, cancelarVenda, vendasHoje, buscarVenda, relatorioVendas,
   kpisDashboard, vendas30Dias, topProdutos, fluxoCaixa, relatorioEstoque,
   listarAuditLog, getConfig, setConfig, getAllConfigs,
-  execSQL
+  execSQL,
+  listarTamanhos, criarTamanho,
+  listarCores, criarCor,
+  listarCategorias, criarCategoria,
+  listarMarcas, criarMarca
+}
+
+// Atributos de Produto Dinâmicos
+function listarTamanhos() {
+  return db().prepare('SELECT * FROM tamanhos ORDER BY nome ASC').all()
+}
+function criarTamanho(nome) {
+  try {
+    const res = db().prepare('INSERT INTO tamanhos (nome) VALUES (?)').run(nome)
+    return { sucesso: true, id: res.lastInsertRowid }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+
+function listarCores() {
+  return db().prepare('SELECT * FROM cores ORDER BY nome ASC').all()
+}
+function criarCor(nome) {
+  try {
+    const res = db().prepare('INSERT INTO cores (nome) VALUES (?)').run(nome)
+    return { sucesso: true, id: res.lastInsertRowid }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+
+function listarCategorias() {
+  return db().prepare('SELECT * FROM categorias ORDER BY nome ASC').all()
+}
+function criarCategoria(nome) {
+  try {
+    const res = db().prepare('INSERT INTO categorias (nome) VALUES (?)').run(nome)
+    return { sucesso: true, id: res.lastInsertRowid }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+
+function listarMarcas() {
+  return db().prepare('SELECT * FROM marcas ORDER BY nome ASC').all()
+}
+function criarMarca(nome) {
+  try {
+    const res = db().prepare('INSERT INTO marcas (nome) VALUES (?)').run(nome)
+    return { sucesso: true, id: res.lastInsertRowid }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
 }

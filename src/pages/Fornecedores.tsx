@@ -183,7 +183,7 @@ export default function Fornecedores() {
       </div>
 
       <div className="bg-bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex-1">
-        <div className="overflow-x-auto h-full">
+        <div className="overflow-auto max-h-[calc(100vh-270px)]">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">

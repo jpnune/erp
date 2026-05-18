@@ -86,6 +86,20 @@ function inicializar() {
   }
 
   criarTabelas()
+
+  // Migração dinâmica: adiciona a coluna estado à tabela clientes caso não exista
+  try {
+    const columns = db.prepare("PRAGMA table_info(clientes)").all();
+    const temEstado = columns.some(col => col.name === 'estado');
+    if (!temEstado) {
+      console.log('[DB] Adicionando coluna estado à tabela clientes...');
+      db.prepare("ALTER TABLE clientes ADD COLUMN estado TEXT").run();
+      console.log('[DB] Coluna estado adicionada com sucesso.');
+    }
+  } catch (err) {
+    console.error('[DB] Erro ao adicionar coluna estado à tabela clientes:', err);
+  }
+
   criarIndices()
   criarUsuarioAdminPadrao()
   criarDadosMestresIniciais()
@@ -135,6 +149,30 @@ function criarTabelas() {
       ativo INTEGER DEFAULT 1,
       criado_em TEXT DEFAULT (datetime('now','localtime')),
       FOREIGN KEY (fornecedor_id) REFERENCES fornecedores(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS tamanhos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT UNIQUE NOT NULL,
+      criado_em TEXT DEFAULT (datetime('now','localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS cores (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT UNIQUE NOT NULL,
+      criado_em TEXT DEFAULT (datetime('now','localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS categorias (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT UNIQUE NOT NULL,
+      criado_em TEXT DEFAULT (datetime('now','localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marcas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT UNIQUE NOT NULL,
+      criado_em TEXT DEFAULT (datetime('now','localtime'))
     );
 
     CREATE TABLE IF NOT EXISTS vendas (
@@ -235,6 +273,7 @@ function criarTabelas() {
       complemento TEXT,
       bairro TEXT,
       cidade TEXT,
+      estado TEXT,
       cep TEXT,
       saldo_vale_troca REAL DEFAULT 0,
       saldo_cashback REAL DEFAULT 0,
@@ -328,6 +367,42 @@ function criarDadosMestresIniciais() {
       VALUES (1, 'Consumidor Final', '000.000.000-00')
     `).run()
     console.log('[DB] Cliente Consumidor Final inicializado.')
+  }
+
+  // Semear Tamanhos
+  const countTamanhos = db.prepare('SELECT count(*) as qtd FROM tamanhos').get().qtd
+  if (countTamanhos === 0) {
+    const stmt = db.prepare('INSERT INTO tamanhos (nome) VALUES (?)')
+    const tams = ['P', 'M', 'G', 'GG', 'Único', '36', '38', '40', '42', '44', '46']
+    tams.forEach(t => stmt.run(t))
+    console.log('[DB] Tamanhos iniciais semeados.')
+  }
+
+  // Semear Cores
+  const countCores = db.prepare('SELECT count(*) as qtd FROM cores').get().qtd
+  if (countCores === 0) {
+    const stmt = db.prepare('INSERT INTO cores (nome) VALUES (?)')
+    const cores = ['Preto', 'Branco', 'Vermelho', 'Azul', 'Verde', 'Rosa', 'Amarelo', 'Cinza']
+    cores.forEach(c => stmt.run(c))
+    console.log('[DB] Cores iniciais semeadas.')
+  }
+
+  // Semear Categorias
+  const countCategorias = db.prepare('SELECT count(*) as qtd FROM categorias').get().qtd
+  if (countCategorias === 0) {
+    const stmt = db.prepare('INSERT INTO categorias (nome) VALUES (?)')
+    const cats = ['Masculino', 'Feminino', 'Infantil', 'Acessórios']
+    cats.forEach(c => stmt.run(c))
+    console.log('[DB] Categorias iniciais semeadas.')
+  }
+
+  // Semear Marcas
+  const countMarcas = db.prepare('SELECT count(*) as qtd FROM marcas').get().qtd
+  if (countMarcas === 0) {
+    const stmt = db.prepare('INSERT INTO marcas (nome) VALUES (?)')
+    const marcas = ['Lollipop', 'Nike', 'Adidas', 'Puma', 'Zara', 'H&M']
+    marcas.forEach(m => stmt.run(m))
+    console.log('[DB] Marcas iniciais semeadas.')
   }
 }
 

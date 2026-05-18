@@ -20,14 +20,17 @@ test('Estoque: Busca de Produtos', async () => {
   await page.click('nav >> text=Estoque');
   await page.waitForSelector('h1:has-text("CONTROLE DE ESTOQUE")');
 
-  // Testar Busca por Nome
-  const termoBusca = 'AUTO-CHECK';
+  // Obter termo dinamicamente a partir do primeiro produto real na tabela
+  const primeiroNomeCompleto = await page.locator('tr').nth(1).locator('td').nth(0).innerText();
+  const termoBusca = primeiroNomeCompleto.split('\n')[0].trim();
+  console.log(`Termo de busca dinâmico identificado: "${termoBusca}"`);
+
   const searchInput = page.locator('input[placeholder*="Nome, SKU"]');
   await searchInput.fill(termoBusca);
   await page.waitForTimeout(1000); // Debounce do sistema
 
   // Verificar se os resultados contêm o termo
-  const rows = page.locator('tr:has-text("AUTO-CHECK")');
+  const rows = page.locator(`tr:has-text("${termoBusca}")`);
   const count = await rows.count();
   console.log(`Encontrados ${count} produtos com o termo "${termoBusca}"`);
   expect(count).toBeGreaterThan(0);

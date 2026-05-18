@@ -35,3 +35,7 @@ test-results/
 scratch/
 debug_tools/
 relatorio_testes.md
+
+# Builds do Electron-builder
+/release/
+/dist-electron/
