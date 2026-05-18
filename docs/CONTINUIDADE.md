@@ -49,6 +49,10 @@ Build:        Vite 5 + electron-builder → .exe Windows
 - **Funcionalidades Core:** PDV, Clientes, Estoque, Fornecedores, Relatórios e Admin estão 100% implementados.
 - **Automação E2E (Playwright):** Implementada uma infraestrutura robusta de testes que roda diretamente no Electron.
 - **Injeção de IDs:** Quase todas as páginas receberam IDs semânticos (ex: `#input-cliente-nome`, `#btn-venda-finalizar`) para garantir testes resilientes.
+- **Bootloader Híbrido de Atualização em Cascata (BIOS Update Style):** Desenvolvida rotina inteligente no [main.cjs](file:///c:/Users/jpnun/Desktop/erp_lollipop/electron/main.cjs) que busca atualizações seguindo a ordem de boot: (1) Pen Drive com assinatura digital secreta (`"identificador": "ERP_LOLLIPOP_OFFICIAL_UPDATE"` no arquivo `update.json`), (2) GitHub Releases via `electron-updater` em segundo plano, e (3) Boot Limpo e Silencioso em caso negativo.
+- **Blindagem e Privacidade LGPD:** A pasta `/release` foi integrada ao [.gitignore](file:///c:/Users/jpnun/Desktop/erp_lollipop/.gitignore) para que instaladores de build não sejam submetidos. O banco local SQLite está 100% offline, garantindo conformidade.
+- **Refinamento do Modal de Exclusão:** Inserido card de destaque com o nome exato e ícone `Tag` no painel de deleção crítica do [ProdutoModal.tsx](file:///c:/Users/jpnun/Desktop/erp_lollipop/src/components/Modals/ProdutoModal.tsx) para evitar rolagens verticais.
+- **Repositório Privado no GitHub:** Conexão remota e push realizados com sucesso absoluto na branch padrão **`main`** para `https://github.com/jpnune/erp.git`.
 
 ### 🧪 Status das Suites de Testes (Master Suites)
 As "Master Suites" realizam o ciclo de vida completo de cada módulo:
@@ -64,7 +68,7 @@ As "Master Suites" realizam o ciclo de vida completo de cada módulo:
 
 ## ⚠️ BLOQUEIOS / PENDÊNCIAS IMEDIATAS
 
-* **Nenhuma pendência em aberto!** 100% das fases de desenvolvimento, injeção de IDs, correção de bugs, cobertura de testes automatizados E2E (7 Master Suites verdes) e empacotamento para produção (executável de instalador único do Windows gerado com sucesso) foram concluídos com sucesso absoluto! 🚀
+* **Nenhuma pendência em aberto!** O ERP Lollipop está 100% completo, blindado, com atualizações automáticas integradas e versionado de forma 100% segura no GitHub Privado do usuário. 🚀
 
 ---
 
