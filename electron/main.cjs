@@ -8,6 +8,28 @@ const logger = require('./logger.cjs')
 const { exec } = require('child_process')
 const { autoUpdater } = require('electron-updater')
 
+// CONFIGURAÇÃO DO TOKEN DE ACESSO DO GITHUB PARA REPOSITÓRIO PRIVADO
+// Cole o seu Personal Access Token na constante abaixo OU salve em AppData/Roaming/erp-lollipop/github_token.txt
+const GITHUB_TOKEN_CONFIGURADO = '';
+
+function obterGithubToken() {
+  if (typeof GITHUB_TOKEN_CONFIGURADO === 'string' && GITHUB_TOKEN_CONFIGURADO.trim() !== '') {
+    return GITHUB_TOKEN_CONFIGURADO.trim();
+  }
+  if (process.env.GH_TOKEN) {
+    return process.env.GH_TOKEN.trim();
+  }
+  try {
+    const caminhoToken = path.join(app.getPath('userData'), 'github_token.txt');
+    if (fs.existsSync(caminhoToken)) {
+      return fs.readFileSync(caminhoToken, 'utf8').trim();
+    }
+  } catch (e) {
+    // Ignora erro
+  }
+  return null;
+}
+
 // Importa o módulo de banco de dados com segurança
 let db = null;
 try {
@@ -274,6 +296,16 @@ async function executarBootloaderDeAtualizacao() {
       console.log('[BOOTLOADER] Verificando atualizações online no GitHub...');
       logger.info('[BOOTLOADER] Verificando atualizações online no GitHub...');
       atualizarSplash('Buscando atualizações online no GitHub...');
+      
+      const token = obterGithubToken();
+      if (token) {
+        logger.info('[BOOTLOADER] Token do GitHub encontrado. Aplicando headers de autorização...');
+        autoUpdater.requestHeaders = {
+          'Authorization': `token ${token}`
+        };
+      } else {
+        logger.warn('[BOOTLOADER] Nenhum token do GitHub configurado para repositório privado.');
+      }
       
       autoUpdater.logger = {
         info: (msg) => logger.info(`[AUTO-UPDATER] ${msg}`),
