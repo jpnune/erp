@@ -7,6 +7,7 @@ import type { Caixa, Cliente, Venda } from '@/types'
 import { ShoppingCart, Search, Plus, Minus, Trash2, CreditCard, DollarSign, QrCode, Wallet, X, Package, Users, User, RefreshCcw, Settings, ArrowUpCircle, ArrowDownCircle, Lock, Printer, ShieldCheck, Check, Shield } from 'lucide-react'
 import { useReactToPrint } from 'react-to-print'
 import { Cupom } from '@/components/Cupom'
+import { toast } from 'react-hot-toast'
 
 interface ProdutoBusca {
   id: number; nome: string; sku: string; preco_venda: number; estoque_atual: number; codigo_barras?: string
@@ -106,7 +107,7 @@ export default function PDV() {
       setFundoTroco('')
       checkCaixa()
     } else {
-      alert('Erro ao abrir caixa: ' + (res.erro || 'Erro desconhecido'))
+      toast.error('Erro ao abrir caixa: ' + (res.erro || 'Erro desconhecido'))
     }
   }
 
@@ -148,7 +149,7 @@ export default function PDV() {
       caixaId: caixa.id, valorContado: conferenciaFechamento.contado, operadorId: usuario?.id
     })
     if (res.sucesso) {
-      alert(`Caixa Encerrado com Sucesso!`)
+      toast.success('Caixa Encerrado com Sucesso!')
       setCaixa(null)
       setFundoTroco('')
       setShowMenuCaixa(false)
@@ -157,7 +158,7 @@ export default function PDV() {
       setAcaoValor('')
       setAcaoMotivo('')
     } else {
-      alert('Erro ao fechar caixa: ' + res.erro)
+      toast.error('Erro ao fechar caixa: ' + res.erro)
     }
   }
   
@@ -394,7 +395,7 @@ export default function PDV() {
           <p className="text-sm font-medium text-text-secondary mb-8">Informe o Fundo de Troco inicial para iniciar suas vendas hoje.</p>
           
           <div className="relative mb-6">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-text-muted">R$</span>
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-text-muted select-none pointer-events-none">R$</span>
             <input 
               type="text" 
               value={fundoTroco} 
@@ -402,6 +403,8 @@ export default function PDV() {
                 const val = e.target.value.replace(/[^0-9.,]/g, '')
                 setFundoTroco(val)
               }} 
+              onFocus={e => e.target.select()}
+              autoFocus
               placeholder="0,00" 
               className="w-full h-14 pl-12 pr-4 bg-bg-input border border-border rounded-xl text-text-primary text-center text-2xl font-bold focus:border-accent outline-none transition-colors" 
             />
