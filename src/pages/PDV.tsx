@@ -100,9 +100,10 @@ export default function PDV() {
   }
 
   async function abrirCaixa() {
-    const valor = parseFloat(fundoTroco) || 0
+    const valor = parseFloat(fundoTroco.replace(',', '.')) || 0
     const res = await invoke<{ sucesso: boolean; caixaId?: number; erro?: string }>('caixa:abrir', { fundoTroco: valor, operadorId: usuario?.id })
     if (res.sucesso) {
+      setFundoTroco('')
       checkCaixa()
     } else {
       alert('Erro ao abrir caixa: ' + (res.erro || 'Erro desconhecido'))
@@ -149,6 +150,7 @@ export default function PDV() {
     if (res.sucesso) {
       alert(`Caixa Encerrado com Sucesso!`)
       setCaixa(null)
+      setFundoTroco('')
       setShowMenuCaixa(false)
       setMenuCaixaAcao(null)
       setConferenciaFechamento(null)
@@ -394,9 +396,12 @@ export default function PDV() {
           <div className="relative mb-6">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-text-muted">R$</span>
             <input 
-              type="number" 
+              type="text" 
               value={fundoTroco} 
-              onChange={e => setFundoTroco(e.target.value)} 
+              onChange={e => {
+                const val = e.target.value.replace(/[^0-9.,]/g, '')
+                setFundoTroco(val)
+              }} 
               placeholder="0,00" 
               className="w-full h-14 pl-12 pr-4 bg-bg-input border border-border rounded-xl text-text-primary text-center text-2xl font-bold focus:border-accent outline-none transition-colors" 
             />
