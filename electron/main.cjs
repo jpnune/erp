@@ -670,6 +670,10 @@ ipcMain.handle('seguranca:obter-email', async () => {
   return db.getConfig('alert_email')
 })
 
+ipcMain.handle('seguranca:redefinir-via-email', async () => {
+  return db.redefinirSenhaConfigPadrao()
+})
+
 // ─── IPC Handlers — Auditoria ────────────────────────────────────────────────
 
 ipcMain.handle('audit:listar', async (_, { limit, offset }) => {

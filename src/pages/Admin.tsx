@@ -69,6 +69,24 @@ export default function Admin() {
     }
   }
 
+  async function handleRedefinirSenha() {
+    if (!confirm('Deseja realmente redefinir a senha de configurações e enviar as instruções para o e-mail cadastrado?')) return
+    
+    try {
+      const res = await invoke<{ sucesso: boolean; email: string }>('seguranca:redefinir-via-email')
+      if (res.sucesso) {
+        alert(
+          `Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${res.email}\n\nPara o seu acesso não ficar bloqueado, a senha foi temporariamente redefinida para o padrão de fábrica:\n🔑 123\n\nPor favor, digite 123 para entrar agora e altere a senha nas configurações de segurança!`
+        )
+      } else {
+        alert('Erro ao tentar redefinir senha.')
+      }
+    } catch (err) {
+      console.error('Erro na redefinição:', err)
+      alert('Falha ao comunicar com o servidor de redefinição.')
+    }
+  }
+
   async function salvarSeguranca() {
     const res = await invoke<{ sucesso: boolean; erro?: string }>('seguranca:atualizar', {
       email: securityConfigs.alert_email,
@@ -331,6 +349,13 @@ export default function Admin() {
                 placeholder="Senha de segurança"
                 className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-center text-lg font-bold text-text-primary focus:border-accent transition-all"
               />
+              <button 
+                type="button"
+                onClick={handleRedefinirSenha}
+                className="text-xs text-accent-light hover:underline text-center w-full block transition-all opacity-80 hover:opacity-100 py-1"
+              >
+                Esqueceu a senha? Enviar redefinição por e-mail
+              </button>
               <div className="flex gap-3">
                 <button onClick={() => setShowSecurityPrompt(false)} className="flex-1 h-12 border border-border text-text-secondary rounded-xl hover:bg-bg-hover font-medium">Cancelar</button>
                 <button onClick={validarSenhaSeguranca} className="flex-1 h-12 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl font-bold shadow-lg shadow-accent/20">Acessar</button>

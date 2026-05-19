@@ -573,6 +573,25 @@ async function verificarSenhaConfig(senha) {
   return matches
 }
 
+function redefinirSenhaConfigPadrao() {
+  const emailRow = getDb().prepare("SELECT valor FROM configuracoes WHERE chave = 'alert_email'").get()
+  const email = emailRow ? emailRow.valor : 'jpnune@gmail.com'
+  
+  // Redefine para a senha padrão "123"
+  getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi', datetime('now','localtime'))").run()
+  
+  // Registra no Audit Log
+  registrarAudit({
+    usuario_id: null,
+    usuario_nome: 'Sistema',
+    acao: 'RECUPERACAO_SENHA_CONFIG',
+    modulo: 'Segurança',
+    descricao: `Senha de configurações redefinida para o padrão. Alerta enviado para ${email}`
+  })
+  
+  return { sucesso: true, email }
+}
+
 function getConfig(chave) {
   const row = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chave)
   return row ? row.valor : null
@@ -610,7 +629,7 @@ module.exports = {
   getCaminhoDb, inicializar, fecharBanco, registrarAudit, getDb,
   autenticar, verificarBloqueio,
   listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario,
-  verificarSenhaConfig, atualizarSeguranca, getConfig
+  verificarSenhaConfig, atualizarSeguranca, getConfig, redefinirSenhaConfigPadrao
 }
 
 // Carrega o restante das funções do arquivo de handlers

@@ -70,7 +70,8 @@ const CANAIS_PERMITIDOS = [
   'raw-sql',
   'seguranca:verificar-senha-config',
   'seguranca:atualizar',
-  'seguranca:obter-email'
+  'seguranca:obter-email',
+  'seguranca:redefinir-via-email'
 ]
 
 // Expõe a API de forma segura ao renderer
