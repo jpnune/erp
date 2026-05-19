@@ -39,3 +39,6 @@ relatorio_testes.md
 # Builds do Electron-builder
 /release/
 /dist-electron/
+
+# Script local de publicacao (contem token de acesso)
+/publicar_atualizacao_local.bat
