@@ -153,6 +153,55 @@ function isVersaoMaisNova(vNova, vAtual) {
   return false
 }
 
+let splashWindow = null;
+
+function createSplashWindow() {
+  splashWindow = new BrowserWindow({
+    width: 450,
+    height: 250,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    center: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  });
+
+  splashWindow.loadFile(path.join(__dirname, 'splash.html'));
+  
+  splashWindow.on('closed', () => {
+    splashWindow = null;
+  });
+}
+
+function atualizarSplash(statusText, progressPercent = null) {
+  if (!splashWindow || splashWindow.isDestroyed()) return;
+  
+  const statusEscaped = String(statusText).replace(/'/g, "\\'");
+  let script = `
+    document.getElementById('status-text').innerText = '${statusEscaped}';
+  `;
+  
+  if (progressPercent !== null) {
+    const pct = Math.min(100, Math.max(0, Number(progressPercent)));
+    script += `
+      document.getElementById('progress-track').classList.remove('indeterminate');
+      document.getElementById('progress-bar').style.width = '${pct}%';
+      document.getElementById('progress-percent').innerText = '${Math.round(pct)}%';
+    `;
+  } else {
+    script += `
+      document.getElementById('progress-track').classList.add('indeterminate');
+      document.getElementById('progress-percent').innerText = '';
+    `;
+  }
+  
+  splashWindow.webContents.executeJavaScript(script).catch(() => {});
+}
+
 // Configurar o autoUpdater do electron-updater
 autoUpdater.autoDownload = true
 
@@ -161,31 +210,33 @@ async function executarBootloaderDeAtualizacao() {
   logger.info('[BOOTLOADER] Iniciando verificação de atualizações em cascata...');
 
   // ─── FASE 1: Varredura de Pen Drives (Discos Locais) ───
-  const driveLetters = 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+  atualizarSplash('Verificando pen drive...');
+  const driveLetters = 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   for (const letter of driveLetters) {
-    const driveRoot = `${letter}:\\`
+    const driveRoot = `${letter}:\\`;
     try {
-      const updateFolderPath = path.join(driveRoot, 'lollipop_update')
-      const updateJsonPath = path.join(updateFolderPath, 'update.json')
+      const updateFolderPath = path.join(driveRoot, 'lollipop_update');
+      const updateJsonPath = path.join(updateFolderPath, 'update.json');
       
       if (fs.existsSync(updateJsonPath)) {
-        console.log(`[BOOTLOADER] Pasta de atualização encontrada em: ${driveRoot}`)
-        const rawData = fs.readFileSync(updateJsonPath, 'utf8')
-        const updateInfo = JSON.parse(rawData)
+        console.log(`[BOOTLOADER] Pasta de atualização encontrada em: ${driveRoot}`);
+        const rawData = fs.readFileSync(updateJsonPath, 'utf8');
+        const updateInfo = JSON.parse(rawData);
 
         // Validação Estrita de Assinatura
         if (updateInfo.identificador === 'ERP_LOLLIPOP_OFFICIAL_UPDATE') {
-          const versaoInstalador = updateInfo.versao
-          const versaoAtual = app.getVersion()
+          const versaoInstalador = updateInfo.versao;
+          const versaoAtual = app.getVersion();
 
-          console.log(`[BOOTLOADER] Assinatura válida! Versão Pen Drive: ${versaoInstalador} | Versão Atual: ${versaoAtual}`)
-          logger.info(`[BOOTLOADER] Assinatura válida! Versão Pen Drive: ${versaoInstalador} | Versão Atual: ${versaoAtual}`)
+          console.log(`[BOOTLOADER] Assinatura válida! Versão Pen Drive: ${versaoInstalador} | Versão Atual: ${versaoAtual}`);
+          logger.info(`[BOOTLOADER] Assinatura válida! Versão Pen Drive: ${versaoInstalador} | Versão Atual: ${versaoAtual}`);
 
           if (isVersaoMaisNova(versaoInstalador, versaoAtual)) {
-            const executavelPath = path.join(updateFolderPath, updateInfo.executavel)
+            const executavelPath = path.join(updateFolderPath, updateInfo.executavel);
             
             if (fs.existsSync(executavelPath)) {
-              const result = await dialog.showMessageBox(mainWindow, {
+              // Exibe diálogo sobrepondo a janela de splash
+              const result = await dialog.showMessageBox(splashWindow, {
                 type: 'info',
                 title: 'Atualização Física Disponível',
                 message: `🎉 Nova versão física detectada no Pen Drive (v${versaoInstalador})!`,
@@ -193,16 +244,19 @@ async function executarBootloaderDeAtualizacao() {
                 buttons: ['Sim, Atualizar Agora', 'Não, Lembrar Mais Tarde'],
                 defaultId: 0,
                 cancelId: 1
-              })
+              });
 
               if (result.response === 0) {
-                logger.info(`[BOOTLOADER] Iniciando instalação do Pen Drive para v${versaoInstalador}...`)
-                const child = exec(`"${executavelPath}"`, { detached: true, stdio: 'ignore' })
-                child.unref()
-                app.quit()
-                return true
+                logger.info(`[BOOTLOADER] Iniciando instalação do Pen Drive para v${versaoInstalador}...`);
+                atualizarSplash('Iniciando instalador do pen drive...', 100);
+                const child = exec(`"${executavelPath}"`, { detached: true, stdio: 'ignore' });
+                child.unref();
+                setTimeout(() => {
+                  app.quit();
+                }, 1000);
+                return true;
               } else {
-                logger.info('[BOOTLOADER] Usuário escolheu não atualizar via Pen Drive agora.')
+                logger.info('[BOOTLOADER] Usuário escolheu não atualizar via Pen Drive agora.');
                 break;
               }
             }
@@ -217,47 +271,99 @@ async function executarBootloaderDeAtualizacao() {
   // ─── FASE 2: Varredura Online (GitHub Releases) ───
   if (!isDev) {
     try {
-      console.log('[BOOTLOADER] Verificando atualizações online no GitHub...')
-      logger.info('[BOOTLOADER] Verificando atualizações online no GitHub...')
+      console.log('[BOOTLOADER] Verificando atualizações online no GitHub...');
+      logger.info('[BOOTLOADER] Verificando atualizações online no GitHub...');
+      atualizarSplash('Buscando atualizações online no GitHub...');
       
       autoUpdater.logger = {
         info: (msg) => logger.info(`[AUTO-UPDATER] ${msg}`),
         warn: (msg) => logger.warn(`[AUTO-UPDATER] ${msg}`),
         error: (msg) => logger.error(`[AUTO-UPDATER] ${msg}`)
-      }
+      };
 
-      autoUpdater.on('update-downloaded', async (info) => {
-        logger.info(`[AUTO-UPDATER] Download da versão ${info.version} concluído.`);
-        const result = await dialog.showMessageBox(mainWindow, {
-          type: 'info',
-          title: 'Atualização Pronta',
-          message: `⚡ Uma nova versão (${info.version}) foi baixada com sucesso!`,
-          detail: 'Deseja reiniciar o ERP Lollipop agora para aplicar as melhorias e correções?',
-          buttons: ['Reiniciar Agora', 'Depois'],
-          defaultId: 0,
-          cancelId: 1
-        })
+      return new Promise((resolve) => {
+        let finalizado = false;
 
-        if (result.response === 0) {
-          autoUpdater.quitAndInstall()
-        }
-      })
+        const terminarVerificacao = (deveAtualizar) => {
+          if (finalizado) return;
+          finalizado = true;
+          resolve(deveAtualizar);
+        };
 
-      await autoUpdater.checkForUpdatesAndNotify()
+        autoUpdater.on('checking-for-update', () => {
+          atualizarSplash('Buscando atualizações online no GitHub...');
+        });
+
+        autoUpdater.on('update-available', (info) => {
+          logger.info(`[AUTO-UPDATER] Nova versão disponível online: ${info.version}`);
+          atualizarSplash(`Nova versão encontrada: v${info.version}. Baixando...`, 0);
+        });
+
+        autoUpdater.on('update-not-available', () => {
+          logger.info('[AUTO-UPDATER] O sistema está em sua versão mais recente.');
+          atualizarSplash('Sistema atualizado. Inicializando...');
+          setTimeout(() => terminarVerificacao(false), 1000);
+        });
+
+        autoUpdater.on('error', (err) => {
+          logger.error('[AUTO-UPDATER] Falha ao conectar ao GitHub:', err.message);
+          atualizarSplash('Buscando atualizações falhou. Inicializando...');
+          setTimeout(() => terminarVerificacao(false), 1200);
+        });
+
+        autoUpdater.on('download-progress', (progressObj) => {
+          const percent = progressObj.percent || 0;
+          atualizarSplash(`Baixando atualização: ${Math.round(percent)}%`, percent);
+        });
+
+        autoUpdater.on('update-downloaded', async (info) => {
+          logger.info(`[AUTO-UPDATER] Download concluído para v${info.version}`);
+          atualizarSplash('Atualização baixada com sucesso! Reiniciando...', 100);
+          
+          setTimeout(() => {
+            autoUpdater.quitAndInstall();
+            terminarVerificacao(true);
+          }, 1500);
+        });
+
+        // Limite de tempo de 8 segundos para evitar travar na splash se a rede cair ou o GitHub demorar
+        setTimeout(() => {
+          if (!finalizado) {
+            logger.warn('[AUTO-UPDATER] Timeout na busca por atualizações no GitHub.');
+            atualizarSplash('Tempo limite de rede excedido. Inicializando...');
+            terminarVerificacao(false);
+          }
+        }, 8000);
+
+        autoUpdater.checkForUpdatesAndNotify().catch(err => {
+          logger.error('[AUTO-UPDATER] Erro ao chamar checkForUpdates:', err.message);
+          terminarVerificacao(false);
+        });
+      });
+
     } catch (err) {
       logger.error('[AUTO-UPDATER] Falha na busca automática no GitHub:', err.message);
+      atualizarSplash('Erro de rede nas atualizações. Inicializando...');
+      await new Promise(r => setTimeout(r, 1200));
+      return false;
     }
   } else {
-    console.log('[BOOTLOADER] Pulando verificação online em modo Dev.')
+    console.log('[BOOTLOADER] Pulando verificação online em modo Dev.');
+    atualizarSplash('Modo de Desenvolvimento. Iniciando...');
+    await new Promise(r => setTimeout(r, 1000));
   }
 
-  return false
+  return false;
 }
 
 app.whenReady().then(async () => {
+  // 1. Cria a janela de Splash Screen imediatamente
+  createSplashWindow();
+
   try { 
     if (db && typeof db.inicializar === 'function') {
-      db.inicializar() 
+      atualizarSplash('Conectando ao banco de dados...');
+      db.inicializar();
     }
 
     // Lógica de Seed via linha de comando
@@ -272,14 +378,29 @@ app.whenReady().then(async () => {
 
   } catch(e) {
     logger.error('[MAIN] Erro ao inicializar banco:', e);
-    dialog.showErrorBox('Erro de Banco de Dados', `Não foi possível inicializar o banco de dados.\n${e.message}`)
+    dialog.showErrorBox('Erro de Banco de Dados', `Não foi possível inicializar o banco de dados.\n${e.message}`);
   }
-  await createWindow()
-  
-  // Roda a verificação de atualizações em cascata após abrir a janela
-  executarBootloaderDeAtualizacao().catch(err => {
-    logger.error('[BOOTLOADER] Erro no fluxo de atualizações:', err);
-  })
+
+  // 2. Executa a verificação de atualizações antes de abrir a janela principal
+  atualizarSplash('Buscando atualizações do sistema...');
+  const vaiAtualizar = await executarBootloaderDeAtualizacao().catch(err => {
+    logger.error('[BOOTLOADER] Falha crítica nas atualizações:', err);
+    return false;
+  });
+
+  // 3. Se não for atualizar (ou seja, não há atualizações ou a busca falhou/deu timeout)
+  if (!vaiAtualizar) {
+    atualizarSplash('Carregando interface principal...');
+    setTimeout(async () => {
+      // Cria a janela principal do ERP Lollipop
+      await createWindow();
+      
+      // Fecha a janela de Splash suavemente
+      if (splashWindow && !splashWindow.isDestroyed()) {
+        splashWindow.close();
+      }
+    }, 500);
+  }
 })
 
 app.on('activate', () => {

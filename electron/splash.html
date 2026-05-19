@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>ERP Lollipop - Inicializando</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap');
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: transparent;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Container com efeito Glassmorphism e bordas neon sutis */
+    .splash-container {
+      width: 430px;
+      height: 230px;
+      background: linear-gradient(135deg, rgba(15, 15, 20, 0.95) 0%, rgba(26, 26, 38, 0.98) 100%);
+      border: 1px solid rgba(139, 92, 246, 0.25);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(139, 92, 246, 0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 30px 25px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Brilho de fundo */
+    .splash-container::before {
+      content: '';
+      position: absolute;
+      top: -50px;
+      left: -50px;
+      width: 150px;
+      height: 150px;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.2) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .header-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    /* Ícone Lollipop com pulso animado */
+    .logo-icon {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
+      animation: pulse 2s infinite ease-in-out;
+    }
+
+    .logo-icon svg {
+      width: 26px;
+      height: 26px;
+      fill: #ffffff;
+    }
+
+    .logo-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      background: linear-gradient(to right, #ffffff 30%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-transform: uppercase;
+    }
+
+    .logo-subtitle {
+      font-size: 11px;
+      font-weight: 400;
+      color: #9ca3af;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-top: -2px;
+    }
+
+    /* Container de Status e Progresso */
+    .status-container {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .status-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #9ca3af;
+      font-weight: 300;
+    }
+
+    .status-text {
+      font-weight: 400;
+      color: #e5e7eb;
+      transition: all 0.3s ease;
+    }
+
+    .progress-percent {
+      font-weight: 600;
+      color: #a78bfa;
+    }
+
+    /* Barra de progresso moderna em trilho */
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #8b5cf6 0%, #ec4899 100%);
+      border-radius: 3px;
+      box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Animação infinita caso a porcentagem seja indeterminada (busca inicial) */
+    .progress-track.indeterminate .progress-bar {
+      width: 40%;
+      position: absolute;
+      animation: indeterminate 1.5s infinite linear;
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
+      }
+      50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 30px rgba(139, 92, 246, 0.7);
+      }
+    }
+
+    @keyframes indeterminate {
+      0% {
+        left: -40%;
+      }
+      100% {
+        left: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="splash-container">
+    <div class="header-logo">
+      <div class="logo-icon">
+        <!-- Ícone SVG de pirulito/doce moderno estilizado -->
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7zm0 10c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm-1 9h2v2h-2z" />
+        </svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-title">Lollipop</span>
+        <span class="logo-subtitle">Frente de Caixa ERP</span>
+      </div>
+    </div>
+
+    <div class="status-container">
+      <div class="status-header">
+        <span id="status-text" class="status-text">Inicializando sistema...</span>
+        <span id="progress-percent" class="progress-percent"></span>
+      </div>
+      <div id="progress-track" class="progress-track indeterminate">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
