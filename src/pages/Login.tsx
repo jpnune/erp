@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { Lock, User, Candy, Eye, EyeOff, AlertTriangle, Clock } from 'lucide-react'
+import { invoke } from '@/utils/api'
 
 export default function Login() {
   const [login, setLogin] = useState('')
@@ -11,6 +12,19 @@ export default function Login() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const isTimeout = searchParams.get('timeout') === 'true'
+  const [versao, setVersao] = useState('1.0.0')
+
+  useEffect(() => {
+    async function obterVersao() {
+      try {
+        const v = await invoke<string>('app:versao')
+        if (v) setVersao(v)
+      } catch (err) {
+        console.error('Erro ao obter versão do app:', err)
+      }
+    }
+    obterVersao()
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -128,7 +142,7 @@ export default function Login() {
         </div>
 
         {/* Versão */}
-        <p className="text-center text-xs text-text-muted mt-4">ERP Lollipop v1.0.0 • 100% Offline</p>
+        <p className="text-center text-xs text-text-muted mt-4">ERP Lollipop v{versao} • 100% Offline</p>
       </div>
     </div>
   )

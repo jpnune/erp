@@ -479,6 +479,9 @@ function mockHandler(canal: string, dados?: any): unknown {
     case 'estoque:historico':
       return []
     
+    case 'app:versao':
+      return '1.0.5'
+    
     case 'dev:seed-database':
       return { sucesso: true }
     
