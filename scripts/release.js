@@ -107,7 +107,7 @@ async function main() {
   console.log('🏗️  Iniciando processo de compilação (build) e deploy da release...');
   console.log('\x1b[33mIsso pode levar alguns minutos enquanto o Electron compila os instaladores e faz o upload...\x1b[0m\n');
   
-  const buildSuccess = runCommand('cross-env ELECTRON=true GH_TOKEN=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 vite build && cross-env GH_TOKEN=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 electron-builder -p always');
+  const buildSuccess = runCommand('npx cross-env ELECTRON=true GH_TOKEN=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 vite build && npx cross-env GH_TOKEN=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 electron-builder -p always');
   if (!buildSuccess) {
     console.error('\n\x1b[31m❌ Erro crítico no processo de build ou upload da release para o GitHub.\x1b[0m');
     console.log('\x1b[33mRevertendo alteração de versão no package.json para evitar inconsistências...\x1b[0m');
