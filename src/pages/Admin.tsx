@@ -366,9 +366,7 @@ export default function Admin() {
                 placeholder="Senha de segurança"
                 className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-center text-lg font-bold text-text-primary focus:border-accent transition-all"
               />
-              <div className="text-xs text-text-secondary px-3 py-2 bg-bg-input border border-border rounded-xl">
-                E-mail de recuperação: <span className="font-medium text-text-primary">{securityConfigs.alert_email || 'não configurado'}</span>
-              </div>
+
               <button 
                 type="button"
                 onClick={handleRedefinirSenha}
