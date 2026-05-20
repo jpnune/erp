@@ -5,6 +5,16 @@ import { PERFIL_LABELS, formatarDataHora } from '@/utils/formatters'
 import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2, Lock } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 
+function mascararEmail(email: string): string {
+  if (!email) return 'não configurado'
+  const partes = email.split('@')
+  if (partes.length !== 2) return email
+  const [local, dominio] = partes
+  const primeirasTres = local.substring(0, Math.min(3, local.length))
+  const ultimaLetra = local.length > 0 ? local.slice(-1) : ''
+  return `${primeirasTres}*****${ultimaLetra}@${dominio}`
+}
+
 export default function Admin() {
   const usuarioLogado = useAuthStore(state => state.usuario)
   const isAdmin = usuarioLogado?.perfil === 'admin'
@@ -366,6 +376,9 @@ export default function Admin() {
                 placeholder="Senha de segurança"
                 className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-center text-lg font-bold text-text-primary focus:border-accent transition-all"
               />
+              <div className="text-xs text-text-secondary px-3 py-2 bg-bg-input border border-border rounded-xl">
+                E-mail de recuperação: <span className="font-medium text-text-primary">{mascararEmail(securityConfigs.alert_email)}</span>
+              </div>
 
               <button 
                 type="button"
