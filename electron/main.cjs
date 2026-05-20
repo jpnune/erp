@@ -46,11 +46,16 @@ try {
 
 const isDev = !!(process.env.VITE_DEV_SERVER_URL) || process.argv.includes('--dev')
 const isDebug = process.argv.includes('--debug') || process.argv.includes('--devtools')
+const isForceProdSecurity = process.argv.includes('--force-prod-security')
+const isProductionSecurity = (!isDev && !isDebug) || isForceProdSecurity
 const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'
 
 // Início do log de sessão
 logger.info('Iniciando ERP Lollipop...');
-logger.info(`Ambiente: ${isDev ? 'DESENVOLVIMENTO' : 'PRODUÇÃO'}`);
+logger.info(`Ambiente: ${isDev ? 'DESENVOLVIMENTO' : 'PRODUÇÃO'} (Segurança de Produção: ${isProductionSecurity ? 'ATIVA' : 'INATIVA'})`);
+if (isForceProdSecurity) {
+  logger.info('SEGURANÇA: Modo de produção FORÇADO via linha de comando para fins de auditoria.');
+}
 logger.info(`Caminho de Logs: ${logger.getLogPath()}`);
 
 // Tratamento global de exceções para evitar fechamento silencioso
@@ -130,7 +135,7 @@ async function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true, // HARDENING: Sandbox ativado!
       webSecurity: true // Agora podemos reativar a segurança!
     },
   })
@@ -161,6 +166,44 @@ async function createWindow() {
   }
 
   mainWindow.setMenuBarVisibility(false)
+
+  // Defesas de segurança para produção (bloqueio do DevTools e menu de contexto de inspeção)
+  if (isProductionSecurity) {
+    mainWindow.webContents.on('devtools-opened', () => {
+      logger.warn('[SEGURANÇA] Tentativa de abertura de DevTools bloqueada.');
+      mainWindow.webContents.closeDevTools();
+    });
+    mainWindow.webContents.on('context-menu', (e) => {
+      e.preventDefault();
+    });
+  }
+
+  // Impedir navegações não-locais iniciadas pelo renderer e abrir em navegador externo nativo
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    try {
+      const parsedUrl = new URL(url);
+      const isAllowed = parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1';
+      if (!isAllowed) {
+        event.preventDefault();
+        logger.warn(`[SEGURANÇA] Bloqueada tentativa de navegação interna para: ${url}`);
+        shell.openExternal(url).catch(err => {
+          logger.error(`Erro ao abrir URL externa: ${url}`, err);
+        });
+      }
+    } catch (e) {
+      event.preventDefault();
+      logger.error(`URL inválida ou tentativa suspeita bloqueada: ${url}`, e);
+    }
+  });
+
+  // Interceptar solicitações de abertura de nova janela (ex: target="_blank" ou window.open)
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    logger.info(`[SEGURANÇA] Redirecionando abertura de nova janela para navegador externo: ${url}`);
+    shell.openExternal(url).catch(err => {
+      logger.error(`Erro ao abrir URL externa em nova janela: ${url}`, err);
+    });
+    return { action: 'deny' }; // Bloqueia a abertura de uma nova janela interna do Electron
+  });
 }
 
 function isVersaoMaisNova(vNova, vAtual) {
@@ -548,7 +591,13 @@ ipcMain.handle('estoque:historico', async (_, filtros = {}) => {
 
 // ─── IPC Handlers — Clientes ─────────────────────────────────────────────────
 
-ipcMain.handle('raw-sql', (e, { sql, params }) => db.execSQL(sql, params))
+ipcMain.handle('raw-sql', (e, { sql, params }) => {
+  if (isProductionSecurity) {
+    logger.warn(`[SEGURANÇA] Bloqueada tentativa de execução de raw-sql em produção! SQL: "${sql}"`);
+    throw new Error('Acesso negado: consultas SQL diretas não são permitidas em produção.');
+  }
+  return db.execSQL(sql, params);
+})
 ipcMain.handle('clientes:listar', async (_, filtros) => {
   return db.listarClientes(filtros)
 })
