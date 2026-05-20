@@ -29,9 +29,20 @@ export default function Admin() {
     if (tab === 'configs') loadConfigs()
   }, [tab])
 
+  useEffect(() => {
+    if (showSecurityPrompt) {
+      loadSecurityEmail()
+    }
+  }, [showSecurityPrompt])
+
   async function loadUsuarios() { setUsuarios((await invoke<Usuario[]>('usuarios:listar')) || []) }
   async function loadAudit() { setAuditLog((await invoke<AuditLog[]>('audit:listar', { limit: 200, offset: 0 })) || []) }
   
+  async function loadSecurityEmail() {
+    const email = await invoke<string>('seguranca:obter-email')
+    setSecurityConfigs(p => ({ ...p, alert_email: email || '' }))
+  }
+
   async function loadConfigs() {
     const todos = await invoke<Record<string, string>>('config:todos')
     if (todos) {
@@ -42,8 +53,7 @@ export default function Admin() {
         cnpj_loja: todos.cnpj_loja || ''
       })
     }
-    const email = await invoke<string>('seguranca:obter-email')
-    setSecurityConfigs(p => ({ ...p, alert_email: email || '' }))
+    await loadSecurityEmail()
   }
 
   async function validarSenhaSeguranca() {
@@ -70,16 +80,22 @@ export default function Admin() {
   }
 
   async function handleRedefinirSenha() {
+    if (!securityConfigs.alert_email) {
+      alert('Por favor, configure um e-mail de alerta antes de enviar a redefinição.')
+      return
+    }
+
     if (!confirm('Deseja realmente redefinir a senha de configurações e enviar as instruções para o e-mail cadastrado?')) return
     
     try {
-      const res = await invoke<{ sucesso: boolean; email: string }>('seguranca:redefinir-via-email')
+      const res = await invoke<{ sucesso: boolean; email: string; erro?: string }>('seguranca:redefinir-via-email')
       if (res.sucesso) {
+        await loadSecurityEmail()
         alert(
           `Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${res.email}\n\nPara o seu acesso não ficar bloqueado, a senha foi temporariamente redefinida para o padrão de fábrica:\n🔑 123\n\nPor favor, digite 123 para entrar agora e altere a senha nas configurações de segurança!`
         )
       } else {
-        alert('Erro ao tentar redefinir senha.')
+        alert('Erro ao tentar redefinir senha: ' + (res.erro || 'verifique se o e-mail está configurado corretamente.'))
       }
     } catch (err) {
       console.error('Erro na redefinição:', err)
@@ -96,6 +112,7 @@ export default function Admin() {
     if (res.sucesso) {
       alert('Configurações de segurança atualizadas!')
       setSecurityConfigs(p => ({ ...p, novaSenhaMestra: '', novaSenhaConfig: '' }))
+      await loadSecurityEmail()
     } else {
       alert('Erro: ' + res.erro)
     }
@@ -349,6 +366,9 @@ export default function Admin() {
                 placeholder="Senha de segurança"
                 className="w-full h-12 px-4 bg-bg-input border border-border rounded-xl text-center text-lg font-bold text-text-primary focus:border-accent transition-all"
               />
+              <div className="text-xs text-text-secondary px-3 py-2 bg-bg-input border border-border rounded-xl">
+                E-mail de recuperação: <span className="font-medium text-text-primary">{securityConfigs.alert_email || 'não configurado'}</span>
+              </div>
               <button 
                 type="button"
                 onClick={handleRedefinirSenha}

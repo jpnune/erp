@@ -575,7 +575,10 @@ async function verificarSenhaConfig(senha) {
 
 function redefinirSenhaConfigPadrao() {
   const emailRow = getDb().prepare("SELECT valor FROM configuracoes WHERE chave = 'alert_email'").get()
-  const email = emailRow ? emailRow.valor : 'jpnune@gmail.com'
+  if (!emailRow || !emailRow.valor) {
+    return { sucesso: false, erro: 'E-mail de alerta não configurado. Defina um e-mail válido em Segurança antes de gerar o reset.' }
+  }
+  const email = emailRow.valor
   
   // Redefine para a senha padrão "123"
   getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi', datetime('now','localtime'))").run()
