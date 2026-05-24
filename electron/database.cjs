@@ -100,6 +100,19 @@ function inicializar() {
     console.error('[DB] Erro ao adicionar coluna estado à tabela clientes:', err);
   }
 
+  // Migração dinâmica: adiciona a coluna email à tabela usuarios
+  try {
+    const columns = db.prepare("PRAGMA table_info(usuarios)").all();
+    const temEmail = columns.some(col => col.name === 'email');
+    if (!temEmail) {
+      console.log('[DB] Adicionando coluna email à tabela usuarios...');
+      db.prepare("ALTER TABLE usuarios ADD COLUMN email TEXT").run();
+      console.log('[DB] Coluna email adicionada com sucesso.');
+    }
+  } catch (err) {
+    console.error('[DB] Erro ao adicionar coluna email à tabela usuarios:', err);
+  }
+
   criarIndices()
   criarUsuarioAdminPadrao()
   criarDadosMestresIniciais()
@@ -122,6 +135,7 @@ function criarTabelas() {
       login TEXT UNIQUE NOT NULL,
       senha_hash TEXT NOT NULL,
       perfil TEXT NOT NULL CHECK(perfil IN ('admin','gerente','vendedor')),
+      email TEXT,
       ativo INTEGER DEFAULT 1,
       tentativas_falhas INTEGER DEFAULT 0,
       bloqueado_ate TEXT,
@@ -506,13 +520,13 @@ function verificarBloqueio(login) {
 // ─── Usuários ────────────────────────────────────────────────────────────────
 
 function listarUsuarios() {
-  return db.prepare('SELECT id, nome, login, perfil, ativo, criado_em, atualizado_em FROM usuarios ORDER BY nome').all()
+  return db.prepare('SELECT id, nome, login, perfil, email, ativo, criado_em, atualizado_em FROM usuarios ORDER BY nome').all()
 }
 
-function criarUsuario({ nome, login, senha, perfil }) {
+function criarUsuario({ nome, login, senha, perfil, email }) {
   try {
     const hash = bcrypt.hashSync(senha, 12)
-    const result = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil) VALUES (?, ?, ?, ?)').run(nome, login, hash, perfil)
+    const result = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil, email) VALUES (?, ?, ?, ?, ?)').run(nome, login, hash, perfil, email || null)
     return { sucesso: true, id: result.lastInsertRowid }
   } catch (err) {
     if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'Login já existe' }
@@ -520,9 +534,14 @@ function criarUsuario({ nome, login, senha, perfil }) {
   }
 }
 
-function atualizarUsuario(id, { nome, login, perfil }) {
+function atualizarUsuario(id, { nome, login, perfil, email, senha }) {
   try {
-    db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, login, perfil, id)
+    if (senha && senha.trim() !== '') {
+      const hash = bcrypt.hashSync(senha, 12)
+      db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, email = ?, senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, login, perfil, email || null, hash, id)
+    } else {
+      db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, email = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, login, perfil, email || null, id)
+    }
     return { sucesso: true }
   } catch (err) {
     return { sucesso: false, erro: err.message }
@@ -538,6 +557,30 @@ function redefinirSenha(id, novaSenha) {
   const hash = bcrypt.hashSync(novaSenha, 12)
   db.prepare('UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(hash, id)
   return { sucesso: true }
+}
+
+function enviarResetSenhaEmail(id) {
+  try {
+    const user = db.prepare('SELECT nome, email FROM usuarios WHERE id = ?').get(id)
+    if (!user) return { sucesso: false, erro: 'Usuário não encontrado' }
+    if (!user.email) return { sucesso: false, erro: 'Este usuário não possui e-mail cadastrado.' }
+
+    const novaSenha = Math.random().toString(36).slice(-8)
+    const hash = bcrypt.hashSync(novaSenha, 12)
+    db.prepare('UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(hash, id)
+
+    registrarAudit({
+      usuario_id: null,
+      usuario_nome: 'Sistema',
+      acao: 'RESET_SENHA_USUARIO',
+      modulo: 'Usuários',
+      descricao: `Senha de ${user.nome} redefinida. Alerta simulado enviado para ${user.email}`
+    })
+
+    return { sucesso: true, mensagem: `Um e-mail de redefinição foi enviado para ${user.email}. (Simulação, a nova senha é: ${novaSenha})` }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
 }
 
 function deletarUsuario(id) {
@@ -631,7 +674,7 @@ function getDb() {
 module.exports = {
   getCaminhoDb, inicializar, fecharBanco, registrarAudit, getDb,
   autenticar, verificarBloqueio,
-  listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario,
+  listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario, enviarResetSenhaEmail,
   verificarSenhaConfig, atualizarSeguranca, getConfig, redefinirSenhaConfigPadrao
 }
 

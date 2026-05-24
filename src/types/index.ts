@@ -10,6 +10,7 @@ export interface Usuario {
   id: number
   nome: string
   login: string
+  email?: string
   perfil: Perfil
   ativo: number
   tentativas_falhas?: number

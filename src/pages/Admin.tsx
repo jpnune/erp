@@ -24,7 +24,7 @@ export default function Admin() {
   const [auditLog, setAuditLog] = useState<AuditLog[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingUserId, setEditingUserId] = useState<number | null>(null)
-  const [form, setForm] = useState({ nome: '', login: '', senha: '', perfil: 'vendedor' })
+  const [form, setForm] = useState({ nome: '', login: '', senha: '', email: '', perfil: 'vendedor' })
   const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '' })
   
   // Estados de Segurança
@@ -144,7 +144,7 @@ export default function Admin() {
 
     let res: any;
     if (editingUserId) {
-      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, login: form.login, perfil: form.perfil } })
+      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, login: form.login, email: form.email, senha: form.senha, perfil: form.perfil } })
     } else {
       res = await invoke('usuarios:criar', form)
     }
@@ -157,6 +157,22 @@ export default function Admin() {
     setShowForm(false);
     setEditingUserId(null);
     loadUsuarios()
+  }
+
+  async function handleResetSenhaUsuario() {
+    if (!editingUserId) return;
+    if (!confirm('Deseja realmente redefinir a senha e enviar as instruções para o e-mail deste usuário?')) return;
+    try {
+      const res = await invoke<{ sucesso: boolean; mensagem?: string; erro?: string }>('usuarios:enviar-reset-senha', { id: editingUserId })
+      if (res && res.sucesso) {
+        alert(res.mensagem || 'E-mail enviado!')
+      } else {
+        alert('Erro: ' + res?.erro)
+      }
+    } catch (err) {
+      console.error(err)
+      alert('Falha ao redefinir senha.')
+    }
   }
 
   async function toggleStatus(u: Usuario) {
@@ -230,7 +246,7 @@ export default function Admin() {
       {tab === 'usuarios' && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <button id="btn-admin-usuario-novo" onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', perfil: 'vendedor' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
+            <button id="btn-admin-usuario-novo" onClick={() => { setEditingUserId(null); setForm({ nome: '', login: '', senha: '', email: '', perfil: 'vendedor' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
           </div>
           <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-sm">
@@ -249,7 +265,7 @@ export default function Admin() {
                     <td className="px-4 py-3 text-text-secondary">{PERFIL_LABELS[u.perfil] || u.perfil}</td>
                     <td className="px-4 py-3 text-center"><span className={`text-xs px-2 py-0.5 rounded-full ${u.ativo ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>{u.ativo ? 'Ativo' : 'Bloqueado'}</span></td>
                     <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
-                      <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, login: u.login, senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
+                      <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, login: u.login, email: u.email || '', senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
                       <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
                       <button onClick={async () => { const s = prompt('Nova senha:'); if (s) { await invoke('usuarios:redefinir-senha', { id: u.id, novaSenha: s }); alert('Senha redefinida!') } }} title="Redefinir Senha" className="text-text-muted hover:text-warning"><KeyRound size={16} /></button>
                       {podeDeletar && u.id !== usuarioLogado?.id && u.login !== 'admin' && (
@@ -415,10 +431,12 @@ export default function Admin() {
             <div className="flex items-center justify-between mb-6"><h3 className="text-lg font-bold text-text-primary">{editingUserId ? 'Editar Usuário' : 'Novo Usuário'}</h3><button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="text-text-muted hover:text-text-primary"><X size={20} /></button></div>
             <div className="space-y-4">
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Nome *</label><input id="input-admin-usuario-nome" value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              <div><label className="block text-xs font-medium text-text-secondary mb-1">E-mail</label><input id="input-admin-usuario-email" type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input id="input-admin-usuario-login" value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
-              {!editingUserId && (
-                <div><label className="block text-xs font-medium text-text-secondary mb-1">Senha *</label><input id="input-admin-usuario-senha" type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
-              )}
+              <div>
+                <label className="block text-xs font-medium text-text-secondary mb-1">{editingUserId ? 'Nova Senha (opcional)' : 'Senha *'}</label>
+                <input id="input-admin-usuario-senha" type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" />
+              </div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Perfil *</label>
                 <select id="select-admin-usuario-perfil" value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
                   <option value="vendedor">Vendedor</option>
@@ -427,6 +445,14 @@ export default function Admin() {
                 </select>
               </div>
             </div>
+            {editingUserId && (
+              <div className="mt-4 pt-4 border-t border-border/50">
+                <button type="button" onClick={handleResetSenhaUsuario} className="text-sm font-medium text-accent hover:text-accent-hover flex items-center justify-center w-full h-10 border border-accent/20 rounded-xl hover:bg-accent/10 transition-colors">
+                  <KeyRound size={16} className="mr-2" />
+                  Gerar nova senha e enviar por e-mail
+                </button>
+              </div>
+            )}
             <div className="flex gap-3 mt-6">
               <button onClick={() => { setShowForm(false); setEditingUserId(null); }} className="flex-1 h-10 border border-border text-text-secondary rounded-xl hover:bg-bg-hover text-sm">Cancelar</button>
               <button id="btn-admin-usuario-salvar" onClick={salvarUsuario} className="flex-1 h-10 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium">{editingUserId ? 'Salvar Alterações' : 'Criar Usuário'}</button>

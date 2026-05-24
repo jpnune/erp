@@ -518,6 +518,10 @@ ipcMain.handle('usuarios:redefinir-senha', async (_, { id, novaSenha }) => {
   return db.redefinirSenha(id, novaSenha)
 })
 
+ipcMain.handle('usuarios:enviar-reset-senha', async (_, { id }) => {
+  return db.enviarResetSenhaEmail(id)
+})
+
 ipcMain.handle('usuarios:deletar', async (_, { id }) => {
   return db.deletarUsuario(id)
 })

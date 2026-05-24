@@ -13,6 +13,7 @@ const CANAIS_PERMITIDOS = [
   'usuarios:atualizar',
   'usuarios:alterar-status',
   'usuarios:redefinir-senha',
+  'usuarios:enviar-reset-senha',
   'usuarios:deletar',
   'produtos:listar',
   'produtos:buscar',
