@@ -553,6 +553,10 @@ function listarUsuarios() {
 
 function criarUsuario({ nome, cpf, login, senha, perfil, email }) {
   try {
+    if (cpf) {
+      cpf = cpf.replace(/\D/g, '');
+      if (cpf.length > 11) cpf = cpf.slice(0, 11);
+    }
     const hash = bcrypt.hashSync(senha, 12)
     const result = db.prepare('INSERT INTO usuarios (nome, cpf, login, senha_hash, perfil, email) VALUES (?, ?, ?, ?, ?, ?)').run(nome, cpf || null, login, hash, perfil, email || null)
     return { sucesso: true, id: result.lastInsertRowid }
@@ -564,6 +568,10 @@ function criarUsuario({ nome, cpf, login, senha, perfil, email }) {
 
 function atualizarUsuario(id, { nome, cpf, login, perfil, email, senha }) {
   try {
+    if (cpf) {
+      cpf = cpf.replace(/\D/g, '');
+      if (cpf.length > 11) cpf = cpf.slice(0, 11);
+    }
     if (senha && senha.trim() !== '') {
       const hash = bcrypt.hashSync(senha, 12)
       db.prepare('UPDATE usuarios SET nome = ?, cpf = ?, login = ?, perfil = ?, email = ?, senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, cpf || null, login, perfil, email || null, hash, id)
