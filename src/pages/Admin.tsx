@@ -137,11 +137,23 @@ export default function Admin() {
   }
 
   async function salvarUsuario() {
-    if (editingUserId) {
-      await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, login: form.login, perfil: form.perfil } })
-    } else {
-      await invoke('usuarios:criar', form)
+    if (!form.nome.trim() || !form.login.trim() || (!editingUserId && !form.senha.trim())) {
+      alert('Por favor, preencha todos os campos obrigatórios.');
+      return;
     }
+
+    let res: any;
+    if (editingUserId) {
+      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, login: form.login, perfil: form.perfil } })
+    } else {
+      res = await invoke('usuarios:criar', form)
+    }
+
+    if (res && res.sucesso === false) {
+      alert('Erro ao salvar: ' + res.erro);
+      return;
+    }
+
     setShowForm(false);
     setEditingUserId(null);
     loadUsuarios()

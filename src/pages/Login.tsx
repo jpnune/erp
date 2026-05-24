@@ -133,12 +133,7 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Info de primeiro acesso */}
-          <div className="mt-6 pt-4 border-t border-border/50 text-center">
-            <p className="text-xs text-text-muted">
-              Primeiro acesso? Use: <span className="text-accent-light font-medium">admin</span> / <span className="text-accent-light font-medium">admin123</span>
-            </p>
-          </div>
+
         </div>
 
         {/* Versão */}
