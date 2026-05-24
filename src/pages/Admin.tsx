@@ -260,7 +260,16 @@ export default function Admin() {
                 <th className="text-center px-4 py-3 text-text-secondary font-medium">Ações</th>
               </tr></thead>
               <tbody className="divide-y divide-border/50">
-                {usuarios.map(u => (
+                {usuarios.filter(u => {
+                  if (isAdmInicial) return true;
+                  if (isAdmin) {
+                    return u.id === usuarioLogado?.id || u.perfil === 'gerente' || u.perfil === 'vendedor';
+                  }
+                  if (usuarioLogado?.perfil === 'gerente') {
+                    return u.id === usuarioLogado?.id || u.perfil === 'vendedor';
+                  }
+                  return false;
+                }).map(u => (
                   <tr key={u.id} className="hover:bg-bg-hover/50">
                     <td className="px-4 py-3 font-medium text-text-primary">{u.nome}</td>
                     <td className="px-4 py-3 text-text-secondary font-mono text-xs">{u.login}</td>
@@ -269,7 +278,6 @@ export default function Admin() {
                     <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
                       <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, login: u.login, email: u.email || '', senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
                       <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
-                      <button onClick={async () => { const s = prompt('Nova senha:'); if (s) { await invoke('usuarios:redefinir-senha', { id: u.id, novaSenha: s }); alert('Senha redefinida!') } }} title="Redefinir Senha" className="text-text-muted hover:text-warning"><KeyRound size={16} /></button>
                       {podeDeletar && u.id !== usuarioLogado?.id && u.login !== 'admin' && (
                         <button onClick={() => deletarUsuario(u)} title="Excluir Usuário" className="text-text-muted hover:text-danger"><Trash2 size={16} /></button>
                       )}
