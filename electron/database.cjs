@@ -113,6 +113,19 @@ function inicializar() {
     console.error('[DB] Erro ao adicionar coluna email à tabela usuarios:', err);
   }
 
+  // Migração dinâmica: adiciona a coluna excluido à tabela usuarios
+  try {
+    const columns = db.prepare("PRAGMA table_info(usuarios)").all();
+    const temExcluido = columns.some(col => col.name === 'excluido');
+    if (!temExcluido) {
+      console.log('[DB] Adicionando coluna excluido à tabela usuarios...');
+      db.prepare("ALTER TABLE usuarios ADD COLUMN excluido INTEGER DEFAULT 0").run();
+      console.log('[DB] Coluna excluido adicionada com sucesso.');
+    }
+  } catch (err) {
+    console.error('[DB] Erro ao adicionar coluna excluido à tabela usuarios:', err);
+  }
+
   criarIndices()
   criarUsuarioAdminPadrao()
   criarDadosMestresIniciais()
@@ -139,6 +152,7 @@ function criarTabelas() {
       ativo INTEGER DEFAULT 1,
       tentativas_falhas INTEGER DEFAULT 0,
       bloqueado_ate TEXT,
+      excluido INTEGER DEFAULT 0,
       criado_em TEXT DEFAULT (datetime('now','localtime')),
       atualizado_em TEXT DEFAULT (datetime('now','localtime'))
     );
@@ -520,7 +534,7 @@ function verificarBloqueio(login) {
 // ─── Usuários ────────────────────────────────────────────────────────────────
 
 function listarUsuarios() {
-  return db.prepare('SELECT id, nome, login, perfil, email, ativo, criado_em, atualizado_em FROM usuarios ORDER BY nome').all()
+  return db.prepare('SELECT id, nome, login, perfil, email, ativo, criado_em, atualizado_em FROM usuarios WHERE excluido = 0 ORDER BY nome').all()
 }
 
 function criarUsuario({ nome, login, senha, perfil, email }) {
@@ -593,7 +607,10 @@ function deletarUsuario(id) {
     return { sucesso: true }
   } catch (err) {
     if (err.message.includes('FOREIGN KEY')) {
-      return { sucesso: false, erro: 'Usuário possui registros no sistema (vendas, aberturas de caixa, etc) e não pode ser excluído.' }
+      // Faz soft delete e libera o login
+      const novoLogin = `_excluido_${id}_` + Math.random().toString(36).substring(2, 8)
+      db.prepare('UPDATE usuarios SET excluido = 1, ativo = 0, login = ? WHERE id = ?').run(novoLogin, id)
+      return { sucesso: true }
     }
     return { sucesso: false, erro: err.message }
   }
