@@ -608,7 +608,7 @@ function deletarUsuario(id) {
     if (err.message.includes('FOREIGN KEY')) {
       // Faz soft delete e libera o login
       const user = db.prepare('SELECT nome FROM usuarios WHERE id = ?').get(id)
-      const novoNome = user ? `${user.nome} (Excluído)` : 'Usuário (Excluído)'
+      const novoNome = user ? `${user.nome} (Excluído #${id})` : `Usuário (Excluído #${id})`
       const novoLogin = `_excluido_${id}_` + Math.random().toString(36).substring(2, 8)
       db.prepare('UPDATE usuarios SET excluido = 1, ativo = 0, login = ?, nome = ? WHERE id = ?').run(novoLogin, novoNome, id)
       return { sucesso: true }
