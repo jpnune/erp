@@ -18,7 +18,8 @@ function mascararEmail(email: string): string {
 export default function Admin() {
   const usuarioLogado = useAuthStore(state => state.usuario)
   const isAdmin = usuarioLogado?.perfil === 'admin'
-  const podeDeletar = isAdmin
+  const isAdmInicial = usuarioLogado?.login === 'admin'
+  const podeDeletar = isAdmInicial
   const [tab, setTab] = useState<'usuarios' | 'audit' | 'backup' | 'configs'>('usuarios')
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [auditLog, setAuditLog] = useState<AuditLog[]>([])
@@ -433,10 +434,12 @@ export default function Admin() {
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Nome *</label><input id="input-admin-usuario-nome" value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">E-mail</label><input id="input-admin-usuario-email" type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input id="input-admin-usuario-login" value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
-              <div>
-                <label className="block text-xs font-medium text-text-secondary mb-1">{editingUserId ? 'Nova Senha (opcional)' : 'Senha *'}</label>
-                <input id="input-admin-usuario-senha" type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" />
-              </div>
+              {(!editingUserId || isAdmin) && (
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">{editingUserId ? 'Nova Senha (opcional)' : 'Senha *'}</label>
+                  <input id="input-admin-usuario-senha" type="password" value={form.senha} onChange={e => setForm(p => ({ ...p, senha: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" />
+                </div>
+              )}
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Perfil *</label>
                 <select id="select-admin-usuario-perfil" value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
                   <option value="vendedor">Vendedor</option>
