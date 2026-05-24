@@ -126,6 +126,19 @@ function inicializar() {
     console.error('[DB] Erro ao adicionar coluna excluido à tabela usuarios:', err);
   }
 
+  // Migração dinâmica: adiciona a coluna cpf à tabela usuarios
+  try {
+    const columns = db.prepare("PRAGMA table_info(usuarios)").all();
+    const temCpf = columns.some(col => col.name === 'cpf');
+    if (!temCpf) {
+      console.log('[DB] Adicionando coluna cpf à tabela usuarios...');
+      db.prepare("ALTER TABLE usuarios ADD COLUMN cpf TEXT").run();
+      console.log('[DB] Coluna cpf adicionada com sucesso.');
+    }
+  } catch (err) {
+    console.error('[DB] Erro ao adicionar coluna cpf à tabela usuarios:', err);
+  }
+
   criarIndices()
   criarUsuarioAdminPadrao()
   criarDadosMestresIniciais()
@@ -145,6 +158,7 @@ function criarTabelas() {
     CREATE TABLE IF NOT EXISTS usuarios (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL,
+      cpf TEXT,
       login TEXT UNIQUE NOT NULL,
       senha_hash TEXT NOT NULL,
       perfil TEXT NOT NULL CHECK(perfil IN ('admin','gerente','vendedor')),
@@ -534,13 +548,13 @@ function verificarBloqueio(login) {
 // ─── Usuários ────────────────────────────────────────────────────────────────
 
 function listarUsuarios() {
-  return db.prepare('SELECT id, nome, login, perfil, email, ativo, criado_em, atualizado_em FROM usuarios WHERE excluido = 0 ORDER BY nome').all()
+  return db.prepare('SELECT id, nome, cpf, login, perfil, email, ativo, criado_em, atualizado_em FROM usuarios WHERE excluido = 0 ORDER BY nome').all()
 }
 
-function criarUsuario({ nome, login, senha, perfil, email }) {
+function criarUsuario({ nome, cpf, login, senha, perfil, email }) {
   try {
     const hash = bcrypt.hashSync(senha, 12)
-    const result = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil, email) VALUES (?, ?, ?, ?, ?)').run(nome, login, hash, perfil, email || null)
+    const result = db.prepare('INSERT INTO usuarios (nome, cpf, login, senha_hash, perfil, email) VALUES (?, ?, ?, ?, ?, ?)').run(nome, cpf || null, login, hash, perfil, email || null)
     return { sucesso: true, id: result.lastInsertRowid }
   } catch (err) {
     if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'Login já existe' }
@@ -548,13 +562,13 @@ function criarUsuario({ nome, login, senha, perfil, email }) {
   }
 }
 
-function atualizarUsuario(id, { nome, login, perfil, email, senha }) {
+function atualizarUsuario(id, { nome, cpf, login, perfil, email, senha }) {
   try {
     if (senha && senha.trim() !== '') {
       const hash = bcrypt.hashSync(senha, 12)
-      db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, email = ?, senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, login, perfil, email || null, hash, id)
+      db.prepare('UPDATE usuarios SET nome = ?, cpf = ?, login = ?, perfil = ?, email = ?, senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, cpf || null, login, perfil, email || null, hash, id)
     } else {
-      db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, email = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, login, perfil, email || null, id)
+      db.prepare('UPDATE usuarios SET nome = ?, cpf = ?, login = ?, perfil = ?, email = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, cpf || null, login, perfil, email || null, id)
     }
     return { sucesso: true }
   } catch (err) {
