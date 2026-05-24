@@ -599,8 +599,7 @@ function enviarResetSenhaEmail(id) {
 
 function deletarUsuario(id) {
   try {
-    const user = db.prepare('SELECT login FROM usuarios WHERE id = ?').get(id)
-    if (user && user.login === 'admin') {
+    if (id === 1) {
       return { sucesso: false, erro: 'O administrador principal não pode ser deletado.' }
     }
     db.prepare('DELETE FROM usuarios WHERE id = ?').run(id)

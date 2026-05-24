@@ -18,7 +18,7 @@ function mascararEmail(email: string): string {
 export default function Admin() {
   const usuarioLogado = useAuthStore(state => state.usuario)
   const isAdmin = usuarioLogado?.perfil === 'admin'
-  const isAdmInicial = usuarioLogado?.login === 'admin'
+  const isAdmInicial = usuarioLogado?.id === 1
   const podeDeletar = isAdmInicial
   const [tab, setTab] = useState<'usuarios' | 'audit' | 'backup' | 'configs'>('usuarios')
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
@@ -278,7 +278,7 @@ export default function Admin() {
                     <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
                       <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, login: u.login, email: u.email || '', senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
                       <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
-                      {podeDeletar && u.id !== usuarioLogado?.id && u.login !== 'admin' && (
+                      {podeDeletar && u.id !== usuarioLogado?.id && u.id !== 1 && (
                         <button onClick={() => deletarUsuario(u)} title="Excluir Usuário" className="text-text-muted hover:text-danger"><Trash2 size={16} /></button>
                       )}
                     </td>
