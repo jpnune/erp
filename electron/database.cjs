@@ -373,7 +373,7 @@ function criarTabelas() {
 }
 
 function criarUsuarioAdminPadrao() {
-  const admin = db.prepare('SELECT id FROM usuarios WHERE login = ?').get('admin')
+  const admin = db.prepare('SELECT id FROM usuarios WHERE id = 1').get()
   if (!admin) {
     const hash = bcrypt.hashSync('admin123', 12)
     db.prepare(`
