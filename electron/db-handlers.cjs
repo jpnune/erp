@@ -442,7 +442,7 @@ function getConfig(chave) {
 }
 
 function setConfig(chave, valor) {
-  db().prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime("now","localtime"))').run(chave, valor)
+  db().prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime(\'now\',\'localtime\'))').run(chave, valor)
   return { sucesso: true }
 }
 

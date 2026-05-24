@@ -522,7 +522,7 @@ function criarUsuario({ nome, login, senha, perfil }) {
 
 function atualizarUsuario(id, { nome, login, perfil }) {
   try {
-    db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, atualizado_em = datetime("now","localtime") WHERE id = ?').run(nome, login, perfil, id)
+    db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, login, perfil, id)
     return { sucesso: true }
   } catch (err) {
     return { sucesso: false, erro: err.message }
@@ -536,7 +536,7 @@ function alterarStatusUsuario(id, ativo) {
 
 function redefinirSenha(id, novaSenha) {
   const hash = bcrypt.hashSync(novaSenha, 12)
-  db.prepare('UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime("now","localtime") WHERE id = ?').run(hash, id)
+  db.prepare('UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(hash, id)
   return { sucesso: true }
 }
 
