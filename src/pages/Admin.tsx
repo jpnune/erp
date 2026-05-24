@@ -92,7 +92,7 @@ export default function Admin() {
 
   async function handleRedefinirSenha() {
     if (!securityConfigs.alert_email) {
-      alert('Por favor, configure um e-mail de alerta antes de enviar a redefinição.')
+      setTimeout(() => alert('Por favor, configure um e-mail de alerta antes de enviar a redefinição.'), 10)
       return
     }
 
@@ -102,15 +102,16 @@ export default function Admin() {
       const res = await invoke<{ sucesso: boolean; email: string; erro?: string }>('seguranca:redefinir-via-email')
       if (res.sucesso) {
         await loadSecurityEmail()
-        alert(
-          `Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${res.email}\n\nPara o seu acesso não ficar bloqueado, a senha foi temporariamente redefinida para o padrão de fábrica:\n🔑 123\n\nPor favor, digite 123 para entrar agora e altere a senha nas configurações de segurança!`
-        )
+        setTimeout(() => {
+          alert(`Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${mascararEmail(res.email)}\n\n(Simulação offline: a senha foi redefinida.)`)
+          document.getElementById('input-admin-senha-seguranca')?.focus()
+        }, 10)
       } else {
-        alert('Erro ao tentar redefinir senha: ' + (res.erro || 'verifique se o e-mail está configurado corretamente.'))
+        setTimeout(() => alert('Erro ao tentar redefinir senha: ' + (res.erro || 'verifique se o e-mail está configurado corretamente.')), 10)
       }
     } catch (err) {
       console.error('Erro na redefinição:', err)
-      alert('Falha ao comunicar com o servidor de redefinição.')
+      setTimeout(() => alert('Falha ao comunicar com o servidor de redefinição.'), 10)
     }
   }
 
@@ -397,6 +398,7 @@ export default function Admin() {
             </div>
             <div className="space-y-4">
               <input 
+                id="input-admin-senha-seguranca"
                 type="password" 
                 autoFocus
                 value={securityPassword}
