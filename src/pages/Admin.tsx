@@ -139,7 +139,7 @@ export default function Admin() {
   }
 
   async function salvarUsuario() {
-    if (!form.nome.trim() || !form.login.trim() || (!editingUserId && !form.senha.trim())) {
+    if (!form.nome.trim() || !form.cpf.trim() || !form.login.trim() || (!editingUserId && !form.senha.trim())) {
       alert('Por favor, preencha todos os campos obrigatórios.');
       return;
     }
@@ -447,7 +447,7 @@ export default function Admin() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div><label className="block text-xs font-medium text-text-secondary mb-1">Nome *</label><input id="input-admin-usuario-nome" value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
-                <div><label className="block text-xs font-medium text-text-secondary mb-1">CPF</label><input id="input-admin-usuario-cpf" value={form.cpf} onChange={e => setForm(p => ({ ...p, cpf: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" placeholder="Opcional" /></div>
+                <div><label className="block text-xs font-medium text-text-secondary mb-1">CPF *</label><input id="input-admin-usuario-cpf" value={form.cpf} onChange={e => setForm(p => ({ ...p, cpf: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" placeholder="Obrigatório" /></div>
               </div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">E-mail</label><input id="input-admin-usuario-email" type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input id="input-admin-usuario-login" value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
