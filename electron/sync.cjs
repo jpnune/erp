@@ -8,7 +8,23 @@ const database = require('./database.cjs')
 const projectRoot = path.join(__dirname, '..')
 dotenv.config({ path: path.join(projectRoot, '.env') })
 
-const connectionString = process.env.DATABASE_URL
+// No Electron em produção, tentar ler do AppData
+let connectionString = process.env.DATABASE_URL;
+try {
+  const { app } = require('electron')
+  if (app) {
+    const userDataPath = app.getPath('userData')
+    const envProdPath = path.join(userDataPath, '.env')
+    if (fs.existsSync(envProdPath)) {
+      const envConfig = dotenv.parse(fs.readFileSync(envProdPath))
+      if (envConfig.DATABASE_URL) {
+        connectionString = envConfig.DATABASE_URL
+      }
+    }
+  }
+} catch (e) {
+  console.log('Não foi possível ler .env do AppData', e)
+}
 let syncTimer = null
 
 // DDL para criar as tabelas no Supabase caso não existam
