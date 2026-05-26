@@ -31,7 +31,9 @@ export const usePDVStore = create<PDVState>()(
         }
       },
       setClienteSelecionado: (cliente) => set({ clienteSelecionado: cliente, isConsumidorFinal: false }),
-      setIsConsumidorFinal: (val) => set({ isConsumidorFinal: val, clienteSelecionado: null }),
+      // Só limpa o clienteSelecionado ao ativar consumidor final (val=true)
+      // Quando val=false, apenas desativa a flag sem apagar o cliente
+      setIsConsumidorFinal: (val) => set(val ? { isConsumidorFinal: true, clienteSelecionado: null } : { isConsumidorFinal: false }),
       setDescontoGlobal: (desconto) => set({ descontoGlobal: desconto }),
       limparPDV: () => set({ carrinho: [], clienteSelecionado: null, isConsumidorFinal: false, descontoGlobal: 0 }),
     }),
