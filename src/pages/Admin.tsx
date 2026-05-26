@@ -375,17 +375,73 @@ export default function Admin() {
 
       {/* Backup */}
       {tab === 'backup' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+        <div className="space-y-6 max-w-4xl">
+          {/* Card do Supabase Sync (Nuvem) */}
           <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-            <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Manual</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do banco de dados em uma pasta segura (HD externo, pen drive, etc)</p></div>
-            <button onClick={criarBackup} className="w-full h-12 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
-            <p className="text-xs text-text-muted text-center">O backup contém todos os dados: produtos, vendas, clientes, estoque e configurações.</p>
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-accent/10 rounded-xl text-accent-light">
+                <Cloud size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-text-primary">Sincronização na Nuvem (Supabase)</h3>
+                <p className="text-xs text-text-secondary mt-0.5">Mantenha seus dados seguros e atualizados no Supabase PostgreSQL</p>
+              </div>
+            </div>
+
+            <div className="bg-bg-sidebar border border-border rounded-xl p-4 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="text-success mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Último Sucesso</p>
+                  <p className="text-sm font-semibold text-text-primary mt-1">{syncStatus.success}</p>
+                </div>
+              </div>
+
+              {syncStatus.error && (
+                <div className="flex items-start gap-2.5 pt-3 border-t border-border/50">
+                  <AlertTriangle size={16} className="text-danger mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Última Falha</p>
+                    <p className="text-sm font-semibold text-danger mt-1">{syncStatus.error}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-4">
+              <button 
+                onClick={testarConexaoSupabase} 
+                disabled={isTesting || isSyncing}
+                className="flex-1 h-11 border border-border hover:bg-bg-hover disabled:opacity-50 text-text-primary rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+              >
+                {isTesting ? <RefreshCw className="animate-spin" size={16} /> : null}
+                Testar Conexão
+              </button>
+              <button 
+                onClick={dispararSincronizacao}
+                disabled={isSyncing || isTesting}
+                className="flex-[2] h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-lg font-bold transition-all shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
+              >
+                {isSyncing ? <RefreshCw className="animate-spin" size={16} /> : <CloudLightning size={16} />}
+                {isSyncing ? 'Sincronizando...' : 'Sincronizar Banco Agora'}
+              </button>
+            </div>
+            <p className="text-[10px] text-text-muted text-center leading-relaxed">
+              O sistema sincroniza automaticamente em segundo plano a cada 2 horas. Caso tenha feito um cadastro importante e queira subir agora (ex: movimento baixo), use o botão manual. As gravações locais são imediatas.
+            </p>
           </div>
-          
-          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-            <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Backup</h3><p className="text-sm text-text-secondary mt-1">Atenção: Restaurar um backup substituirá TODOS os dados atuais.</p></div>
-            <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
-            <p className="text-xs text-text-muted text-center">Recomendado apenas em caso de perda de dados ou migração.</p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+              <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Local</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do arquivo de dados no seu pendrive ou HD</p></div>
+              <button onClick={criarBackup} className="w-full h-12 border border-border hover:bg-bg-hover text-text-primary rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
+              <p className="text-xs text-text-muted text-center">Útil como garantia extra caso fique offline muito tempo.</p>
+            </div>
+            
+            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+              <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Local</h3><p className="text-sm text-text-secondary mt-1">Atenção: Substituirá os dados locais atuais pelo arquivo.</p></div>
+              <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
+            </div>
           </div>
         </div>
       )}
@@ -446,62 +502,6 @@ export default function Admin() {
               Atualizar Credenciais de Segurança
             </button>
           </div>
-
-          {/* Card do Supabase Sync */}
-          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-accent/10 rounded-xl text-accent-light">
-                <Cloud size={24} />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-text-primary">Sincronização na Nuvem (Supabase)</h3>
-                <p className="text-xs text-text-secondary mt-0.5">Mantenha seus dados seguros e centralizados no Supabase PostgreSQL</p>
-              </div>
-            </div>
-
-            <div className="bg-bg-sidebar border border-border rounded-xl p-4 space-y-3">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 size={16} className="text-success mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Último Sucesso</p>
-                  <p className="text-sm font-semibold text-text-primary mt-1">{syncStatus.success}</p>
-                </div>
-              </div>
-
-              {syncStatus.error && (
-                <div className="flex items-start gap-2.5 pt-3 border-t border-border/50">
-                  <AlertTriangle size={16} className="text-danger mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Última Falha</p>
-                    <p className="text-sm font-semibold text-danger mt-1">{syncStatus.error}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-4">
-              <button 
-                onClick={testarConexaoSupabase} 
-                disabled={isTesting || isSyncing}
-                className="flex-1 h-11 border border-border hover:bg-bg-hover disabled:opacity-50 text-text-primary rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
-              >
-                {isTesting ? <RefreshCw className="animate-spin" size={16} /> : null}
-                Testar Conexão
-              </button>
-              <button 
-                onClick={dispararSincronizacao}
-                disabled={isSyncing || isTesting}
-                className="flex-[2] h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-lg font-bold transition-all shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
-              >
-                {isSyncing ? <RefreshCw className="animate-spin" size={16} /> : <CloudLightning size={16} />}
-                {isSyncing ? 'Sincronizando...' : 'Sincronizar Banco Agora'}
-              </button>
-            </div>
-            <p className="text-[10px] text-text-muted text-center leading-relaxed">
-              O sistema sincroniza automaticamente em segundo plano a cada 2 horas. As gravações locais são imediatas.
-            </p>
-          </div>
-
         </div>
       )}
 
