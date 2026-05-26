@@ -602,14 +602,14 @@ export default function PDV() {
         </div>
 
         {/* Seleção de Cliente */}
-        <div className="bg-bg-sidebar border border-white/5 rounded-2xl p-5 shadow-lg relative">
-          <label className="text-xs font-bold text-white/50 uppercase tracking-wider flex items-center gap-2 mb-3">
+        <div className="bg-bg-sidebar border border-border rounded-2xl p-5 shadow-lg relative">
+          <label className="text-xs font-bold text-text-secondary uppercase tracking-wider flex items-center gap-2 mb-3">
             <Users size={14} /> Cliente da Venda
           </label>
           
           <div className="relative group" ref={buscaClienteRef}>
             <div className="relative">
-              <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" />
+              <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted animate-pulse" />
               <input 
                 type="text"
                 placeholder="PESQUISAR CLIENTE..."
@@ -621,7 +621,11 @@ export default function PDV() {
                   setShowBuscaCliente(true)
                 }}
                 onFocus={() => setShowBuscaCliente(true)}
-                className={`w-full h-12 pl-10 pr-10 bg-black/40 border ${!clienteSelecionado && !isConsumidorFinal && carrinho.length > 0 ? 'border-warning/50 bg-warning/5' : 'border-white/10'} rounded-xl text-sm font-bold ${clienteSelecionado || isConsumidorFinal || carrinho.length === 0 ? 'text-white' : 'text-warning'} focus:outline-none transition-all placeholder:text-white/10`}
+                className={`w-full h-12 pl-10 pr-10 bg-bg-input border ${
+                  !clienteSelecionado && !isConsumidorFinal && carrinho.length > 0 
+                    ? 'border-warning/50 bg-warning/5 focus:border-warning' 
+                    : 'border-border hover:border-accent/40 focus:border-accent'
+                } rounded-xl text-sm font-bold text-text-primary focus:outline-none transition-all placeholder:text-text-muted`}
               />
               {!clienteSelecionado && !isConsumidorFinal && !showBuscaCliente && carrinho.length > 0 && (
                 <div className="absolute -bottom-5 left-0 flex items-center gap-1 text-[9px] font-black text-warning uppercase tracking-tighter">
@@ -636,7 +640,7 @@ export default function PDV() {
                     setTermoBuscaCliente('')
                     setShowBuscaCliente(false)
                   }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10 text-white/30 hover:text-white transition-all"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full hover:bg-bg-hover text-text-muted hover:text-text-primary transition-all"
                 >
                   <X size={14} />
                 </button>
@@ -644,78 +648,79 @@ export default function PDV() {
             </div>
 
             {/* Dropdown de Busca de Clientes */}
-            {showBuscaCliente && termoBuscaCliente && (
-              <div className="absolute left-0 right-0 top-full mt-2 bg-bg-sidebar border border-accent/30 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
-                  <div className="max-h-60 overflow-y-auto divide-y divide-white/5">
-                    <button 
-                      onMouseDown={() => {
-                        setClienteSelecionado(null)
-                        setIsConsumidorFinal(true)
-                        setTermoBuscaCliente('')
-                        setShowBuscaCliente(false)
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-accent/10 transition-colors flex items-center justify-between group"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-white/40 group-hover:bg-accent/20 group-hover:text-accent-light transition-all">
-                          <Users size={14} />
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold text-white group-hover:text-accent-light">Consumidor Final</p>
-                          <p className="text-[10px] text-white/30 uppercase font-black">Cliente sem cadastro</p>
-                        </div>
+            {showBuscaCliente && (
+              <div className="absolute left-0 right-0 top-full mt-2 bg-bg-sidebar border border-border rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="max-h-60 overflow-y-auto divide-y divide-border/40">
+                  <button 
+                    onMouseDown={() => {
+                      setClienteSelecionado(null)
+                      setIsConsumidorFinal(true)
+                      setTermoBuscaCliente('')
+                      setShowBuscaCliente(false)
+                    }}
+                    className="w-full px-4 py-3 text-left hover:bg-bg-hover transition-colors flex items-center justify-between group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-bg-hover flex items-center justify-center text-text-muted group-hover:bg-accent/10 group-hover:text-accent transition-all">
+                        <Users size={14} />
                       </div>
-                      <span className="text-[10px] font-black text-white/20 uppercase tracking-tighter bg-white/5 px-2 py-1 rounded">Default</span>
-                    </button>
+                      <div>
+                        <p className="text-sm font-bold text-text-primary group-hover:text-accent transition-colors">Consumidor Final</p>
+                        <p className="text-[10px] text-text-muted uppercase font-black">Cliente sem cadastro</p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-black text-text-muted uppercase tracking-tighter bg-bg-hover px-2 py-1 rounded">Default</span>
+                  </button>
 
-                    {clientes
-                      .filter(c => 
-                        termoBuscaCliente && (
-                          c.nome.toLowerCase().includes(termoBuscaCliente.toLowerCase()) || 
-                          (c.cpf && c.cpf.includes(termoBuscaCliente))
-                        )
-                      )
-                      .map(c => (
-                        <button 
-                          key={c.id}
-                          onMouseDown={() => {
-                            setClienteSelecionado(c)
-                            setIsConsumidorFinal(false)
-                            setTermoBuscaCliente('')
-                            setShowBuscaCliente(false)
-                          }}
-                          className="w-full px-4 py-3 text-left hover:bg-white/5 transition-colors flex items-center justify-between group"
-                        >
-                          <div className="min-w-0 pr-4 flex-1">
-                            <p className="text-sm font-bold text-white group-hover:text-accent-light transition-colors truncate" title={c.nome}>{c.nome}</p>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              {c.cpf && <p className="text-[10px] text-white/30 font-mono">{c.cpf}</p>}
-                              {c.saldo_vale_troca > 0 && (
-                                <span className="text-[9px] font-black bg-accent/20 text-accent-light px-1.5 py-0.5 rounded uppercase">
-                                  Vale: {formatarMoeda(c.saldo_vale_troca)}
-                                </span>
-                              )}
-                              {c.saldo_cashback > 0 && (
-                                <span className="text-[9px] font-black bg-success/20 text-success px-1.5 py-0.5 rounded uppercase">
-                                  Cashback: {formatarMoeda(c.saldo_cashback)}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    
-                    {clientes.filter(c => 
-                        !termoBuscaCliente || 
+                  {clientes
+                    .filter(c => 
+                      !termoBuscaCliente || (
                         c.nome.toLowerCase().includes(termoBuscaCliente.toLowerCase()) || 
                         (c.cpf && c.cpf.includes(termoBuscaCliente))
-                      ).length === 0 && termoBuscaCliente && (
-                      <div className="px-4 py-8 text-center opacity-30">
-                        <p className="text-xs font-bold uppercase tracking-widest">Nenhum cliente encontrado</p>
-                      </div>
-                    )}
-                  </div>
+                      )
+                    )
+                    .slice(0, 30)
+                    .map(c => (
+                      <button 
+                        key={c.id}
+                        onMouseDown={() => {
+                          setClienteSelecionado(c)
+                          setIsConsumidorFinal(false)
+                          setTermoBuscaCliente('')
+                          setShowBuscaCliente(false)
+                        }}
+                        className="w-full px-4 py-3 text-left hover:bg-bg-hover transition-colors flex items-center justify-between group"
+                      >
+                        <div className="min-w-0 pr-4 flex-1">
+                          <p className="text-sm font-bold text-text-primary group-hover:text-accent transition-colors truncate" title={c.nome}>{c.nome}</p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {c.cpf && <p className="text-[10px] text-text-muted font-mono">{c.cpf}</p>}
+                            {c.saldo_vale_troca > 0 && (
+                              <span className="text-[9px] font-black bg-accent/20 text-accent-light px-1.5 py-0.5 rounded uppercase">
+                                Vale: {formatarMoeda(c.saldo_vale_troca)}
+                              </span>
+                            )}
+                            {c.saldo_cashback > 0 && (
+                              <span className="text-[9px] font-black bg-success/20 text-success px-1.5 py-0.5 rounded uppercase">
+                                Cashback: {formatarMoeda(c.saldo_cashback)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  
+                  {clientes.filter(c => 
+                      !termoBuscaCliente || 
+                      c.nome.toLowerCase().includes(termoBuscaCliente.toLowerCase()) || 
+                      (c.cpf && c.cpf.includes(termoBuscaCliente))
+                    ).length === 0 && termoBuscaCliente && (
+                    <div className="px-4 py-8 text-center text-text-muted opacity-60">
+                      <p className="text-xs font-bold uppercase tracking-widest">Nenhum cliente encontrado</p>
+                    </div>
+                  )}
                 </div>
+              </div>
             )}
           </div>
         </div>
