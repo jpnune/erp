@@ -637,7 +637,7 @@ export default function PDV() {
                 <div className="absolute left-0 right-0 top-full mt-2 bg-bg-sidebar border border-accent/30 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
                   <div className="max-h-60 overflow-y-auto divide-y divide-white/5">
                     <button 
-                      onClick={() => {
+                      onMouseDown={() => {
                         setClienteSelecionado(null)
                         setIsConsumidorFinal(true)
                         setTermoBuscaCliente('')
@@ -667,7 +667,7 @@ export default function PDV() {
                       .map(c => (
                         <button 
                           key={c.id}
-                          onClick={() => {
+                          onMouseDown={() => {
                             setClienteSelecionado(c)
                             setIsConsumidorFinal(false)
                             setTermoBuscaCliente('')
