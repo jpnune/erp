@@ -820,7 +820,7 @@ export default function PDV() {
             <button 
               disabled={carrinho.length === 0 || (!clienteSelecionado && !isConsumidorFinal)}
               onClick={() => setShowPagamento(true)}
-              className="w-full py-4 bg-white/5 disabled:text-white/20 text-bg-sidebar rounded-xl font-black text-lg shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95 group enabled:bg-accent enabled:hover:bg-accent-light enabled:text-bg-sidebar enabled:shadow-accent/20"
+              className="w-full py-4 disabled:bg-bg-hover disabled:text-text-muted rounded-xl font-black text-lg shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95 group enabled:bg-accent enabled:hover:bg-accent-light enabled:text-white enabled:shadow-accent/20"
             >
               <Check size={24} className="group-hover:scale-125 transition-transform" />
               {carrinho.length === 0 
