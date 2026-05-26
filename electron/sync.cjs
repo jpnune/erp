@@ -343,8 +343,8 @@ async function sincronizarTudo() {
       }
     }
 
-    // Sincronizar configurações (chave primária é texto, tratada separadamente)
-    const configs = dbLocal.prepare('SELECT * FROM configuracoes WHERE chave NOT LIKE "sync_%"').all()
+    // Sincronizar configurações, mas ignorar chaves internas de controle do sync
+    const configs = dbLocal.prepare("SELECT * FROM configuracoes WHERE chave NOT LIKE 'sync_%'").all()
     for (const conf of configs) {
       await client.query(`
         INSERT INTO configuracoes (chave, valor, atualizado_em) 

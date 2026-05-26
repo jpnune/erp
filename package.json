@@ -1,6 +1,6 @@
 {
   "name": "erp-lollipop",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "description": "ERP Lollipop - Sistema de Gestão para Loja de Roupas",
   "private": true,
   "main": "electron/main.cjs",
