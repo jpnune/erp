@@ -233,14 +233,25 @@ const SUPABASE_DDL = `
 `
 
 async function testarConexaoSupabase() {
-  if (!connectionString) return { sucesso: false, erro: 'DATABASE_URL não configurada no arquivo .env' }
+  if (!connectionString) return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna). Contate o suporte.' }
+
   const client = new Client({ connectionString })
   try {
     await client.connect()
-    await client.end()
-    return { sucesso: true }
+    // Criar as tabelas no Supabase caso não existam
+    await client.query(SUPABASE_DDL)
+
+    const result = await client.query(`
+      SELECT table_name 
+      FROM information_schema.tables 
+      WHERE table_schema = 'public'
+    `)
+    return { sucesso: true, tabelas: result.rows.map(r => r.table_name) }
   } catch (err) {
-    return { sucesso: false, erro: err.message }
+    logger.error('Erro ao testar conexão Supabase:', err)
+    return { sucesso: false, erro: 'Não foi possível estabelecer conexão com o servidor em nuvem. Verifique sua internet ou contate o suporte.' }
+  } finally {
+    await client.end()
   }
 }
 
@@ -257,8 +268,8 @@ function iniciarAgendamento() {
 // Rotina principal para sincronizar todas as tabelas locais com o Supabase
 async function sincronizarTudo() {
   if (!connectionString) {
-    console.warn('[SYNC] Sincronização ignorada: DATABASE_URL não configurada no .env.')
-    return { sucesso: false, erro: 'DATABASE_URL não configurada no arquivo .env' }
+    console.warn('[SYNC] Sincronização ignorada: Configuração de banco de dados em nuvem ausente.')
+    return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna).' }
   }
 
   const startTime = Date.now()
