@@ -37,6 +37,7 @@ export default function PDV() {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [termoBuscaCliente, setTermoBuscaCliente] = useState('')
   const [showBuscaCliente, setShowBuscaCliente] = useState(false)
+  const buscaClienteRef = useRef<HTMLDivElement>(null)
   
   // Estados para pagamentos específicos
   const [formaSelecionada, setFormaSelecionada] = useState<string | null>(null)
@@ -79,6 +80,18 @@ export default function PDV() {
   useEffect(() => { 
     checkCaixa()
     loadClientes()
+  }, [])
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (buscaClienteRef.current && !buscaClienteRef.current.contains(event.target as Node)) {
+        setShowBuscaCliente(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
   }, [])
 
   useEffect(() => {
@@ -594,7 +607,7 @@ export default function PDV() {
             <Users size={14} /> Cliente da Venda
           </label>
           
-          <div className="relative group">
+          <div className="relative group" ref={buscaClienteRef}>
             <div className="relative">
               <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" />
               <input 
@@ -632,9 +645,7 @@ export default function PDV() {
 
             {/* Dropdown de Busca de Clientes */}
             {showBuscaCliente && termoBuscaCliente && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowBuscaCliente(false)} />
-                <div className="absolute left-0 right-0 top-full mt-2 bg-bg-sidebar border border-accent/30 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
+              <div className="absolute left-0 right-0 top-full mt-2 bg-bg-sidebar border border-accent/30 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
                   <div className="max-h-60 overflow-y-auto divide-y divide-white/5">
                     <button 
                       onMouseDown={() => {
@@ -705,7 +716,6 @@ export default function PDV() {
                     )}
                   </div>
                 </div>
-              </>
             )}
           </div>
         </div>
