@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { invoke } from '@/utils/api'
 import type { Usuario, AuditLog } from '@/types'
 import { PERFIL_LABELS, formatarDataHora } from '@/utils/formatters'
-import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2, Lock } from 'lucide-react'
+import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2, Lock, Cloud, CloudLightning, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 
 function mascararEmail(email: string): string {
@@ -34,6 +34,11 @@ export default function Admin() {
   const [isSecurityValidated, setIsSecurityValidated] = useState(false)
   const [securityConfigs, setSecurityConfigs] = useState({ alert_email: '', novaSenhaMestra: '', novaSenhaConfig: '' })
 
+  // Estados do Supabase Sync
+  const [syncStatus, setSyncStatus] = useState<{ success: string; error: string }>({ success: '', error: '' })
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [isTesting, setIsTesting] = useState(false)
+
   useEffect(() => {
     if (tab === 'usuarios') loadUsuarios()
     if (tab === 'audit') loadAudit()
@@ -54,6 +59,20 @@ export default function Admin() {
     setSecurityConfigs(p => ({ ...p, alert_email: email || '' }))
   }
 
+  async function loadSyncStatus() {
+    try {
+      const res = await invoke<{ sucesso: boolean; last_success: string; last_error: string }>('sync:status')
+      if (res && res.sucesso) {
+        setSyncStatus({ 
+          success: res.last_success || 'Nenhuma sincronização realizada ainda', 
+          error: res.last_error || '' 
+        })
+      }
+    } catch (err) {
+      console.error('Erro ao ler status de sincronização:', err)
+    }
+  }
+
   async function loadConfigs() {
     const todos = await invoke<Record<string, string>>('config:todos')
     if (todos) {
@@ -65,6 +84,40 @@ export default function Admin() {
       })
     }
     await loadSecurityEmail()
+    await loadSyncStatus()
+  }
+
+  async function dispararSincronizacao() {
+    setIsSyncing(true)
+    try {
+      const res = await invoke<{ sucesso: boolean; registros?: number; duracao?: string; erro?: string }>('sync:agora')
+      if (res && res.sucesso) {
+        alert(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`)
+      } else {
+        alert(`Falha na sincronização:\n❌ ${res.erro || 'Erro desconhecido'}`)
+      }
+      await loadSyncStatus()
+    } catch (err: any) {
+      alert(`Erro na sincronização: ${err.message}`)
+    } finally {
+      setIsSyncing(false)
+    }
+  }
+
+  async function testarConexaoSupabase() {
+    setIsTesting(true)
+    try {
+      const res = await invoke<{ sucesso: boolean; erro?: string }>('sync:testar')
+      if (res && res.sucesso) {
+        alert('Conexão com o Supabase estabelecida com sucesso! ⚡')
+      } else {
+        alert(`Falha ao conectar no Supabase:\n❌ ${res.erro || 'Verifique sua conexão e arquivo .env'}`)
+      }
+    } catch (err: any) {
+      alert(`Erro no teste: ${err.message}`)
+    } finally {
+      setIsTesting(false)
+    }
   }
 
   async function validarSenhaSeguranca() {
@@ -392,6 +445,61 @@ export default function Admin() {
             <button onClick={salvarSeguranca} className="w-full h-11 bg-accent/20 hover:bg-accent/30 text-accent-light border border-accent/30 rounded-lg font-medium transition-colors">
               Atualizar Credenciais de Segurança
             </button>
+          </div>
+
+          {/* Card do Supabase Sync */}
+          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-accent/10 rounded-xl text-accent-light">
+                <Cloud size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-text-primary">Sincronização na Nuvem (Supabase)</h3>
+                <p className="text-xs text-text-secondary mt-0.5">Mantenha seus dados seguros e centralizados no Supabase PostgreSQL</p>
+              </div>
+            </div>
+
+            <div className="bg-bg-sidebar border border-border rounded-xl p-4 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="text-success mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Último Sucesso</p>
+                  <p className="text-sm font-semibold text-text-primary mt-1">{syncStatus.success}</p>
+                </div>
+              </div>
+
+              {syncStatus.error && (
+                <div className="flex items-start gap-2.5 pt-3 border-t border-border/50">
+                  <AlertTriangle size={16} className="text-danger mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Última Falha</p>
+                    <p className="text-sm font-semibold text-danger mt-1">{syncStatus.error}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-4">
+              <button 
+                onClick={testarConexaoSupabase} 
+                disabled={isTesting || isSyncing}
+                className="flex-1 h-11 border border-border hover:bg-bg-hover disabled:opacity-50 text-text-primary rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+              >
+                {isTesting ? <RefreshCw className="animate-spin" size={16} /> : null}
+                Testar Conexão
+              </button>
+              <button 
+                onClick={dispararSincronizacao}
+                disabled={isSyncing || isTesting}
+                className="flex-[2] h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-lg font-bold transition-all shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
+              >
+                {isSyncing ? <RefreshCw className="animate-spin" size={16} /> : <CloudLightning size={16} />}
+                {isSyncing ? 'Sincronizando...' : 'Sincronizar Banco Agora'}
+              </button>
+            </div>
+            <p className="text-[10px] text-text-muted text-center leading-relaxed">
+              O sistema sincroniza automaticamente em segundo plano a cada 2 horas. As gravações locais são imediatas.
+            </p>
           </div>
 
         </div>

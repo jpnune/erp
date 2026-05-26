@@ -72,7 +72,10 @@ const CANAIS_PERMITIDOS = [
   'seguranca:verificar-senha-config',
   'seguranca:atualizar',
   'seguranca:obter-email',
-  'seguranca:redefinir-via-email'
+  'seguranca:redefinir-via-email',
+  'sync:agora',
+  'sync:testar',
+  'sync:status'
 ]
 
 // Expõe a API de forma segura ao renderer

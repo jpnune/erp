@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
+import { useThemeStore } from '@/store/themeStore'
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -12,6 +13,8 @@ import {
   LogOut,
   Candy,
   Calculator,
+  Sun,
+  Moon,
 } from 'lucide-react'
 import type { Perfil } from '@/types'
 
@@ -36,6 +39,7 @@ const navItems: NavItem[] = [
 
 export default function Sidebar() {
   const { usuario, logout } = useAuthStore()
+  const { tema, toggleTema } = useThemeStore()
   const navigate = useNavigate()
 
   const handleLogout = () => {
@@ -48,16 +52,27 @@ export default function Sidebar() {
   )
 
   return (
-    <aside className="w-64 h-screen bg-bg-sidebar border-r border-border flex flex-col shrink-0">
+    <aside className="w-64 h-screen bg-bg-sidebar border-r border-border flex flex-col shrink-0 transition-colors duration-200">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-6 border-b border-border">
-        <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg shadow-accent/20">
-          <Candy size={22} className="text-text-primary" />
+      <div className="flex items-center justify-between gap-3 px-5 py-6 border-b border-border transition-colors duration-200">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-all duration-200">
+            <Candy size={22} className="text-white" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold gradient-text">Lollipop</h1>
+            <p className="text-xs text-text-muted">Sistema ERP</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-lg font-bold gradient-text">Lollipop</h1>
-          <p className="text-xs text-text-muted">Sistema ERP</p>
-        </div>
+
+        {/* Switch de Tema */}
+        <button
+          onClick={toggleTema}
+          className="p-2 rounded-lg bg-bg-hover hover:bg-border text-text-secondary hover:text-text-primary transition-all duration-200"
+          title={tema === 'light' ? 'Ativar Modo Escuro' : 'Ativar Modo Claro'}
+        >
+          {tema === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+        </button>
       </div>
 
       {/* Navigation */}

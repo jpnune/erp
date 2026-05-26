@@ -44,6 +44,14 @@ try {
   }
 }
 
+let sync = null;
+try {
+  sync = require('./sync.cjs')
+  console.log('[MAIN] Módulo de sincronização Supabase carregado.')
+} catch (err) {
+  console.error('[MAIN] Erro ao carregar módulo de sincronização:', err)
+}
+
 const isDev = !!(process.env.VITE_DEV_SERVER_URL) || process.argv.includes('--dev')
 const isDebug = process.argv.includes('--debug') || process.argv.includes('--devtools')
 const isForceProdSecurity = process.argv.includes('--force-prod-security')
@@ -470,6 +478,11 @@ app.whenReady().then(async () => {
       // Cria a janela principal do ERP Lollipop
       await createWindow();
       
+      if (sync) {
+        sync.iniciarAgendamento();
+        sync.sincronizarTudo().catch(err => console.error('[SYNC] Falha na sync inicial:', err));
+      }
+      
       // Fecha a janela de Splash suavemente
       if (splashWindow && !splashWindow.isDestroyed()) {
         splashWindow.close();
@@ -830,4 +843,26 @@ ipcMain.handle('app:dados-path', async () => {
 ipcMain.handle('dev:seed-database', async () => {
   if (!isDev) return { sucesso: false, erro: 'Apenas em dev' }
   return mockSeeder.seedDatabase()
+})
+
+// ─── IPC Handlers — Sincronização Supabase ────────────────────────────────────
+
+ipcMain.handle('sync:agora', async () => {
+  if (!sync) return { sucesso: false, erro: 'Módulo de sincronização não disponível' }
+  return sync.sincronizarTudo()
+})
+
+ipcMain.handle('sync:testar', async () => {
+  if (!sync) return { sucesso: false, erro: 'Módulo de sincronização não disponível' }
+  return sync.testarConexaoSupabase()
+})
+
+ipcMain.handle('sync:status', async () => {
+  try {
+    const success = db.getConfig('sync_status_last_success')
+    const error = db.getConfig('sync_status_last_error')
+    return { sucesso: true, last_success: success, last_error: error }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
 })

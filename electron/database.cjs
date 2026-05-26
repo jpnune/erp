@@ -15,17 +15,36 @@ let db = null
 // Em produção: salva na pasta userData do Electron (AppData do usuário)
 
 function getCaminhoDb() {
-  // Ignoramos o app.getPath('userData') porque o Playwright o redireciona para pastas temporárias.
-  // Forçamos o caminho real no disco para que tudo (dev, prod e testes) use o MESMO arquivo.
   const appName = 'erp-lollipop';
-  let userDataPath;
+  
+  // 1. Tentar ler caminho de um arquivo "caminho_banco.txt" na mesma pasta do executável (produção) ou raiz (dev)
+  try {
+    const basePath = app && app.isPackaged ? path.dirname(app.getPath('exe')) : process.cwd();
+    const configFile = path.join(basePath, 'caminho_banco.txt');
+    if (fs.existsSync(configFile)) {
+      const customPath = fs.readFileSync(configFile, 'utf-8').trim();
+      if (customPath) {
+        // Se a pasta não existir, tenta criar
+        const customDir = path.dirname(customPath);
+        if (!fs.existsSync(customDir)) {
+          fs.mkdirSync(customDir, { recursive: true });
+        }
+        console.log('[DB] Usando caminho customizado:', customPath);
+        return customPath;
+      }
+    }
+  } catch (err) {
+    console.error('[DB] Erro ao tentar ler arquivo de caminho_banco.txt', err);
+  }
 
+  // 2. Comportamento padrão (fallback)
+  let userDataPath;
   if (process.platform === 'win32') {
-    userDataPath = path.join(process.env.APPDATA, appName);
+    userDataPath = path.join(process.env.APPDATA || '', appName);
   } else if (process.platform === 'darwin') {
-    userDataPath = path.join(process.env.HOME, 'Library', 'Application Support', appName);
+    userDataPath = path.join(process.env.HOME || '', 'Library', 'Application Support', appName);
   } else {
-    userDataPath = path.join(process.env.HOME, '.config', appName);
+    userDataPath = path.join(process.env.HOME || '', '.config', appName);
   }
 
   if (!fs.existsSync(userDataPath)) {
