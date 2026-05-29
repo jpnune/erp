@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
+import { toast } from 'react-hot-toast'
 import type { Produto, MovEstoque } from '@/types'
 import {
   Search, ArrowUp, ArrowDown, ArrowUpDown,
@@ -66,11 +67,11 @@ export default function Estoque() {
         await loadProdutos()
         await loadHistorico()
       } else {
-        alert('Erro: ' + (res?.erro || 'Resposta inesperada do servidor'))
+        toast.error('Erro: ' + (res?.erro || 'Resposta inesperada do servidor'))
       }
     } catch (err: any) {
       console.error('[ESTOQUE] Erro no handleMovimentar:', err)
-      alert('Erro na comunicação: ' + err.message)
+      toast.error('Erro na comunicação: ' + err.message)
     }
   }
 

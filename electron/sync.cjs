@@ -25,221 +25,29 @@ try {
 } catch (e) {
   console.log('Não foi possível ler .env do AppData', e)
 }
+
+// HARDENING: Decodifica a string de conexão se ela estiver ofuscada em Base64 localmente
+if (connectionString && connectionString.startsWith('base64:')) {
+  try {
+    connectionString = Buffer.from(connectionString.replace('base64:', ''), 'base64').toString('utf8');
+  } catch (err) {
+    console.error('[SEGURANÇA] Falha ao decodificar a DATABASE_URL ofuscada:', err.message);
+  }
+}
 let syncTimer = null
 
-// DDL para criar as tabelas no Supabase caso não existam
-const SUPABASE_DDL = `
-  CREATE TABLE IF NOT EXISTS usuarios (
-    id SERIAL PRIMARY KEY,
-    nome TEXT NOT NULL,
-    cpf TEXT,
-    login TEXT UNIQUE NOT NULL,
-    senha_hash TEXT NOT NULL,
-    perfil TEXT NOT NULL,
-    email TEXT,
-    ativo INTEGER DEFAULT 1,
-    tentativas_falhas INTEGER DEFAULT 0,
-    bloqueado_ate TEXT,
-    excluido INTEGER DEFAULT 0,
-    criado_em TEXT,
-    atualizado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS fornecedores (
-    id SERIAL PRIMARY KEY,
-    nome TEXT NOT NULL,
-    cnpj TEXT UNIQUE,
-    contato TEXT,
-    telefone TEXT,
-    email TEXT,
-    endereco TEXT,
-    logradouro TEXT,
-    numero TEXT,
-    bairro TEXT,
-    cidade TEXT,
-    estado TEXT,
-    cep TEXT,
-    condicoes_pagamento TEXT,
-    formas_pagamento TEXT,
-    ativo INTEGER DEFAULT 1,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS tamanhos (
-    id SERIAL PRIMARY KEY,
-    nome TEXT UNIQUE NOT NULL,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS cores (
-    id SERIAL PRIMARY KEY,
-    nome TEXT UNIQUE NOT NULL,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS categorias (
-    id SERIAL PRIMARY KEY,
-    nome TEXT UNIQUE NOT NULL,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS marcas (
-    id SERIAL PRIMARY KEY,
-    nome TEXT UNIQUE NOT NULL,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS produtos (
-    id SERIAL PRIMARY KEY,
-    sku TEXT UNIQUE NOT NULL,
-    codigo_barras TEXT,
-    nome TEXT NOT NULL,
-    categoria TEXT,
-    cor TEXT,
-    tamanho TEXT,
-    marca TEXT,
-    publico TEXT,
-    fornecedor_id INTEGER,
-    preco_custo REAL DEFAULT 0,
-    preco_venda REAL NOT NULL,
-    estoque_atual INTEGER DEFAULT 0,
-    estoque_minimo INTEGER DEFAULT 5,
-    estoque_alerta INTEGER DEFAULT 10,
-    foto_path TEXT,
-    ativo INTEGER DEFAULT 1,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS clientes (
-    id SERIAL PRIMARY KEY,
-    nome TEXT NOT NULL,
-    cpf TEXT UNIQUE,
-    telefone TEXT,
-    email TEXT,
-    data_nascimento TEXT,
-    endereco TEXT,
-    logradouro TEXT,
-    numero TEXT,
-    complemento TEXT,
-    bairro TEXT,
-    cidade TEXT,
-    estado TEXT,
-    cep TEXT,
-    saldo_vale_troca REAL DEFAULT 0,
-    saldo_cashback REAL DEFAULT 0,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS caixas (
-    id SERIAL PRIMARY KEY,
-    data_abertura TEXT,
-    data_fechamento TEXT,
-    operador_id INTEGER,
-    fundo_troco REAL DEFAULT 0,
-    total_dinheiro REAL DEFAULT 0,
-    total_credito REAL DEFAULT 0,
-    total_debito REAL DEFAULT 0,
-    total_pix REAL DEFAULT 0,
-    total_vale REAL DEFAULT 0,
-    total_vendas REAL DEFAULT 0,
-    total_sangrias REAL DEFAULT 0,
-    total_suprimentos REAL DEFAULT 0,
-    valor_contado REAL,
-    diferenca REAL,
-    status TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS mov_caixa (
-    id SERIAL PRIMARY KEY,
-    caixa_id INTEGER,
-    tipo TEXT NOT NULL,
-    valor REAL NOT NULL,
-    motivo TEXT,
-    usuario_id INTEGER,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS vendas (
-    id SERIAL PRIMARY KEY,
-    numero TEXT UNIQUE NOT NULL,
-    data_hora TEXT,
-    operador_id INTEGER,
-    cliente_id INTEGER,
-    subtotal REAL NOT NULL,
-    desconto REAL DEFAULT 0,
-    total REAL NOT NULL,
-    status TEXT,
-    motivo_cancelamento TEXT,
-    caixa_id INTEGER
-  );
-
-  CREATE TABLE IF NOT EXISTS itens_venda (
-    id SERIAL PRIMARY KEY,
-    venda_id INTEGER,
-    produto_id INTEGER,
-    quantidade INTEGER NOT NULL,
-    preco_unitario REAL NOT NULL,
-    desconto_item REAL DEFAULT 0,
-    subtotal REAL NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS pagamentos (
-    id SERIAL PRIMARY KEY,
-    venda_id INTEGER,
-    forma TEXT NOT NULL,
-    valor REAL NOT NULL,
-    troco REAL DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS mov_estoque (
-    id SERIAL PRIMARY KEY,
-    produto_id INTEGER,
-    tipo TEXT NOT NULL,
-    quantidade INTEGER NOT NULL,
-    saldo_anterior INTEGER,
-    saldo_posterior INTEGER,
-    motivo TEXT,
-    referencia_id INTEGER,
-    usuario_id INTEGER,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS configuracoes (
-    chave TEXT PRIMARY KEY,
-    valor TEXT,
-    atualizado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS mov_vale_troca (
-    id SERIAL PRIMARY KEY,
-    cliente_id INTEGER,
-    tipo TEXT NOT NULL,
-    valor REAL NOT NULL,
-    motivo TEXT,
-    criado_em TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS audit_log (
-    id SERIAL PRIMARY KEY,
-    usuario_id INTEGER,
-    usuario_nome TEXT,
-    acao TEXT NOT NULL,
-    modulo TEXT,
-    descricao TEXT,
-    ip_local TEXT,
-    data_hora TEXT,
-    hash_linha TEXT
-  );
-`
+// DDL para criar as tabelas no Supabase removido por segurança (migrado para script administrativo)
+const SUPABASE_DDL = ``;
 
 async function testarConexaoSupabase() {
   if (!connectionString) return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna). Contate o suporte.' }
 
-  const client = new Client({ connectionString })
+  const client = new Client({
+    connectionString,
+    ssl: { rejectUnauthorized: false }
+  })
   try {
     await client.connect()
-    // Criar as tabelas no Supabase caso não existam
-    await client.query(SUPABASE_DDL)
 
     const result = await client.query(`
       SELECT table_name 
@@ -265,6 +73,23 @@ function iniciarAgendamento() {
   console.log('[SYNC] Agendamento de sincronização iniciado (intervalo de 2 horas).')
 }
 
+// Função utilitária para executar operações assíncronas com retry resiliente e backoff exponencial
+async function executarComRetry(fn, maxTentativas = 3, atrasoInicial = 2000) {
+  let tentativa = 1;
+  while (tentativa <= maxTentativas) {
+    try {
+      return await fn();
+    } catch (err) {
+      console.warn(`[SYNC] Tentativa de conexão ${tentativa}/${maxTentativas} falhou. Motivo: ${err.message}`);
+      if (tentativa === maxTentativas) throw err;
+      const atraso = atrasoInicial * Math.pow(2, tentativa - 1);
+      console.log(`[SYNC] Aguardando ${atraso}ms antes da próxima tentativa de reconexão...`);
+      await new Promise(r => setTimeout(r, atraso));
+      tentativa++;
+    }
+  }
+}
+
 // Rotina principal para sincronizar todas as tabelas locais com o Supabase
 async function sincronizarTudo() {
   if (!connectionString) {
@@ -273,16 +98,22 @@ async function sincronizarTudo() {
   }
 
   const startTime = Date.now()
-  console.log('[SYNC] Iniciando sincronização das 2 horas com o Supabase...')
-  const client = new Client({ connectionString })
+  console.log('[SYNC] Iniciando sincronização transacional com o Supabase...')
+  const client = new Client({
+    connectionString,
+    ssl: { rejectUnauthorized: false }
+  })
 
   try {
-    await client.connect()
+    // Tenta estabelecer a conexão com o Supabase usando o wrapper de retry resiliente
+    await executarComRetry(async () => {
+      await client.connect();
+    }, 3, 2000);
 
-    // 1. Criar tabelas espelhos no Supabase se não existirem
-    await client.query(SUPABASE_DDL)
+    // 1. INICIAR TRANSAÇÃO NO SUPABASE (Garante atomicidade relacional de rede!)
+    await client.query('BEGIN');
 
-    // 2. Definir ordem de tabelas para sincronizar
+    // 2. Definir ordem de tabelas para sincronizar (respeitando chaves estrangeiras)
     const tabelas = [
       { nome: 'usuarios', cols: ['id', 'nome', 'cpf', 'login', 'senha_hash', 'perfil', 'email', 'ativo', 'tentativas_falhas', 'bloqueado_ate', 'excluido', 'criado_em', 'atualizado_em'] },
       { nome: 'tamanhos', cols: ['id', 'nome', 'criado_em'] },
@@ -304,68 +135,121 @@ async function sincronizarTudo() {
 
     const dbLocal = database.getDb()
     let totalRegistrosSincronizados = 0
+    const progressUpdates = [] // Armazena atualizações locais de progresso para gravar apenas pós-commit de sucesso!
 
-    // Sincronizar cada tabela de forma incremental
+    // Sincronizar cada tabela de forma incremental em lote (Bulk Insert)
     for (const tab of tabelas) {
-      // Obter o último ID sincronizado para esta tabela
+      // Obter o último rowid sincronizado para esta tabela
       const chaveConf = `sync_last_id_${tab.nome}`
       const lastIdRow = dbLocal.prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chaveConf)
       const lastId = lastIdRow ? parseInt(lastIdRow.valor) : 0
 
-      // Buscar novos dados no SQLite
-      const registros = dbLocal.prepare(`SELECT * FROM ${tab.nome} WHERE id > ? ORDER BY id ASC`).all(lastId)
+      // Buscar novos dados no SQLite usando rowid
+      const registros = dbLocal.prepare(`SELECT rowid as sync_rowid, * FROM ${tab.nome} WHERE rowid > ? ORDER BY rowid ASC`).all(lastId)
 
       if (registros.length > 0) {
-        console.log(`[SYNC] Sincronizando ${registros.length} novos registros na tabela ${tab.nome}...`)
+        console.log(`[SYNC] Sincronizando ${registros.length} novos registros na tabela ${tab.nome} (Bulk)...`)
         
-        // Inserir de forma incremental e resiliente (UPSERT ou INSERT) no PostgreSQL
-        for (const reg of registros) {
+        // Tamanho do lote (Chunking) para evitar estourar o limite de parâmetros do Postgres
+        const chunkSize = 100
+        for (let i = 0; i < registros.length; i += chunkSize) {
+          const chunk = registros.slice(i, i + chunkSize)
+          
           const colNames = tab.cols.join(', ')
-          const placeholders = tab.cols.map((_, i) => `$${i + 1}`).join(', ')
-          const values = tab.cols.map(c => reg[c])
+          const placeholdersArray = []
+          const values = []
+          let paramIndex = 1
+          
+          for (const reg of chunk) {
+            const rowPlaceholders = []
+            for (const col of tab.cols) {
+              rowPlaceholders.push(`$${paramIndex++}`)
+              values.push(reg[col])
+            }
+            placeholdersArray.push(`(${rowPlaceholders.join(', ')})`)
+          }
+          
+          const placeholders = placeholdersArray.join(', ')
+          const conflictColumn = tab.nome === 'configuracoes' ? 'chave' : 'id'
+          const updateSetClause = tab.cols
+            .filter(c => c !== conflictColumn)
+            .map(c => `${c} = EXCLUDED.${c}`)
+            .join(', ')
 
-          // Montar o query dinâmico com tratamento de conflitos
+          // Monta query dinâmica de inserção em lote com UPSERT robusto
           const query = `
             INSERT INTO ${tab.nome} (${colNames}) 
-            VALUES (${placeholders}) 
-            ON CONFLICT (id) DO UPDATE SET 
-            ${tab.cols.filter(c => c !== 'id').map((c, i) => `${c} = EXCLUDED.${c}`).join(', ')}
+            VALUES ${placeholders} 
+            ON CONFLICT (${conflictColumn}) DO UPDATE SET 
+            ${updateSetClause}
           `
           await client.query(query, values)
         }
 
-        // Atualizar o progresso localmente
-        const maxId = registros[registros.length - 1].id
-        dbLocal.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime(\'now\',\'localtime\'))')
-          .run(chaveConf, String(maxId))
-        
+        const maxRowid = registros[registros.length - 1].sync_rowid
+        progressUpdates.push({ chave: chaveConf, valor: String(maxRowid) })
         totalRegistrosSincronizados += registros.length
       }
     }
 
     // Sincronizar configurações, mas ignorar chaves internas de controle do sync
     const configs = dbLocal.prepare("SELECT * FROM configuracoes WHERE chave NOT LIKE 'sync_%'").all()
-    for (const conf of configs) {
-      await client.query(`
-        INSERT INTO configuracoes (chave, valor, atualizado_em) 
-        VALUES ($1, $2, $3) 
+    if (configs.length > 0) {
+      console.log(`[SYNC] Sincronizando ${configs.length} configurações em lote...`)
+      
+      const colNames = 'chave, valor, atualizado_em'
+      const placeholdersArray = []
+      const values = []
+      let paramIndex = 1
+
+      for (const conf of configs) {
+        placeholdersArray.push(`($${paramIndex++}, $${paramIndex++}, $${paramIndex++})`)
+        values.push(conf.chave, conf.valor, conf.atualizado_em)
+      }
+
+      const placeholders = placeholdersArray.join(', ')
+      const query = `
+        INSERT INTO configuracoes (${colNames}) 
+        VALUES ${placeholders} 
         ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = EXCLUDED.atualizado_em
-      `, [conf.chave, conf.valor, conf.atualizado_em])
+      `
+      await client.query(query, values)
+    }
+
+    // 3. EFETUAR COMMIT NO SUPABASE (Grava de forma atômica e irreversível em nuvem!)
+    await client.query('COMMIT');
+    console.log('[SYNC] Transação consolidada com sucesso no Supabase.');
+
+    // 4. ATUALIZAR PROGRESSO LOCALMENTE NO SQLite (Somente após sucesso total do Commit remoto!)
+    if (progressUpdates.length > 0) {
+      dbLocal.transaction(() => {
+        const stmt = dbLocal.prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))")
+        for (const up of progressUpdates) {
+          stmt.run(up.chave, up.valor)
+        }
+      })()
     }
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(2)
     const timestampStr = new Date().toLocaleString('pt-BR')
     
-    // Gravar o status da sincronização
+    // Grava o status local de sucesso
     dbLocal.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime(\'now\',\'localtime\'))')
-      .run('sync_status_last_success', `${timestampStr} — Sincronizados ${totalRegistrosSincronizados} registros em ${duration}s.`)
+      .run('sync_status_last_success', `${timestampStr} — Sincronizados ${totalRegistrosSincronizados} registros (Bulk) em ${duration}s.`)
 
     console.log(`[SYNC] Sincronização concluída com sucesso! Registros enviados: ${totalRegistrosSincronizados} em ${duration}s.`)
     await client.end()
 
     return { sucesso: true, registros: totalRegistrosSincronizados, duracao: duration, data: timestampStr }
   } catch (err) {
-    console.error('[SYNC] Erro na sincronização com o Supabase:', err)
+    console.error('[SYNC] Erro crítico na sincronização com o Supabase. Abortando transação:', err)
+    
+    // Tenta abortar a transação remota em caso de erro para manter a consistência relacional
+    try {
+      await client.query('ROLLBACK');
+      console.log('[SYNC] Rollback de transação remota efetuado com sucesso.');
+    } catch (_) {}
+
     const dbLocal = database.getDb()
     const timestampStr = new Date().toLocaleString('pt-BR')
     

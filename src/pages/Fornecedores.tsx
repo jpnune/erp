@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
+import { toast } from 'react-hot-toast'
 import { formatarCNPJ, formatarTelefone } from '@/utils/formatters'
 import type { Fornecedor } from '@/types'
 import { Truck, Plus, Edit, X, ArrowUp, ArrowDown, ArrowUpDown, Search, ChevronDown } from 'lucide-react'
@@ -97,7 +98,7 @@ export default function Fornecedores() {
     else res = await invoke<{sucesso: boolean, erro?: string}>('fornecedores:criar', form)
     
     if (res && !res.sucesso) {
-      alert(res.erro || 'Erro ao salvar fornecedor');
+      toast.error(res.erro || 'Erro ao salvar fornecedor');
       return;
     }
 

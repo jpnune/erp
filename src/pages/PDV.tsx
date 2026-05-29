@@ -126,26 +126,26 @@ export default function PDV() {
 
   async function executarAcaoCaixa() {
     if (!caixa || !menuCaixaAcao) return
-    const valor = parseFloat(acaoValor) || 0
+    const valor = parseFloat(acaoValor.replace(',', '.')) || 0
 
     if (menuCaixaAcao === 'sangria' || menuCaixaAcao === 'suprimento') {
-      if (valor <= 0 || !acaoMotivo.trim()) return alert('Informe valor e motivo')
+      if (valor <= 0 || !acaoMotivo.trim()) return toast.error('Informe valor e motivo')
       const endpoint = menuCaixaAcao === 'sangria' ? 'caixa:sangria' : 'caixa:suprimento'
       const res = await invoke<{ sucesso: boolean; erro?: string }>(endpoint, {
         caixa_id: caixa.id, valor, motivo: acaoMotivo, usuario_id: usuario?.id
       })
       if (res.sucesso) {
-        alert(`${menuCaixaAcao === 'sangria' ? 'Sangria' : 'Suprimento'} realizada!`)
+        toast.success(`${menuCaixaAcao === 'sangria' ? 'Sangria' : 'Suprimento'} realizada!`)
         checkCaixa()
         setShowMenuCaixa(false)
         setMenuCaixaAcao(null)
         setAcaoValor('')
         setAcaoMotivo('')
       } else {
-        alert('Erro: ' + res.erro)
+        toast.error('Erro: ' + res.erro)
       }
     } else if (menuCaixaAcao === 'fechamento') {
-      if (valor <= 0) return alert('Informe o valor contado em caixa')
+      if (valor <= 0) return toast.error('Informe o valor contado em caixa')
       const resumo = await invoke<any>('caixa:resumo', { caixaId: caixa.id })
       setConferenciaFechamento({
         ...resumo,
@@ -189,7 +189,7 @@ export default function PDV() {
   }
 
   async function confirmarAutorizacao() {
-    if (!authForm.login || !authForm.senha) return alert('Informe login e senha')
+    if (!authForm.login || !authForm.senha) return toast.error('Informe login e senha')
     const res = await invoke<{ sucesso: boolean; usuario?: any; erro?: string }>('auth:login', { login: authForm.login, senha: authForm.senha })
     console.log('Resultado Autorização:', res)
     
@@ -198,11 +198,11 @@ export default function PDV() {
         setShowAuthModal(false)
         if (authCallback) authCallback()
       } else {
-        alert('Este usuário não tem permissão de Gerente ou Administrador.')
+        toast.error('Este usuário não tem permissão de Gerente ou Administrador.')
       }
     } else {
       const msgErro = res?.erro || 'Usuário não encontrado ou senha incorreta'
-      alert('Falha na autorização: ' + msgErro)
+      toast.error('Falha na autorização: ' + msgErro)
     }
   }
 
@@ -217,10 +217,10 @@ export default function PDV() {
     if (!motivo) return
     const res = await invoke<{ sucesso: boolean; erro?: string }>('vendas:cancelar', { vendaId, motivo, usuarioId: usuario?.id })
     if (res.sucesso) {
-      alert('Venda cancelada')
+      toast.success('Venda cancelada')
       loadVendasHoje()
     } else {
-      alert('Erro: ' + res.erro)
+      toast.error('Erro: ' + res.erro)
     }
   }
 
@@ -238,7 +238,7 @@ export default function PDV() {
 
   function adicionarAoCarrinho(prod: ProdutoBusca) {
     if (prod.estoque_atual <= 0) {
-      alert(`Produto "${prod.nome}" está esgotado no estoque!`)
+      toast.error(`Produto "${prod.nome}" está esgotado no estoque!`)
       return
     }
     
@@ -266,7 +266,7 @@ export default function PDV() {
     })
     
     if (estoqueExcedido) {
-      alert(`Quantidade excede o estoque disponível de ${prod.estoque_atual} unidades!`)
+      toast.error(`Quantidade excede o estoque disponível de ${prod.estoque_atual} unidades!`)
       return
     }
     
@@ -291,7 +291,7 @@ export default function PDV() {
     }))
     
     if (estoqueExcedido) {
-      alert(`Limite de estoque atingido! Estoque máximo disponível: ${estoqueMax} unidades.`)
+      toast.error(`Limite de estoque atingido! Estoque máximo disponível: ${estoqueMax} unidades.`)
     }
   }
 
@@ -333,10 +333,10 @@ export default function PDV() {
         const vendaCompleta = await invoke<Venda>('vendas:buscar', { vendaId: res.vendaId })
         if (vendaCompleta) setVendaVisualizar(vendaCompleta)
       } else {
-        alert(`Venda ${res.numero} realizada com sucesso!`)
+        toast.success(`Venda ${res.numero} realizada com sucesso!`)
       }
     } else {
-      alert(`Erro ao finalizar venda: ${res.erro}`)
+      toast.error(`Erro ao finalizar venda: ${res.erro}`)
     }
   }
 
@@ -367,10 +367,10 @@ export default function PDV() {
         const vendaCompleta = await invoke<Venda>('vendas:buscar', { vendaId: res.vendaId })
         if (vendaCompleta) setVendaVisualizar(vendaCompleta)
       } else {
-        alert(`Venda ${res.numero} realizada com sucesso!`)
+        toast.success(`Venda ${res.numero} realizada com sucesso!`)
       }
     } else {
-      alert(`Erro ao finalizar venda: ${res.erro}`)
+      toast.error(`Erro ao finalizar venda: ${res.erro}`)
     }
   }
 
@@ -380,11 +380,11 @@ export default function PDV() {
       setValorRecebidoDinheiro(total.toString())
     } else if (forma === 'vale') {
       if (!clienteSelecionado) {
-        alert('Selecione um cliente para usar o Vale-Troca')
+        toast.error('Selecione um cliente para usar o Vale-Troca')
         return
       }
       if (clienteSelecionado.saldo_vale_troca < total) {
-        alert(`Saldo insuficiente! O cliente tem ${formatarMoeda(clienteSelecionado.saldo_vale_troca)}`)
+        toast.error(`Saldo insuficiente! O cliente tem ${formatarMoeda(clienteSelecionado.saldo_vale_troca)}`)
         return
       }
       finalizarVenda('vale')
@@ -1079,12 +1079,12 @@ export default function PDV() {
                                   const v = parseFloat(valorPagamentoParcial || '0')
                                   if (formaSelecionada === 'vale') {
                                     if (!clienteSelecionado) {
-                                      alert('Selecione um cliente para usar o vale')
+                                      toast.error('Selecione um cliente para usar o vale')
                                       return
                                     }
                                     const valeGasto = pagamentosLancados.filter(p => p.forma === 'vale').reduce((s, p) => s + p.valor, 0)
                                     if (clienteSelecionado.saldo_vale_troca - valeGasto < v) {
-                                      alert('Saldo de Vale-Troca insuficiente')
+                                      toast.error('Saldo de Vale-Troca insuficiente')
                                       return
                                     }
                                   }
@@ -1093,7 +1093,7 @@ export default function PDV() {
                                     setFormaSelecionada(null)
                                     setValorPagamentoParcial('')
                                   } else {
-                                    alert('Valor inválido ou acima do saldo restante!')
+                                    toast.error('Valor inválido ou acima do saldo restante!')
                                   }
                                 }}
                                 disabled={parseFloat(valorPagamentoParcial || '0') <= 0 || parseFloat(valorPagamentoParcial || '0') > (saldoRestante + 0.01)}
@@ -1329,10 +1329,21 @@ export default function PDV() {
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-2">{menuCaixaAcao === 'fechamento' ? 'Valor Físico em Caixa (R$)' : 'Valor (R$)'}</label>
                   <input 
                     id="input-valor-contado"
-                    type="number" 
-                    step="0.01" 
+                    type="text" 
                     value={acaoValor} 
-                    onChange={e => setAcaoValor(e.target.value)} 
+                    onChange={e => {
+                      const val = e.target.value.replace(/[^0-9.,]/g, '')
+                      setAcaoValor(val)
+                    }} 
+                    onBlur={() => {
+                      if (acaoValor) {
+                        const num = parseFloat(acaoValor.replace(',', '.'))
+                        if (!isNaN(num)) {
+                          setAcaoValor(num.toFixed(2).replace('.', ','))
+                        }
+                      }
+                    }}
+                    placeholder="0,00"
                     className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-accent outline-none transition-colors" 
                   />
                 </div>

@@ -55,7 +55,7 @@ try {
 const isDev = !!(process.env.VITE_DEV_SERVER_URL) || process.argv.includes('--dev')
 const isDebug = process.argv.includes('--debug') || process.argv.includes('--devtools')
 const isForceProdSecurity = process.argv.includes('--force-prod-security')
-const isProductionSecurity = (!isDev && !isDebug) || isForceProdSecurity
+const isProductionSecurity = ((!isDev && !isDebug) || isForceProdSecurity) && process.env.NODE_ENV !== 'test'
 const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'
 
 // Início do log de sessão
@@ -443,6 +443,28 @@ app.whenReady().then(async () => {
   // 1. Cria a janela de Splash Screen imediatamente
   createSplashWindow();
 
+  // 2. Validação Estrita de Whitelist de Hardware (Segurança Anti-Hacker)
+  const security = require('./security.cjs');
+  const validacaoHardware = security.verificarAutorizacaoHardware();
+  
+  if (isProductionSecurity && !validacaoHardware.autorizado) {
+    logger.error(`[SEGURANÇA] Bloqueio de Inicialização: Máquina não autorizada. Hostname: ${validacaoHardware.hostname} | MAC Principal: ${validacaoHardware.macPrincipal}`);
+    
+    // Pequeno atraso para a janela de splash carregar e o usuário ver a mensagem antes de encerrar
+    setTimeout(() => {
+      atualizarSplash('Erro de Segurança: Máquina Não Homologada.');
+      dialog.showErrorBox(
+        'Segurança: Máquina Não Homologada',
+        `Este computador (Hostname: "${validacaoHardware.hostname}") não está autorizado a executar o ERP Lollipop.\n\n` +
+        `Para homologar esta máquina na whitelist de produção, envie o seguinte endereço físico ao administrador:\n` +
+        `👉 MAC Address: ${validacaoHardware.macPrincipal}\n\n` +
+        `O aplicativo será encerrado imediatamente por motivos de segurança.`
+      );
+      app.quit();
+    }, 800);
+    return;
+  }
+
   try { 
     if (db && typeof db.inicializar === 'function') {
       atualizarSplash('Conectando ao banco de dados...');
@@ -761,6 +783,23 @@ ipcMain.on('log-message', (event, { level, msg, data }) => {
   if (level === 'error') logger.error(`[RENDER] ${msg}`, data);
   else if (level === 'warn') logger.warn(`[RENDER] ${msg}`, data);
   else logger.info(`[RENDER] ${msg}`, data);
+})
+
+ipcMain.handle('logs:obter', async () => {
+  try {
+    const logPath = logger.getLogPath()
+    if (!fs.existsSync(logPath)) return ''
+    // Retorna os últimos 50kb de log para não sobrecarregar
+    const stats = fs.statSync(logPath)
+    const chunkSize = Math.min(stats.size, 50000)
+    const fd = fs.openSync(logPath, 'r')
+    const buffer = Buffer.alloc(chunkSize)
+    fs.readSync(fd, buffer, 0, chunkSize, stats.size - chunkSize)
+    fs.closeSync(fd)
+    return buffer.toString('utf8')
+  } catch (err) {
+    return `Erro ao ler logs: ${err.message}`
+  }
 });
 
 ipcMain.handle('config:set', async (_, { chave, valor }) => {

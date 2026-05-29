@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { invoke } from '@/utils/api'
+import { toast } from 'react-hot-toast'
 import type { Usuario, AuditLog } from '@/types'
 import { PERFIL_LABELS, formatarDataHora } from '@/utils/formatters'
 import { Shield, Users, ScrollText, HardDrive, Plus, X, UserCheck, UserX, KeyRound, Pencil, Trash2, Lock, Cloud, CloudLightning, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
@@ -39,11 +40,30 @@ export default function Admin() {
   const [isSyncing, setIsSyncing] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
 
+  // Observabilidade (Logs)
+  const [logs, setLogs] = useState('')
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false)
+
   useEffect(() => {
     if (tab === 'usuarios') loadUsuarios()
-    if (tab === 'audit') loadAudit()
+    if (tab === 'audit') {
+      loadAudit()
+      if (isAdmInicial) loadLogs()
+    }
+    if (tab === 'backup') loadSyncStatus()
     if (tab === 'configs') loadConfigs()
   }, [tab])
+
+  async function loadLogs() {
+    setIsLoadingLogs(true)
+    try {
+      const logsTexto = await invoke<string>('logs:obter')
+      setLogs(logsTexto || 'Nenhum log técnico encontrado.')
+    } catch (err) {
+      setLogs('Erro ao ler logs do sistema.')
+    }
+    setIsLoadingLogs(false)
+  }
 
   useEffect(() => {
     if (showSecurityPrompt) {
@@ -92,13 +112,13 @@ export default function Admin() {
     try {
       const res = await invoke<{ sucesso: boolean; registros?: number; duracao?: string; erro?: string }>('sync:agora')
       if (res && res.sucesso) {
-        alert(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`)
+        toast.success(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`)
       } else {
-        alert(`Falha na sincronização:\n❌ ${res.erro || 'Erro desconhecido'}`)
+        toast.error(`Falha na sincronização:\n❌ ${res.erro || 'Erro desconhecido'}`)
       }
       await loadSyncStatus()
     } catch (err: any) {
-      alert(`Erro na sincronização: ${err.message}`)
+      toast.error(`Erro na sincronização: ${err.message}`)
     } finally {
       setIsSyncing(false)
     }
@@ -109,12 +129,12 @@ export default function Admin() {
     try {
       const res = await invoke<{ sucesso: boolean; erro?: string }>('sync:testar')
       if (res && res.sucesso) {
-        alert('Conexão com o Supabase estabelecida com sucesso! ⚡')
+        toast.success('Conexão com o Supabase estabelecida com sucesso! ⚡')
       } else {
-        alert(`Falha ao conectar no Supabase:\n❌ ${res.erro || 'Verifique sua conexão e arquivo .env'}`)
+        toast.error(`Falha ao conectar no Supabase:\n❌ ${res.erro || 'Verifique sua conexão e arquivo .env'}`)
       }
     } catch (err: any) {
-      alert(`Erro no teste: ${err.message}`)
+      toast.error(`Erro no teste: ${err.message}`)
     } finally {
       setIsTesting(false)
     }
@@ -136,7 +156,7 @@ export default function Admin() {
         setTab('configs')
       } else {
         console.warn('[AVISO] Senha de segurança inválida!');
-        alert('Senha de segurança incorreta!')
+        toast.error('Senha de segurança incorreta!')
       }
     } catch (err) {
       console.error('[ERRO] Falha na comunicação com o banco:', err);
@@ -145,7 +165,7 @@ export default function Admin() {
 
   async function handleRedefinirSenha() {
     if (!securityConfigs.alert_email) {
-      setTimeout(() => alert('Por favor, configure um e-mail de alerta antes de enviar a redefinição.'), 10)
+      setTimeout(() => toast.error('Por favor, configure um e-mail de alerta antes de enviar a redefinição.'), 10)
       return
     }
 
@@ -156,15 +176,15 @@ export default function Admin() {
       if (res.sucesso) {
         await loadSecurityEmail()
         setTimeout(() => {
-          alert(`Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${mascararEmail(res.email)}\n\n(Simulação offline: a senha foi redefinida.)`)
+          toast.success(`Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${mascararEmail(res.email)}\n\n(Simulação offline: a senha foi redefinida.)`)
           document.getElementById('input-admin-senha-seguranca')?.focus()
         }, 10)
       } else {
-        setTimeout(() => alert('Erro ao tentar redefinir senha: ' + (res.erro || 'verifique se o e-mail está configurado corretamente.')), 10)
+        setTimeout(() => toast.error('Erro ao tentar redefinir senha: ' + (res.erro || 'verifique se o e-mail está configurado corretamente.')), 10)
       }
     } catch (err) {
       console.error('Erro na redefinição:', err)
-      setTimeout(() => alert('Falha ao comunicar com o servidor de redefinição.'), 10)
+      setTimeout(() => toast.error('Falha ao comunicar com o servidor de redefinição.'), 10)
     }
   }
 
@@ -175,11 +195,11 @@ export default function Admin() {
       novaSenhaConfig: securityConfigs.novaSenhaConfig || null
     })
     if (res.sucesso) {
-      alert('Configurações de segurança atualizadas!')
+      toast.success('Configurações de segurança atualizadas!')
       setSecurityConfigs(p => ({ ...p, novaSenhaMestra: '', novaSenhaConfig: '' }))
       await loadSecurityEmail()
     } else {
-      alert('Erro: ' + res.erro)
+      toast.error('Erro: ' + res.erro)
     }
   }
 
@@ -188,12 +208,12 @@ export default function Admin() {
     await invoke('config:set', { chave: 'endereco_loja', valor: configs.endereco_loja })
     await invoke('config:set', { chave: 'telefone_loja', valor: configs.telefone_loja })
     await invoke('config:set', { chave: 'cnpj_loja', valor: configs.cnpj_loja })
-    alert('Configurações salvas!')
+    toast.success('Configurações salvas!')
   }
 
   async function salvarUsuario() {
     if (!form.nome.trim() || !form.cpf.trim() || !form.login.trim() || (!editingUserId && !form.senha.trim())) {
-      alert('Por favor, preencha todos os campos obrigatórios.');
+      toast.error('Por favor, preencha todos os campos obrigatórios.');
       return;
     }
 
@@ -205,7 +225,7 @@ export default function Admin() {
     }
 
     if (res && res.sucesso === false) {
-      alert('Erro ao salvar: ' + res.erro);
+      toast.error('Erro ao salvar: ' + res.erro);
       return;
     }
 
@@ -220,13 +240,13 @@ export default function Admin() {
     try {
       const res = await invoke<{ sucesso: boolean; mensagem?: string; erro?: string }>('usuarios:enviar-reset-senha', { id: editingUserId })
       if (res && res.sucesso) {
-        alert(res.mensagem || 'E-mail enviado!')
+        toast.success(res.mensagem || 'E-mail enviado!')
       } else {
-        alert('Erro: ' + res?.erro)
+        toast.error('Erro: ' + res?.erro)
       }
     } catch (err) {
       console.error(err)
-      alert('Falha ao redefinir senha.')
+      toast.error('Falha ao redefinir senha.')
     }
   }
 
@@ -241,7 +261,7 @@ export default function Admin() {
     if (res?.sucesso) {
       loadUsuarios()
     } else {
-      alert(res?.erro || 'Erro ao deletar usuário.')
+      toast.error(res?.erro || 'Erro ao deletar usuário.')
     }
   }
 
@@ -249,7 +269,11 @@ export default function Admin() {
     const pasta = await invoke<string | null>('backup:escolher-pasta')
     if (!pasta) return
     const res = await invoke<{ sucesso: boolean; caminho?: string; erro?: string }>('backup:criar', { pastaDestino: pasta })
-    alert(res.sucesso ? `Backup salvo em:\n${res.caminho}` : `Erro: ${res.erro}`)
+    if (res.sucesso) {
+      toast.success(`Backup salvo em:\n${res.caminho}`)
+    } else {
+      toast.error(`Erro: ${res.erro}`)
+    }
   }
 
   async function restaurarBackup() {
@@ -257,10 +281,10 @@ export default function Admin() {
     if (!arquivo) return
     const res = await invoke<{ sucesso: boolean; erro?: string }>('backup:restaurar', { arquivoBackup: arquivo })
     if (res.sucesso) {
-      alert('Backup restaurado com sucesso! O aplicativo será recarregado.')
+      toast.success('Backup restaurado com sucesso! O aplicativo será recarregado.')
       window.location.reload()
     } else {
-      alert(`Erro ao restaurar: ${res.erro}`)
+      toast.error(`Erro ao restaurar: ${res.erro}`)
     }
   }
 
@@ -349,42 +373,136 @@ export default function Admin() {
 
       {/* Audit Log */}
       {tab === 'audit' && (
-        <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-bg-sidebar"><tr className="border-b border-border">
-              <th className="text-left px-4 py-3 text-text-secondary font-medium">Data/Hora</th>
-              <th className="text-left px-4 py-3 text-text-secondary font-medium">Usuário</th>
-              <th className="text-left px-4 py-3 text-text-secondary font-medium">Ação</th>
-              <th className="text-left px-4 py-3 text-text-secondary font-medium">Módulo</th>
-              <th className="text-left px-4 py-3 text-text-secondary font-medium">Descrição</th>
-            </tr></thead>
-            <tbody className="divide-y divide-border/50">
-              {auditLog.map(a => (
-                <tr key={a.id} className="hover:bg-bg-hover/50">
-                  <td className="px-4 py-2 text-text-muted text-xs">{formatarDataHora(a.data_hora)}</td>
-                  <td className="px-4 py-2 text-text-secondary text-xs">{a.usuario_nome || '—'}</td>
-                  <td className="px-4 py-2"><span className="text-xs px-2 py-0.5 rounded bg-accent/10 text-accent-light font-mono">{a.acao}</span></td>
-                  <td className="px-4 py-2 text-text-secondary text-xs">{a.modulo || '—'}</td>
-                  <td className="px-4 py-2 text-text-secondary text-xs">{a.descricao || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-6">
+          <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-bg-sidebar"><tr className="border-b border-border">
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Data/Hora</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Usuário</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Ação</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Módulo</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-medium">Descrição</th>
+              </tr></thead>
+              <tbody className="divide-y divide-border/50">
+                {auditLog.map(a => (
+                  <tr key={a.id} className="hover:bg-bg-hover/50">
+                    <td className="px-4 py-2 text-text-muted text-xs">{formatarDataHora(a.data_hora)}</td>
+                    <td className="px-4 py-2 text-text-secondary text-xs">{a.usuario_nome || '—'}</td>
+                    <td className="px-4 py-2"><span className="text-xs px-2 py-0.5 rounded bg-accent/10 text-accent-light font-mono">{a.acao}</span></td>
+                    <td className="px-4 py-2 text-text-secondary text-xs">{a.modulo || '—'}</td>
+                    <td className="px-4 py-2 text-text-secondary text-xs">{a.descricao || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {isAdmInicial && (
+            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-4">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="p-2.5 bg-danger/10 rounded-xl text-danger">
+                  <AlertTriangle size={24} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-text-primary">Observabilidade do Sistema</h3>
+                  <p className="text-xs text-text-secondary mt-0.5">Acesso restrito ao administrador master. Logs técnicos e diagnóstico de erros.</p>
+                </div>
+              </div>
+
+              <div className="bg-[#1e1e1e] border border-[#333] rounded-xl p-4 h-64 overflow-y-auto">
+                {isLoadingLogs ? (
+                  <div className="h-full flex items-center justify-center text-text-secondary gap-2">
+                    <RefreshCw className="animate-spin" size={16} /> Carregando logs técnicos...
+                  </div>
+                ) : (
+                  <pre className="text-xs text-[#00FF00] font-mono whitespace-pre-wrap">
+                    {logs}
+                  </pre>
+                )}
+              </div>
+              <div className="flex justify-end">
+                <button 
+                  onClick={loadLogs} 
+                  disabled={isLoadingLogs}
+                  className="px-4 py-2 bg-bg-input border border-border hover:bg-bg-hover text-text-primary rounded-lg text-sm font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
+                >
+                  <RefreshCw size={14} className={isLoadingLogs ? 'animate-spin' : ''} />
+                  Atualizar Logs
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Backup */}
       {tab === 'backup' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+        <div className="space-y-6 max-w-4xl">
+          {/* Card do Supabase Sync (Nuvem) */}
           <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-            <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Local</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do arquivo de dados no seu pendrive ou HD</p></div>
-            <button onClick={criarBackup} className="w-full h-12 border border-border hover:bg-bg-hover text-text-primary rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
-            <p className="text-xs text-text-muted text-center">Útil como garantia extra caso fique offline muito tempo.</p>
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-accent/10 rounded-xl text-accent-light">
+                <Cloud size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-text-primary">Sincronização na Nuvem (Supabase)</h3>
+                <p className="text-xs text-text-secondary mt-0.5">Mantenha seus dados seguros e atualizados no Supabase PostgreSQL</p>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <button 
+                onClick={testarConexaoSupabase} 
+                disabled={isTesting || isSyncing}
+                className="flex-1 h-11 border border-border hover:bg-bg-hover disabled:opacity-50 text-text-primary rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+              >
+                {isTesting ? <RefreshCw className="animate-spin" size={16} /> : null}
+                Testar Conexão
+              </button>
+              <button 
+                onClick={dispararSincronizacao}
+                disabled={isSyncing || isTesting}
+                className="flex-[2] h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-lg font-bold transition-all shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
+              >
+                {isSyncing ? <RefreshCw className="animate-spin" size={16} /> : <CloudLightning size={16} />}
+                {isSyncing ? 'Sincronizando...' : 'Sincronizar Banco Agora'}
+              </button>
+            </div>
+
+            {/* Status do Sincronismo */}
+            {(syncStatus.success || syncStatus.error) && (
+              <div className="p-4 bg-bg-sidebar rounded-xl border border-border space-y-2 text-sm">
+                {syncStatus.success && (
+                  <div className="flex items-center gap-2 text-success">
+                    <CheckCircle2 size={16} className="shrink-0" />
+                    <span>Último Sincronismo com Sucesso: <strong className="font-mono text-xs">{syncStatus.success}</strong></span>
+                  </div>
+                )}
+                {syncStatus.error && (
+                  <div className="flex items-center gap-2 text-danger">
+                    <AlertTriangle size={16} className="shrink-0" />
+                    <span>Última Falha de Sincronismo: <strong className="font-mono text-xs">{syncStatus.error}</strong></span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <p className="text-[10px] text-text-muted text-center leading-relaxed">
+              O sistema sincroniza automaticamente em segundo plano a cada 2 horas. Acesso restrito a gerentes e administradores.
+            </p>
           </div>
-          
-          <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-            <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Local</h3><p className="text-sm text-text-secondary mt-1">Atenção: Substituirá os dados locais atuais pelo arquivo.</p></div>
-            <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+              <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Local</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do arquivo de dados no seu pendrive ou HD</p></div>
+              <button onClick={criarBackup} className="w-full h-12 border border-border hover:bg-bg-hover text-text-primary rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
+              <p className="text-xs text-text-muted text-center">Útil como garantia extra caso fique offline muito tempo.</p>
+            </div>
+            
+            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+              <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Local</h3><p className="text-sm text-text-secondary mt-1">Atenção: Substituirá os dados locais atuais pelo arquivo.</p></div>
+              <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
+            </div>
           </div>
         </div>
       )}
@@ -446,61 +564,6 @@ export default function Admin() {
             </button>
           </div>
 
-          {isAdmInicial && (
-            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-accent/10 rounded-xl text-accent-light">
-                  <Cloud size={24} />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-text-primary">Sincronização na Nuvem (Supabase)</h3>
-                  <p className="text-xs text-text-secondary mt-0.5">Observabilidade e manutenção do banco de dados remoto</p>
-                </div>
-              </div>
-
-              <div className="bg-bg-sidebar border border-border rounded-xl p-4 space-y-3">
-                <div className="flex items-start gap-2.5">
-                  <CheckCircle2 size={16} className="text-success mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Último Sucesso</p>
-                    <p className="text-sm font-semibold text-text-primary mt-1">{syncStatus.success}</p>
-                  </div>
-                </div>
-
-                {syncStatus.error && (
-                  <div className="flex items-start gap-2.5 pt-3 border-t border-border/50">
-                    <AlertTriangle size={16} className="text-danger mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Última Falha</p>
-                      <p className="text-sm font-semibold text-danger mt-1">{syncStatus.error}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex gap-4">
-                <button 
-                  onClick={testarConexaoSupabase} 
-                  disabled={isTesting || isSyncing}
-                  className="flex-1 h-11 border border-border hover:bg-bg-hover disabled:opacity-50 text-text-primary rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
-                >
-                  {isTesting ? <RefreshCw className="animate-spin" size={16} /> : null}
-                  Testar Conexão
-                </button>
-                <button 
-                  onClick={dispararSincronizacao}
-                  disabled={isSyncing || isTesting}
-                  className="flex-[2] h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-lg font-bold transition-all shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
-                >
-                  {isSyncing ? <RefreshCw className="animate-spin" size={16} /> : <CloudLightning size={16} />}
-                  {isSyncing ? 'Sincronizando...' : 'Sincronizar Banco Agora'}
-                </button>
-              </div>
-              <p className="text-[10px] text-text-muted text-center leading-relaxed">
-                Acesso restrito ao administrador master. Ferramenta de diagnóstico e sincronização manual pontual.
-              </p>
-            </div>
-          )}
         </div>
       )}
 

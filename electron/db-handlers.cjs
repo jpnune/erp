@@ -5,6 +5,7 @@
 // Isso garante que tanto em dev (data/lollipop-dev.db) quanto em produção
 // estamos sempre conectados ao banco correto.
 const { getDb } = require('./database.cjs')
+const crypto = require('crypto')
 
 function db() {
   return getDb()
@@ -97,10 +98,11 @@ function movimentarEstoque({ produto_id, tipo, quantidade, motivo, usuario_id, r
     // Executa as operações
     db().prepare('UPDATE produtos SET estoque_atual = ? WHERE id = ?').run(saldo_posterior, produto_id)
     
+    const movId = crypto.randomUUID();
     db().prepare(`
-      INSERT INTO mov_estoque (produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(produto_id, tipo, qtd, saldo_anterior, saldo_posterior, motivo, referencia_id || null, usuario_id || 1)
+      INSERT INTO mov_estoque (id, produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(movId, produto_id, tipo, qtd, saldo_anterior, saldo_posterior, motivo, referencia_id || null, usuario_id || 1)
 
     return { sucesso: true, saldo_posterior }
   } catch (err) {
@@ -165,8 +167,9 @@ function adicionarVale({ clienteId, valor, motivo }) {
     const trx = db().transaction(() => {
       console.log('[DB] Iniciando transação de vale...');
       // 1. Registra a movimentação
-      const r1 = db().prepare('INSERT INTO mov_vale_troca (cliente_id, tipo, valor, motivo) VALUES (?, ?, ?, ?)').run(clienteId, 'entrada', valor, motivo)
-      console.log('[DB] Registro de movimentação OK:', r1.lastInsertRowid);
+      const movValeId = crypto.randomUUID();
+      const r1 = db().prepare('INSERT INTO mov_vale_troca (id, cliente_id, tipo, valor, motivo) VALUES (?, ?, ?, ?, ?)').run(movValeId, clienteId, 'entrada', valor, motivo)
+      console.log('[DB] Registro de movimentação OK:', movValeId);
       
       // 2. Atualiza o saldo do cliente
       const r2 = db().prepare('UPDATE clientes SET saldo_vale_troca = saldo_vale_troca + ? WHERE id = ?').run(valor, clienteId)
@@ -238,8 +241,9 @@ function abrirCaixa(fundoTroco, operadorId) {
     if (aberto) return { sucesso: false, erro: 'Já existe um caixa aberto' }
     if (!operadorId) return { sucesso: false, erro: 'ID do operador não identificado' }
     
-    const r = db().prepare('INSERT INTO caixas (fundo_troco, operador_id) VALUES (?, ?)').run(fundoTroco, operadorId)
-    return { sucesso: true, caixaId: r.lastInsertRowid }
+    const caixaId = crypto.randomUUID();
+    db().prepare('INSERT INTO caixas (id, fundo_troco, operador_id) VALUES (?, ?, ?)').run(caixaId, fundoTroco, operadorId)
+    return { sucesso: true, caixaId }
   } catch (err) {
     console.error('[DB ERROR] abrirCaixa:', err)
     return { sucesso: false, erro: 'Erro ao abrir caixa: ' + err.message }
@@ -257,7 +261,8 @@ function fecharCaixa(caixaId, valorContado) {
 
 function sangriaCaixa({ caixa_id, valor, motivo, usuario_id }) {
   db().transaction(() => {
-    db().prepare('INSERT INTO mov_caixa (caixa_id, tipo, valor, motivo, usuario_id) VALUES (?,?,?,?,?)').run(caixa_id, 'sangria', valor, motivo, usuario_id)
+    const movCaixaId = crypto.randomUUID();
+    db().prepare('INSERT INTO mov_caixa (id, caixa_id, tipo, valor, motivo, usuario_id) VALUES (?,?,?,?,?,?)').run(movCaixaId, caixa_id, 'sangria', valor, motivo, usuario_id)
     db().prepare('UPDATE caixas SET total_sangrias = total_sangrias + ? WHERE id = ?').run(valor, caixa_id)
   })()
   return { sucesso: true }
@@ -265,7 +270,8 @@ function sangriaCaixa({ caixa_id, valor, motivo, usuario_id }) {
 
 function suprimentoCaixa({ caixa_id, valor, motivo, usuario_id }) {
   db().transaction(() => {
-    db().prepare('INSERT INTO mov_caixa (caixa_id, tipo, valor, motivo, usuario_id) VALUES (?,?,?,?,?)').run(caixa_id, 'suprimento', valor, motivo, usuario_id)
+    const movCaixaId = crypto.randomUUID();
+    db().prepare('INSERT INTO mov_caixa (id, caixa_id, tipo, valor, motivo, usuario_id) VALUES (?,?,?,?,?,?)').run(movCaixaId, caixa_id, 'suprimento', valor, motivo, usuario_id)
     db().prepare('UPDATE caixas SET total_suprimentos = total_suprimentos + ? WHERE id = ?').run(valor, caixa_id)
   })()
   return { sucesso: true }
@@ -282,6 +288,14 @@ function resumoCaixa(caixaId) {
   
   return { 
     ...cx, 
+    fundo_inicial: cx.fundo_troco,
+    sangrias: cx.total_sangrias,
+    suprimentos: cx.total_suprimentos,
+    vendas_dinheiro: cx.total_dinheiro,
+    vendas_credito: cx.total_credito,
+    vendas_debito: cx.total_debito,
+    vendas_pix: cx.total_pix,
+    vendas_vale: cx.total_vale,
     saldo_dinheiro, 
     vendas_total: vendas.valor || 0,
     vendas_count: vendas.total || 0,
@@ -321,28 +335,32 @@ function criarVenda({ itens, pagamentos, operador_id, cliente_id, caixa_id, desc
       const subtotal = itens.reduce((s, i) => s + (i.preco_unitario * i.quantidade - (i.desconto_item || 0)), 0)
       const total = subtotal - (desconto || 0)
       const numero = gerarNumeroVenda()
+      const vendaId = crypto.randomUUID()
 
-      const venda = db().prepare(`
-        INSERT INTO vendas (numero, operador_id, cliente_id, subtotal, desconto, total, caixa_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(numero, operador_id, cliente_id || null, subtotal, desconto || 0, total, caixa_id)
-      const vendaId = venda.lastInsertRowid
+      db().prepare(`
+        INSERT INTO vendas (id, numero, operador_id, cliente_id, subtotal, desconto, total, caixa_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(vendaId, numero, operador_id, cliente_id || null, subtotal, desconto || 0, total, caixa_id)
 
       // Insere itens e debita estoque
       for (const item of itens) {
         const itemSubtotal = item.preco_unitario * item.quantidade - (item.desconto_item || 0)
-        db().prepare('INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario, desconto_item, subtotal) VALUES (?,?,?,?,?,?)').run(vendaId, item.produto_id, item.quantidade, item.preco_unitario, item.desconto_item || 0, itemSubtotal)
+        const itemId = crypto.randomUUID()
+        db().prepare('INSERT INTO itens_venda (id, venda_id, produto_id, quantidade, preco_unitario, desconto_item, subtotal) VALUES (?,?,?,?,?,?,?)').run(itemId, vendaId, item.produto_id, item.quantidade, item.preco_unitario, item.desconto_item || 0, itemSubtotal)
 
         // Debita estoque automaticamente
         const prod = db().prepare('SELECT estoque_atual FROM produtos WHERE id = ?').get(item.produto_id)
         const novoSaldo = prod.estoque_atual - item.quantidade
         db().prepare('UPDATE produtos SET estoque_atual = ? WHERE id = ?').run(novoSaldo, item.produto_id)
-        db().prepare('INSERT INTO mov_estoque (produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id) VALUES (?,?,?,?,?,?,?,?)').run(item.produto_id, 'saida', item.quantidade, prod.estoque_atual, novoSaldo, 'Venda', vendaId, operador_id)
+        
+        const movEstoqueId = crypto.randomUUID()
+        db().prepare('INSERT INTO mov_estoque (id, produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id) VALUES (?,?,?,?,?,?,?,?,?)').run(movEstoqueId, item.produto_id, 'saida', item.quantidade, prod.estoque_atual, novoSaldo, 'Venda', vendaId, operador_id)
       }
 
       // Insere pagamentos e atualiza totais do caixa
       for (const pag of pagamentos) {
-        db().prepare('INSERT INTO pagamentos (venda_id, forma, valor, troco) VALUES (?,?,?,?)').run(vendaId, pag.forma, pag.valor, pag.troco || 0)
+        const pagId = crypto.randomUUID()
+        db().prepare('INSERT INTO pagamentos (id, venda_id, forma, valor, troco) VALUES (?,?,?,?,?)').run(pagId, vendaId, pag.forma, pag.valor, pag.troco || 0)
         const col = { dinheiro: 'total_dinheiro', credito: 'total_credito', debito: 'total_debito', pix: 'total_pix', vale: 'total_vale' }
         const campo = col[pag.forma]
         if (campo) {

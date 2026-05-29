@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { X, Save, Calculator, Trash2, AlertTriangle, Package, Tag } from 'lucide-react'
 import { invoke } from '@/utils/api'
+import { toast } from 'react-hot-toast'
 import type { Produto } from '@/types'
 import { useNavigate } from 'react-router-dom'
 
@@ -154,7 +155,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
       await onSave(dados)
       onClose()
     } catch (err: any) {
-      alert(`Erro ao salvar: ${err.message}`)
+      toast.error(`Erro ao salvar: ${err.message}`)
     } finally {
       setLoading(false)
     }
@@ -177,7 +178,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
       await onSave(dadosParaDesativar)
       onClose()
     } catch (err: any) {
-      alert(`Erro ao excluir: ${err.message}`)
+      toast.error(`Erro ao excluir: ${err.message}`)
     } finally {
       setLoading(false)
     }

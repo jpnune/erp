@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
+import { toast } from 'react-hot-toast'
 import { formatarTelefone, formatarMoeda, formatarDataHora } from '@/utils/formatters'
 import type { Cliente } from '@/types'
 import { Users, Plus, Search, Edit, X, History, DollarSign, ArrowUp, ArrowDown, ArrowUpDown, ChevronDown } from 'lucide-react'
@@ -189,7 +190,7 @@ export default function Clientes() {
     else res = await invoke<{sucesso: boolean, erro?: string}>('clientes:criar', dadosParaSalvar)
     
     if (res && !res.sucesso) {
-      alert(res.erro || 'Erro ao salvar cliente');
+      toast.error(res.erro || 'Erro ao salvar cliente');
       return;
     }
 

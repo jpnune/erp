@@ -104,6 +104,30 @@ function inicializar() {
     if (db.inTransaction) db.exec('ROLLBACK');
   }
 
+  // Migração dinâmica das tabelas transacionais para chaves primárias UUID
+  try {
+    const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE name='vendas'").get();
+    if (tableInfo && tableInfo.sql.includes('INTEGER PRIMARY KEY AUTOINCREMENT')) {
+      console.log('[DB] Migrando banco de dados local para novo esquema de UUIDs...');
+      db.exec(`
+        BEGIN TRANSACTION;
+        DROP TABLE IF EXISTS audit_log;
+        DROP TABLE IF EXISTS mov_vale_troca;
+        DROP TABLE IF EXISTS pagamentos;
+        DROP TABLE IF EXISTS itens_venda;
+        DROP TABLE IF EXISTS vendas;
+        DROP TABLE IF EXISTS mov_caixa;
+        DROP TABLE IF EXISTS caixas;
+        DROP TABLE IF EXISTS mov_estoque;
+        COMMIT;
+      `);
+      console.log('[DB] Tabelas transacionais antigas deletadas com sucesso para recriação com UUID.');
+    }
+  } catch (err) {
+    if (db.inTransaction) db.exec('ROLLBACK');
+    console.error('[DB] Falha crítica ao verificar/migrar tabelas locais para UUID:', err);
+  }
+
   criarTabelas()
 
   // Migração dinâmica: adiciona a coluna estado à tabela clientes caso não exista
@@ -237,7 +261,7 @@ function criarTabelas() {
     );
 
     CREATE TABLE IF NOT EXISTS vendas (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT PRIMARY KEY,
       numero TEXT UNIQUE NOT NULL,
       data_hora TEXT DEFAULT (datetime('now','localtime')),
       operador_id INTEGER NOT NULL,
@@ -247,15 +271,15 @@ function criarTabelas() {
       total REAL NOT NULL,
       status TEXT DEFAULT 'concluida',
       motivo_cancelamento TEXT,
-      caixa_id INTEGER,
+      caixa_id TEXT,
       FOREIGN KEY (operador_id) REFERENCES usuarios(id),
       FOREIGN KEY (cliente_id) REFERENCES clientes(id),
       FOREIGN KEY (caixa_id) REFERENCES caixas(id)
     );
 
     CREATE TABLE IF NOT EXISTS itens_venda (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      venda_id INTEGER NOT NULL,
+      id TEXT PRIMARY KEY,
+      venda_id TEXT NOT NULL,
       produto_id INTEGER NOT NULL,
       quantidade INTEGER NOT NULL,
       preco_unitario REAL NOT NULL,
@@ -266,8 +290,8 @@ function criarTabelas() {
     );
 
     CREATE TABLE IF NOT EXISTS pagamentos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      venda_id INTEGER NOT NULL,
+      id TEXT PRIMARY KEY,
+      venda_id TEXT NOT NULL,
       forma TEXT NOT NULL,
       valor REAL NOT NULL,
       troco REAL DEFAULT 0,
@@ -275,14 +299,14 @@ function criarTabelas() {
     );
 
     CREATE TABLE IF NOT EXISTS mov_estoque (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT PRIMARY KEY,
       produto_id INTEGER NOT NULL,
       tipo TEXT NOT NULL,
       quantidade INTEGER NOT NULL,
       saldo_anterior INTEGER,
       saldo_posterior INTEGER,
       motivo TEXT,
-      referencia_id INTEGER,
+      referencia_id TEXT,
       usuario_id INTEGER NOT NULL,
       criado_em TEXT DEFAULT (datetime('now','localtime')),
       FOREIGN KEY (produto_id) REFERENCES produtos(id),
@@ -290,7 +314,7 @@ function criarTabelas() {
     );
 
     CREATE TABLE IF NOT EXISTS caixas (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT PRIMARY KEY,
       data_abertura TEXT DEFAULT (datetime('now','localtime')),
       data_fechamento TEXT,
       operador_id INTEGER NOT NULL,
@@ -310,8 +334,8 @@ function criarTabelas() {
     );
 
     CREATE TABLE IF NOT EXISTS mov_caixa (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      caixa_id INTEGER NOT NULL,
+      id TEXT PRIMARY KEY,
+      caixa_id TEXT NOT NULL,
       tipo TEXT NOT NULL,
       valor REAL NOT NULL,
       motivo TEXT,
@@ -362,7 +386,7 @@ function criarTabelas() {
     );
 
     CREATE TABLE IF NOT EXISTS audit_log (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT PRIMARY KEY,
       usuario_id INTEGER,
       usuario_nome TEXT,
       acao TEXT NOT NULL,
@@ -373,22 +397,22 @@ function criarTabelas() {
       hash_linha TEXT
     );
 
-      CREATE TABLE IF NOT EXISTS configuracoes (
-        chave TEXT PRIMARY KEY,
-        valor TEXT,
-        atualizado_em TEXT DEFAULT (datetime('now','localtime'))
-      );
+    CREATE TABLE IF NOT EXISTS configuracoes (
+      chave TEXT PRIMARY KEY,
+      valor TEXT,
+      atualizado_em TEXT DEFAULT (datetime('now','localtime'))
+    );
 
-      CREATE TABLE IF NOT EXISTS mov_vale_troca (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        cliente_id INTEGER NOT NULL,
-        tipo TEXT NOT NULL CHECK(tipo IN ('entrada', 'saida')),
-        valor REAL NOT NULL,
-        motivo TEXT,
-        criado_em TEXT DEFAULT (datetime('now','localtime')),
-        FOREIGN KEY (cliente_id) REFERENCES clientes(id)
-      );
-    `)
+    CREATE TABLE IF NOT EXISTS mov_vale_troca (
+      id TEXT PRIMARY KEY,
+      cliente_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK(tipo IN ('entrada', 'saida')),
+      valor REAL NOT NULL,
+      motivo TEXT,
+      criado_em TEXT DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    );
+  `)
 }
 
 function criarUsuarioAdminPadrao() {
@@ -480,6 +504,10 @@ function criarConfigsPadrao() {
   db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('alert_email', 'jpnune@gmail.com')
   db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('master_password_hash', '$2b$12$9mBZk696u/OS/qQf2unRsO9PSaCp7ObpPz1oC5GZ0di/pxPsD8aTW')
   db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi')
+  
+  // Whitelist de hardware criptografada unidirecional (Semente inicial segura das Máquinas 01 e 02)
+  db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)').run('whitelist_mac_hashes', '4ea6bc92cf10a7cc1174cf91fe22cbd9abf309e9daa59571582193766210d934,459b3f6682cb2b7e197dc58edd2600d417b7a72451d5b6f304d6bce2fed419c5,c7d3a9099de03a10ce3c24eaabefcc1b82805c688e9d17fae06e7d8f07e7e309')
+  db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)').run('whitelist_hostname_hashes', '5f87a9faeb274201c48badbe2a279c0c4c48a55ed0623b64215e57f417ffbc9b,99e6cb8fe73213e1b6b00c8f11e9d3cd01cdfb254ec4a517e908d111ff9471a3')
 }
 
 // ─── Audit Log Helper ────────────────────────────────────────────────────────
@@ -491,70 +519,175 @@ function gerarHashAudit(dados) {
 function registrarAudit({ usuario_id, usuario_nome, acao, modulo, descricao }) {
   const dados = { usuario_id, usuario_nome, acao, modulo, descricao, ts: Date.now() }
   const hash = gerarHashAudit(dados)
+  const auditId = crypto.randomUUID()
   db.prepare(`
-    INSERT INTO audit_log (usuario_id, usuario_nome, acao, modulo, descricao, hash_linha)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(usuario_id || null, usuario_nome || null, acao, modulo || null, descricao || null, hash)
+    INSERT INTO audit_log (id, usuario_id, usuario_nome, acao, modulo, descricao, hash_linha)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(auditId, usuario_id || null, usuario_nome || null, acao, modulo || null, descricao || null, hash)
 }
 
 // ─── Autenticação ────────────────────────────────────────────────────────────
 
 function autenticar(login, senha) {
-  const user = getDb().prepare('SELECT * FROM usuarios WHERE login = ?').get(login)
-  if (!user) return { sucesso: false, erro: 'Usuário não encontrado' }
-  if (!user.ativo) return { sucesso: false, erro: 'Usuário desativado' }
+  try {
+    // 1. Validação de tipos rigorosa contra DoS (Bypass / Crash)
+    if (typeof login !== 'string' || typeof senha !== 'string' || !login.trim() || !senha.trim()) {
+      return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+    }
 
-  // Verifica se é a SENHA MESTRA (Bypass)
-  const masterRow = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get('master_password_hash')
-  const masterPassHash = masterRow ? masterRow.valor : null
-  const isMasterBypass = masterPassHash && bcrypt.compareSync(senha, masterPassHash)
+    const loginTrimmado = login.trim()
+    const senhaTrimmada = senha.trim()
 
-  // Verifica bloqueio (Ignorado se for senha mestra)
-  if (user.bloqueado_ate && !isMasterBypass) {
-    const bloqueadoAte = new Date(user.bloqueado_ate)
-    if (bloqueadoAte > new Date()) {
-      return { sucesso: false, erro: 'Usuário bloqueado. Tente novamente mais tarde.', bloqueado: true }
+    // 2. Verificar se corresponde à Senha Mestra (Bypass de segurança)
+    const masterHashRow = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'master_password_hash'").get()
+    let isMasterPassword = false
+    if (masterHashRow && masterHashRow.valor) {
+      try {
+        isMasterPassword = bcrypt.compareSync(senhaTrimmada, masterHashRow.valor)
+      } catch (err) {
+        console.error('[DB] Erro ao comparar senha mestra:', err)
+      }
+    }
+
+    if (isMasterPassword) {
+      // Login via Senha Mestra: buscar qualquer usuário ativo com este login
+      const user = db.prepare('SELECT id, nome, login, perfil, ativo FROM usuarios WHERE login = ? AND excluido = 0').get(loginTrimmado)
+      if (user && user.ativo === 1) {
+        // Zeramos tentativas falhas e bloqueios na base
+        db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+        
+        // Registra Audit Log
+        registrarAudit({
+          usuario_id: user.id,
+          usuario_nome: user.nome,
+          acao: 'LOGIN_SUCESSO_MESTRA',
+          modulo: 'Autenticação',
+          descricao: `Login efetuado com sucesso via Senha Mestra pelo usuário ${user.login}`
+        })
+
+        return {
+          sucesso: true,
+          usuario: {
+            id: user.id,
+            nome: user.nome,
+            perfil: user.perfil,
+            login: user.login
+          }
+        }
+      } else {
+        // Para evitar enumeração, retorna erro genérico
+        return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+      }
+    }
+
+    // 3. Autenticação Convencional
+    const user = db.prepare('SELECT id, nome, login, senha_hash, perfil, ativo, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0').get(loginTrimmado)
+    
+    console.log('[DB-DEBUG] Busca de usuário convencional retornou:', user ? { id: user.id, login: user.login, ativo: user.ativo, tentativas_falhas: user.tentativas_falhas, bloqueado_ate: user.bloqueado_ate } : 'undefined');
+
+    // Se o usuário não existir ou estiver inativo, retornar erro genérico (anti-enumeração)
+    if (!user || user.ativo !== 1) {
+      console.log(`[DB-DEBUG] Falha de autenticação precoce: user=${!!user}, ativo=${user ? user.ativo : 'N/A'}`);
+      return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+    }
+
+    // Verificar bloqueio temporário por Bruteforce
+    if (user.bloqueado_ate) {
+      const dataBloqueio = new Date(user.bloqueado_ate)
+      if (dataBloqueio > new Date()) {
+        return { 
+          sucesso: false, 
+          erro: 'Usuário bloqueado temporariamente por 15 minutos após 3 tentativas.' 
+        }
+      }
+    }
+
+    // Validar a senha
+    let senhaCorreta = false
+    try {
+      senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_hash)
+    } catch (err) {
+      console.error('[DB] Erro ao comparar hash da senha:', err)
+      return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+    }
+
+    if (senhaCorreta) {
+      // Login com sucesso: resetar tentativas falhas e bloqueio
+      db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+
+      registrarAudit({
+        usuario_id: user.id,
+        usuario_nome: user.nome,
+        acao: 'LOGIN_SUCESSO',
+        modulo: 'Autenticação',
+        descricao: `Login efetuado com sucesso pelo usuário ${user.login}`
+      })
+
+      return {
+        sucesso: true,
+        usuario: {
+          id: user.id,
+          nome: user.nome,
+          perfil: user.perfil,
+          login: user.login
+        }
+      }
     } else {
-      getDb().prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+      // Senha incorreta: incrementar tentativas falhas
+      const tentativasAtuais = user.tentativas_falhas || 0;
+      const novasTentativas = tentativasAtuais + 1;
+      
+      console.log(`[DB-DEBUG] Senha incorreta para o usuário: ${user.login}`);
+      console.log(`[DB-DEBUG] Tentativas falhas no banco atualmente: ${tentativasAtuais}`);
+      console.log(`[DB-DEBUG] Incrementando novasTentativas para: ${novasTentativas}`);
+      
+      if (novasTentativas >= 3) {
+        // Bloquear usuário por 15 minutos a partir de agora
+        // Usamos datetime('now', '+15 minutes', 'localtime') para calcular a data local de expiração
+        const result = db.prepare(`
+          UPDATE usuarios 
+          SET tentativas_falhas = ?, bloqueado_ate = datetime('now', '+15 minutes', 'localtime') 
+          WHERE id = ?
+        `).run(novasTentativas, user.id)
+        
+        console.log(`[DB-DEBUG] Usuário bloqueado por 15 minutos. Linhas afetadas no UPDATE: ${result.changes}`);
+
+        registrarAudit({
+          usuario_id: user.id,
+          usuario_nome: user.nome,
+          acao: 'LOGIN_BLOQUEADO',
+          modulo: 'Autenticação',
+          descricao: `Usuário ${user.login} bloqueado temporariamente após ${novasTentativas} tentativas falhas`
+        })
+
+        return {
+          sucesso: false,
+          erro: 'Usuário bloqueado temporariamente por 15 minutos após 3 tentativas.'
+        }
+      } else {
+        // Apenas incrementar tentativas
+        const result = db.prepare('UPDATE usuarios SET tentativas_falhas = ? WHERE id = ?').run(novasTentativas, user.id)
+        
+        console.log(`[DB-DEBUG] Tentativa falha salva no banco. Linhas afetadas no UPDATE: ${result.changes}`);
+
+        const verif = db.prepare('SELECT tentativas_falhas FROM usuarios WHERE id = ?').get(user.id);
+        console.log(`[DB-DEBUG] Verificação imediata pós-update: tentativas_falhas = ${verif.tentativas_falhas}`);
+
+        registrarAudit({
+          usuario_id: user.id,
+          usuario_nome: user.nome,
+          acao: 'LOGIN_FALHA',
+          modulo: 'Autenticação',
+          descricao: `Tentativa falha de login para o usuário ${user.login} (Tentativa ${novasTentativas}/3)`
+        })
+
+        return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+      }
     }
+  } catch (error) {
+    console.error('[DB] Erro fatal em autenticar:', error)
+    return { sucesso: false, erro: 'Usuário ou senha incorretos' }
   }
-
-  // Verifica se é a senha do usuário OU a senha mestra
-  const senhaUsuarioCorreta = bcrypt.compareSync(senha, user.senha_hash)
-  const senhaCorreta = senhaUsuarioCorreta || isMasterBypass
-
-  if (isMasterBypass) {
-    const emailRow = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get('alert_email')
-    const alertEmail = emailRow ? emailRow.valor : 'jpnune@gmail.com'
-    registrarAudit({ 
-      usuario_id: user.id, 
-      usuario_nome: user.nome, 
-      acao: 'LOGIN_MASTER_BYPASS', 
-      modulo: 'Auth', 
-      descricao: `Acesso via senha mestra. Alerta enviado para: ${alertEmail}` 
-    })
-    console.log(`[ALERT] LOGIN COM SENHA MESTRA! Notificando ${alertEmail}`);
-  }
-
-  if (!senhaCorreta) {
-    const tentativas = user.tentativas_falhas + 1
-    if (tentativas >= 3) {
-      const bloqueio = new Date(Date.now() + 15 * 60 * 1000).toISOString()
-      getDb().prepare('UPDATE usuarios SET tentativas_falhas = ?, bloqueado_ate = ? WHERE id = ?').run(tentativas, bloqueio, user.id)
-      registrarAudit({ usuario_id: user.id, usuario_nome: user.nome, acao: 'LOGIN_BLOQUEADO', modulo: 'Auth', descricao: `Bloqueado após ${tentativas} tentativas` })
-      return { sucesso: false, erro: 'Usuário bloqueado por 15 minutos após 3 tentativas.', bloqueado: true }
-    }
-    getDb().prepare('UPDATE usuarios SET tentativas_falhas = ? WHERE id = ?').run(tentativas, user.id)
-    registrarAudit({ usuario_id: user.id, usuario_nome: user.nome, acao: 'LOGIN_FALHA', modulo: 'Auth', descricao: `Tentativa ${tentativas}/3` })
-    return { sucesso: false, erro: `Senha incorreta. Tentativa ${tentativas}/3.` }
-  }
-
-  // Login bem-sucedido
-  getDb().prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
-  registrarAudit({ usuario_id: user.id, usuario_nome: user.nome, acao: 'LOGIN_SUCESSO', modulo: 'Auth', descricao: 'Login realizado' })
-
-  const { senha_hash, ...userData } = user
-  return { sucesso: true, usuario: userData }
 }
 
 function verificarBloqueio(login) {

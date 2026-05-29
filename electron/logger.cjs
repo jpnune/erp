@@ -1,9 +1,19 @@
 const fs = require('fs');
 const path = require('path');
-const { app } = require('electron');
+let app = null;
+try {
+  const electron = require('electron');
+  app = electron.app;
+} catch (e) {}
 
-// O log ficará na pasta AppData/Roaming/erp-lollipop/logs/
-const logDir = path.join(app.getPath('userData'), 'logs');
+// O log ficará na pasta AppData/Roaming/erp-lollipop/logs/ em prod, ou na pasta local 'logs' no Node puro
+let logDir;
+if (app && typeof app.getPath === 'function') {
+  logDir = path.join(app.getPath('userData'), 'logs');
+} else {
+  logDir = path.join(__dirname, '..', 'logs');
+}
+
 if (!fs.existsSync(logDir)) {
   fs.mkdirSync(logDir, { recursive: true });
 }

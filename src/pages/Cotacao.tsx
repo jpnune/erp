@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { invoke } from '@/utils/api'
+import { toast } from 'react-hot-toast'
 import { formatarMoeda } from '@/utils/formatters'
 import { Plus, Calculator, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Settings2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -150,11 +151,11 @@ export default function Cotacao() {
       for (const item of itensFinalizados) {
         await invoke('produtos:criar', { ...item, ativo: 1 })
       }
-      alert('Todos os produtos foram cadastrados com sucesso!')
+      toast.success('Todos os produtos foram cadastrados com sucesso!')
       limparCotacao(); navigate('/produtos')
     } catch (err) {
       logger.error('Cotacao', 'Erro ao cadastrar lote', err)
-      alert('Erro ao processar o cadastro em lote.')
+      toast.error('Erro ao processar o cadastro em lote.')
     }
   }
 

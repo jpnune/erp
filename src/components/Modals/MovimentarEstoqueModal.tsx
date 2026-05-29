@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { X, Save, ArrowUpCircle, ArrowDownCircle, Info, RefreshCw } from 'lucide-react'
+import { toast } from 'react-hot-toast'
 import type { Produto } from '@/types'
 
 interface MovimentarEstoqueModalProps {
@@ -47,7 +48,7 @@ export default function MovimentarEstoqueModal({ isOpen, onClose, onSave, produt
       setQuantidade('1')
       setMotivo('')
     } catch (err: any) {
-      alert(err.message)
+      toast.error(err.message)
     } finally {
       setLoading(false)
     }

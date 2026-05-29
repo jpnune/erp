@@ -9,21 +9,36 @@ test('Automação de Login - ERP Lollipop', async () => {
     args: [path.join(__dirname, '../../electron/main.cjs')],
   });
 
-  // 2. Pegar a janela principal (filtrando caso o DevTools abra antes)
-  console.log('[AUTO] Localizando janela do ERP...');
-  await electronApp.firstWindow(); // Garante que pelo menos uma janela abriu
-  await new Promise(r => setTimeout(r, 3000)); // Espera 3s para o título carregar
+  // 2. Pegar a janela principal (filtrando e aguardando de forma resiliente a MainWindow abrir)
+  console.log('[AUTO] Localizando janela principal do ERP...');
   
-  let window = electronApp.windows()[0];
-  const windows = electronApp.windows();
-  for (const w of windows) {
-    const title = await w.title();
-    if (title.includes('ERP Lollipop')) {
-      window = w;
-      break;
+  let window = null;
+  // Tentar encontrar a janela com o título 'ERP Lollipop' por até 15 segundos (30 tentativas de 500ms)
+  for (let i = 0; i < 30; i++) {
+    const windows = electronApp.windows();
+    for (const w of windows) {
+      try {
+        const title = await w.title();
+        // Garante que pegou a janela principal e não a splash screen (que tem 'Inicializando' no título)
+        if (title.includes('ERP Lollipop') && !title.includes('Inicializando')) {
+          window = w;
+          break;
+        }
+      } catch (e) {
+        // Ignora erros de janelas que fecham durante a iteração
+      }
     }
+    if (window) break;
+    await new Promise(r => setTimeout(r, 500)); // Espera 500ms antes de buscar de novo
   }
-  console.log(`[AUTO] Janela selecionada: ${await window.title()}`);
+
+  if (!window) {
+    console.error('❌ ERRO: Janela principal do ERP Lollipop não foi localizada ou demorou demais para abrir.');
+    await electronApp.close();
+    throw new Error('Janela principal não encontrada.');
+  }
+
+  console.log(`[AUTO] Janela selecionada com sucesso: "${await window.title()}"`);
 
   // 3. Aguardar a tela carregar
   console.log('[AUTO] Aguardando tela de login...');
