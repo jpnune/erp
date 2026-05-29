@@ -199,6 +199,8 @@ function inicializar() {
   criarUsuarioAdminPadrao()
   criarDadosMestresIniciais()
   criarConfigsPadrao()
+  aplicarNodeIdNaSequencia()
+  criarTriggersDeSincronizacao()
   console.log('[DB] Banco inicializado em:', dbPath)
 }
 
@@ -514,6 +516,7 @@ function criarConfigsPadrao() {
   stmt.run('backup_pasta', '')
   stmt.run('backup_retencao_dias', '30')
   stmt.run('timeout_sessao_min', '30')
+  stmt.run('sync_node_id', '1')
   // Garante que as novas configurações existam com os valores padrão (Senha config simplificada para 123)
   db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('alert_email', 'jpnune@gmail.com')
   db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('master_password_hash', '$2b$12$9mBZk696u/OS/qQf2unRsO9PSaCp7ObpPz1oC5GZ0di/pxPsD8aTW')
@@ -522,6 +525,52 @@ function criarConfigsPadrao() {
   // Whitelist de hardware criptografada unidirecional (Semente inicial segura das Máquinas 01 e 02)
   db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)').run('whitelist_mac_hashes', '4ea6bc92cf10a7cc1174cf91fe22cbd9abf309e9daa59571582193766210d934,459b3f6682cb2b7e197dc58edd2600d417b7a72451d5b6f304d6bce2fed419c5,c7d3a9099de03a10ce3c24eaabefcc1b82805c688e9d17fae06e7d8f07e7e309')
   db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)').run('whitelist_hostname_hashes', '5f87a9faeb274201c48badbe2a279c0c4c48a55ed0623b64215e57f417ffbc9b,99e6cb8fe73213e1b6b00c8f11e9d3cd01cdfb254ec4a517e908d111ff9471a3')
+}
+
+// ─── Lógicas de Sincronização e Triggers ─────────────────────────────────────
+
+function aplicarNodeIdNaSequencia() {
+  const row = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'sync_node_id'").get()
+  const nodeId = row ? parseInt(row.valor) : 1
+  
+  // Base 10.000.000 (Node 1 = 10kk, Node 2 = 20kk...)
+  const prefixBase = nodeId * 10000000
+  const tabelasAutoInc = ['usuarios', 'produtos', 'clientes', 'fornecedores', 'categorias', 'marcas', 'cores', 'tamanhos']
+
+  db.transaction(() => {
+    tabelasAutoInc.forEach(tabela => {
+      const seqRow = db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(tabela)
+      if (!seqRow) {
+        db.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(tabela, prefixBase)
+      } else if (seqRow.seq < prefixBase) {
+        db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?').run(prefixBase, tabela)
+      }
+    })
+  })()
+  console.log(`[DB] Sequências de Auto-Incremento ajustadas para o Node ID: ${nodeId}`)
+}
+
+function criarTriggersDeSincronizacao() {
+  // Triggers garantem que atualizado_em seja sempre modificado no nível do banco, rastreando qualquer mudança para o Sync!
+  const tabelas = [
+    'usuarios', 'produtos', 'clientes', 'fornecedores', 
+    'categorias', 'marcas', 'cores', 'tamanhos'
+  ]
+  
+  db.transaction(() => {
+    tabelas.forEach(tabela => {
+      db.exec(`
+        CREATE TRIGGER IF NOT EXISTS trigger_sync_${tabela}
+        AFTER UPDATE ON ${tabela}
+        FOR EACH ROW
+        WHEN NEW.atualizado_em = OLD.atualizado_em
+        BEGIN
+          UPDATE ${tabela} SET atualizado_em = strftime('%Y-%m-%d %H:%M:%f', 'now', 'localtime') WHERE id = NEW.id;
+        END;
+      `)
+    })
+  })()
+  console.log('[DB] Triggers de sincronização criados com sucesso.')
 }
 
 // ─── Audit Log Helper ────────────────────────────────────────────────────────

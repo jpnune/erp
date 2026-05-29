@@ -37,14 +37,24 @@ if (connectionString && connectionString.startsWith('base64:')) {
 let syncTimer = null
 
 // DDL para criar as tabelas no Supabase removido por segurança (migrado para script administrativo)
+// DDL para criar as tabelas no Supabase removido por segurança (migrado para script administrativo)
 const SUPABASE_DDL = ``;
+
+function formatPgDate(val) {
+  if (val instanceof Date) {
+    const pad = n => n.toString().padStart(2, '0');
+    return `${val.getFullYear()}-${pad(val.getMonth()+1)}-${pad(val.getDate())} ${pad(val.getHours())}:${pad(val.getMinutes())}:${pad(val.getSeconds())}.${val.getMilliseconds().toString().padStart(3,'0')}`;
+  }
+  return val;
+}
 
 async function testarConexaoSupabase() {
   if (!connectionString) return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna). Contate o suporte.' }
 
   const client = new Client({
     connectionString,
-    ssl: { rejectUnauthorized: false }
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 5000
   })
   try {
     await client.connect()
@@ -56,7 +66,7 @@ async function testarConexaoSupabase() {
     `)
     return { sucesso: true, tabelas: result.rows.map(r => r.table_name) }
   } catch (err) {
-    logger.error('Erro ao testar conexão Supabase:', err)
+    console.error('Erro ao testar conexão Supabase:', err)
     return { sucesso: false, erro: 'Não foi possível estabelecer conexão com o servidor em nuvem. Verifique sua internet ou contate o suporte.' }
   } finally {
     await client.end()
@@ -66,6 +76,13 @@ async function testarConexaoSupabase() {
 // Inicializa a sincronização em background
 function iniciarAgendamento() {
   if (syncTimer) clearInterval(syncTimer)
+  
+  // Roda a sincronização imediatamente ao iniciar o sistema
+  setTimeout(() => {
+    console.log('[SYNC] Executando sincronização inicial do sistema...')
+    sincronizarTudo().catch(err => console.error('[SYNC] Erro na sincronização inicial:', err))
+  }, 5000) // Aguarda 5 segundos para o app estabilizar
+  
   // Rodar sincronização a cada 2 horas (7200000ms)
   syncTimer = setInterval(() => {
     sincronizarTudo().catch(err => console.error('[SYNC] Erro no agendamento:', err))
@@ -101,7 +118,8 @@ async function sincronizarTudo() {
   console.log('[SYNC] Iniciando sincronização transacional com o Supabase...')
   const client = new Client({
     connectionString,
-    ssl: { rejectUnauthorized: false }
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 10000
   })
 
   try {
@@ -137,20 +155,57 @@ async function sincronizarTudo() {
     let totalRegistrosSincronizados = 0
     const progressUpdates = [] // Armazena atualizações locais de progresso para gravar apenas pós-commit de sucesso!
 
-    // Sincronizar cada tabela de forma incremental em lote (Bulk Insert)
+    // ==========================================
+    // FASE 1: PULL (Download from Supabase)
+    // ==========================================
     for (const tab of tabelas) {
-      // Obter o último rowid sincronizado para esta tabela
-      const chaveConf = `sync_last_id_${tab.nome}`
-      const lastIdRow = dbLocal.prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chaveConf)
-      const lastId = lastIdRow ? parseInt(lastIdRow.valor) : 0
+      const chavePull = `sync_last_pull_${tab.nome}`
+      const lastPullRow = dbLocal.prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chavePull)
+      const lastPull = lastPullRow ? lastPullRow.valor : '2000-01-01 00:00:00.000'
 
-      // Buscar novos dados no SQLite usando rowid
-      const registros = dbLocal.prepare(`SELECT rowid as sync_rowid, * FROM ${tab.nome} WHERE rowid > ? ORDER BY rowid ASC`).all(lastId)
+      const pullResult = await client.query(`SELECT * FROM ${tab.nome} WHERE atualizado_em > $1 ORDER BY atualizado_em ASC`, [lastPull])
+      const rows = pullResult.rows
+
+      if (rows.length > 0) {
+        console.log(`[SYNC] PULL: Baixando ${rows.length} registros da tabela ${tab.nome}...`)
+        
+        dbLocal.transaction(() => {
+          const colNames = tab.cols.join(', ')
+          const placeholders = tab.cols.map(() => '?').join(', ')
+          const conflictCol = tab.nome === 'configuracoes' ? 'chave' : 'id'
+          const updateSet = tab.cols.filter(c => c !== conflictCol).map(c => `${c} = EXCLUDED.${c}`).join(', ')
+          
+          const stmt = dbLocal.prepare(`
+            INSERT INTO ${tab.nome} (${colNames}) VALUES (${placeholders})
+            ON CONFLICT(${conflictCol}) DO UPDATE SET ${updateSet}
+            WHERE ${tab.nome}.atualizado_em < EXCLUDED.atualizado_em
+          `)
+          
+          for (const row of rows) {
+            const vals = tab.cols.map(c => formatPgDate(row[c]))
+            stmt.run(...vals)
+          }
+        })()
+        
+        const maxDate = formatPgDate(rows[rows.length - 1].atualizado_em)
+        progressUpdates.push({ chave: chavePull, valor: maxDate })
+        totalRegistrosSincronizados += rows.length
+      }
+    }
+
+    // ==========================================
+    // FASE 2: PUSH (Upload to Supabase)
+    // ==========================================
+    for (const tab of tabelas) {
+      const chavePush = `sync_last_push_${tab.nome}`
+      const lastPushRow = dbLocal.prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chavePush)
+      const lastPush = lastPushRow ? lastPushRow.valor : '2000-01-01 00:00:00.000'
+
+      const registros = dbLocal.prepare(`SELECT * FROM ${tab.nome} WHERE atualizado_em > ? ORDER BY atualizado_em ASC`).all(lastPush)
 
       if (registros.length > 0) {
-        console.log(`[SYNC] Sincronizando ${registros.length} novos registros na tabela ${tab.nome} (Bulk)...`)
+        console.log(`[SYNC] PUSH: Sincronizando ${registros.length} novos/editados registros na tabela ${tab.nome}...`)
         
-        // Tamanho do lote (Chunking) para evitar estourar o limite de parâmetros do Postgres
         const chunkSize = 100
         for (let i = 0; i < registros.length; i += chunkSize) {
           const chunk = registros.slice(i, i + chunkSize)
@@ -176,7 +231,6 @@ async function sincronizarTudo() {
             .map(c => `${c} = EXCLUDED.${c}`)
             .join(', ')
 
-          // Monta query dinâmica de inserção em lote com UPSERT robusto
           const query = `
             INSERT INTO ${tab.nome} (${colNames}) 
             VALUES ${placeholders} 
@@ -186,8 +240,8 @@ async function sincronizarTudo() {
           await client.query(query, values)
         }
 
-        const maxRowid = registros[registros.length - 1].sync_rowid
-        progressUpdates.push({ chave: chaveConf, valor: String(maxRowid) })
+        const maxDate = registros[registros.length - 1].atualizado_em
+        progressUpdates.push({ chave: chavePush, valor: maxDate })
         totalRegistrosSincronizados += registros.length
       }
     }
@@ -233,9 +287,10 @@ async function sincronizarTudo() {
     const duration = ((Date.now() - startTime) / 1000).toFixed(2)
     const timestampStr = new Date().toLocaleString('pt-BR')
     
-    // Grava o status local de sucesso
+    // Grava o status local de sucesso e limpa erros antigos
     dbLocal.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime(\'now\',\'localtime\'))')
       .run('sync_status_last_success', `${timestampStr} — Sincronizados ${totalRegistrosSincronizados} registros (Bulk) em ${duration}s.`)
+    dbLocal.prepare('DELETE FROM configuracoes WHERE chave = ?').run('sync_status_last_error')
 
     console.log(`[SYNC] Sincronização concluída com sucesso! Registros enviados: ${totalRegistrosSincronizados} em ${duration}s.`)
     await client.end()

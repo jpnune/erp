@@ -28,7 +28,7 @@ export default function Admin() {
   const [showForm, setShowForm] = useState(false)
   const [editingUserId, setEditingUserId] = useState<number | null>(null)
   const [form, setForm] = useState({ nome: '', cpf: '', login: '', senha: '', email: '', perfil: 'vendedor' })
-  const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '' })
+  const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '', sync_node_id: '1' })
   
   // Estados de Segurança
   const [showSecurityPrompt, setShowSecurityPrompt] = useState(false)
@@ -101,7 +101,8 @@ export default function Admin() {
         nome_loja: todos.nome_loja || '',
         endereco_loja: todos.endereco_loja || '',
         telefone_loja: todos.telefone_loja || '',
-        cnpj_loja: todos.cnpj_loja || ''
+        cnpj_loja: todos.cnpj_loja || '',
+        sync_node_id: todos.sync_node_id || '1'
       })
     }
     await loadSecurityEmail()
@@ -110,16 +111,17 @@ export default function Admin() {
 
   async function dispararSincronizacao() {
     setIsSyncing(true)
+    const toastId = toast.loading('Sincronizando com a nuvem, aguarde...')
     try {
       const res = await invoke<{ sucesso: boolean; registros?: number; duracao?: string; erro?: string }>('sync:agora')
       if (res && res.sucesso) {
-        toast.success(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`)
+        toast.success(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`, { id: toastId })
       } else {
-        toast.error(`Falha na sincronização:\n❌ ${res.erro || 'Erro desconhecido'}`)
+        toast.error(`Falha na sincronização:\n❌ ${res.erro || 'Erro desconhecido'}`, { id: toastId })
       }
       await loadSyncStatus()
     } catch (err: any) {
-      toast.error(`Erro na sincronização: ${err.message}`)
+      toast.error(`Erro na sincronização: ${err.message}`, { id: toastId })
     } finally {
       setIsSyncing(false)
     }
@@ -127,15 +129,16 @@ export default function Admin() {
 
   async function testarConexaoSupabase() {
     setIsTesting(true)
+    const toastId = toast.loading('Testando conexão com o servidor em nuvem...')
     try {
       const res = await invoke<{ sucesso: boolean; erro?: string }>('sync:testar')
       if (res && res.sucesso) {
-        toast.success('Conexão com o Supabase estabelecida com sucesso! ⚡')
+        toast.success('Conexão com o Supabase estabelecida com sucesso! ⚡', { id: toastId })
       } else {
-        toast.error(`Falha ao conectar no Supabase:\n❌ ${res.erro || 'Verifique sua conexão e arquivo .env'}`)
+        toast.error(`Falha ao conectar no Supabase:\n❌ ${res.erro || 'Verifique sua conexão e arquivo .env'}`, { id: toastId })
       }
     } catch (err: any) {
-      toast.error(`Erro no teste: ${err.message}`)
+      toast.error(`Erro no teste: ${err.message}`, { id: toastId })
     } finally {
       setIsTesting(false)
     }
@@ -209,6 +212,7 @@ export default function Admin() {
     await invoke('config:set', { chave: 'endereco_loja', valor: configs.endereco_loja })
     await invoke('config:set', { chave: 'telefone_loja', valor: configs.telefone_loja })
     await invoke('config:set', { chave: 'cnpj_loja', valor: configs.cnpj_loja })
+    await invoke('config:set', { chave: 'sync_node_id', valor: configs.sync_node_id.toString() })
     toast.success('Configurações salvas!')
   }
 
@@ -482,8 +486,8 @@ export default function Admin() {
               </button>
             </div>
 
-            {/* Status do Sincronismo */}
-            {(syncStatus.success || syncStatus.error) && (
+            {/* Status do Sincronismo - Visível apenas para Admin */}
+            {isAdmin && (syncStatus.success || syncStatus.error) && (
               <div className="p-4 bg-bg-sidebar rounded-xl border border-border space-y-2 text-sm">
                 {syncStatus.success && (
                   <div className="flex items-center gap-2 text-success">
@@ -532,6 +536,11 @@ export default function Admin() {
               <div><label className="block text-sm font-medium text-text-secondary mb-1">CNPJ</label><input value={configs.cnpj_loja} onChange={e => setConfigs({ ...configs, cnpj_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
               <div><label className="block text-sm font-medium text-text-secondary mb-1">Telefone / Contato</label><input value={configs.telefone_loja} onChange={e => setConfigs({ ...configs, telefone_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
               <div><label className="block text-sm font-medium text-text-secondary mb-1">Endereço Completo</label><input value={configs.endereco_loja} onChange={e => setConfigs({ ...configs, endereco_loja: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary" /></div>
+              <div className="pt-2 border-t border-border mt-2">
+                <label className="block text-sm font-bold text-accent-light mb-1">ID da Máquina (Node ID) *</label>
+                <input type="number" min="1" max="99" value={configs.sync_node_id} onChange={e => setConfigs({ ...configs, sync_node_id: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-accent/30 focus:border-accent rounded-lg text-text-primary font-bold" />
+                <p className="text-xs text-text-muted mt-1">Ex: 1 para a loja principal, 2 para suporte. Define o prefixo dos IDs (Ex: 10.000.000) para evitar conflitos na nuvem. Reinicie o sistema após alterar.</p>
+              </div>
             </div>
             <button onClick={salvarConfigs} className="w-full h-11 bg-success hover:bg-success/80 text-[#1B5E20] rounded-lg font-medium transition-colors">Salvar Configurações</button>
           </div>

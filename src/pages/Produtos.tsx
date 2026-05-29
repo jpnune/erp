@@ -18,8 +18,8 @@ export default function Produtos() {
   const [categorias, setCategorias] = useState<string[]>([])
   
   // Estados de Ordenação
-  const [orderBy, setOrderBy] = useState<OrderBy>('nome')
-  const [orderDir, setOrderDir] = useState<OrderDir>('asc')
+  const [orderBy, setOrderBy] = useState<OrderBy>('criado_em')
+  const [orderDir, setOrderDir] = useState<OrderDir>('desc')
 
   useEffect(() => { loadProdutos() }, [])
 

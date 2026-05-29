@@ -258,6 +258,16 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                   className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
                 />
               </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Última Modificação</label>
+                <input
+                  type="text"
+                  value={initialData.atualizado_em ? new Date(initialData.atualizado_em).toLocaleString('pt-BR') : '—'}
+                  disabled
+                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                />
+              </div>
             </>
           )}
 

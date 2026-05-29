@@ -86,6 +86,8 @@ function AppContent() {
   )
 }
 
+import { Toaster } from 'react-hot-toast'
+
 export default function App() {
   // Carrega e aplica o tema na inicialização
   useThemeStore()
@@ -93,6 +95,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppContent />
+      <Toaster position="top-right" />
     </BrowserRouter>
   )
 }
