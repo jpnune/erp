@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVPaymentModal",
+  "type": "Component",
+  "responsibilities": ["Exibe a modal de pagamento simples e orquestra a exibicao do pagamento em dinheiro ou multiplos"],
+  "dependencies": ["lucide-react", "src/components/PDV/Payment/PDVPaymentDinheiro.tsx", "src/components/PDV/Payment/PDVPaymentMultiplo.tsx", "src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs", "tests/ui/suite_pdv_multiplos_pagamentos.spec.cjs"]
+}

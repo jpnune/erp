@@ -1,0 +1,11 @@
+{
+  "componentName": "usePDVCheckout",
+  "type": "Hook",
+  "responsibilities": ["Gerenciamento do processo de finalização de vendas, cálculo de troco e pagamentos parciais múltiplos no PDV"],
+  "dependencies": ["src/utils/api.ts", "src/types/index.ts"],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": ["vendas:criar", "vendas:buscar"]
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs", "tests/ui/suite_pdv_multiplos_pagamentos.spec.cjs"]
+}

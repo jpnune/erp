@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVMenuCaixaResumo",
+  "type": "Component",
+  "responsibilities": ["Exibe a interface consolidada de Resumo Gerencial de Valores no PDV"],
+  "dependencies": ["lucide-react", "src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

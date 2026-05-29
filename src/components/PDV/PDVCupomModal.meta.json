@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVCupomModal",
+  "type": "Component",
+  "responsibilities": ["Exibicao visual do recibo de venda nao fiscal imitante de bobina termica"],
+  "dependencies": ["lucide-react", "src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

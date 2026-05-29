@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVMenuCaixaConferencia",
+  "type": "Component",
+  "responsibilities": ["Exibe a interface de reconciliação de valores físicos contra saldo esperado no fechamento"],
+  "dependencies": ["src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

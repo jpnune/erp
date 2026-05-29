@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVRightPanel",
+  "type": "Component",
+  "responsibilities": ["Exibe a interface do painel direito do PDV (menu do caixa, seletor de cliente e resumo de fechamento da compra)"],
+  "dependencies": ["lucide-react", "src/components/PDV/PDVClienteSeletor.tsx", "src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

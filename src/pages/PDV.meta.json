@@ -1,0 +1,22 @@
+{
+  "componentName": "PDV",
+  "type": "Page",
+  "responsibilities": ["Orquestrador visual e ponto de entrada da tela de Frente de Caixa (PDV) do Lollipop"],
+  "dependencies": [
+    "react-to-print",
+    "src/hooks/usePDV.ts",
+    "src/components/Cupom.tsx",
+    "src/components/PDV/PDVOpenCaixa.tsx",
+    "src/components/PDV/PDVLeftPanel.tsx",
+    "src/components/PDV/PDVRightPanel.tsx",
+    "src/components/PDV/Payment/PDVPaymentModal.tsx",
+    "src/components/PDV/MenuCaixa/PDVMenuCaixaModal.tsx",
+    "src/components/PDV/PDVAuthModal.tsx",
+    "src/components/PDV/PDVCupomModal.tsx",
+    "src/components/Modals/PDVSangriaModal.tsx"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs", "tests/ui/suite_pdv_multiplos_pagamentos.spec.cjs"]
+}

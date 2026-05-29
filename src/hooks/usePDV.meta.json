@@ -1,0 +1,10 @@
+{
+  "componentName": "usePDV",
+  "type": "Hook",
+  "responsibilities": ["Orquestrador mestre dos sub-hooks de lógica de negócio do PDV (Base, Transactions, Checkout)"],
+  "dependencies": ["src/hooks/usePDVBase.ts", "src/hooks/usePDVTransactions.ts", "src/hooks/usePDVCheckout.ts", "src/store/authStore.ts", "src/store/pdvStore.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

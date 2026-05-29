@@ -1,0 +1,23 @@
+{
+  "componentName": "ClienteModal",
+  "type": "Modal",
+  "responsibilities": [
+    "Formulário de cadastro de novos clientes",
+    "Edição de informações cadastrais de clientes existentes"
+  ],
+  "dependencies": [
+    "src/types/index.ts",
+    "src/utils/api.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "rolesAllowed": ["admin", "manager", "operator"],
+    "ipcSignals": [
+      "clientes:criar",
+      "clientes:atualizar"
+    ]
+  },
+  "testSpecs": [
+    "tests/ui/suite_clientes_master.spec.cjs"
+  ]
+}

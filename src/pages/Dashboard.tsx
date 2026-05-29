@@ -90,7 +90,7 @@ export default function Dashboard() {
   const barColors = ['#8B5CF6', '#7C3AED', '#6D28D9', '#4C1D95', '#2E1065']
 
   if (loading && !kpis) {
-    return <div className="h-full flex items-center justify-center text-text-muted">Carregando indicadores...</div>
+    return <div id="dashboard-loading" className="h-full flex items-center justify-center text-text-muted">Carregando indicadores...</div>
   }
 
   return (
@@ -102,6 +102,7 @@ export default function Dashboard() {
           <p className="text-text-secondary mt-1">Desempenho e indicadores em tempo real</p>
         </div>
         <button 
+          id="btn-atualizar-dados"
           onClick={loadData}
           className="px-4 py-2 bg-bg-sidebar border border-border rounded-lg text-sm font-medium text-text-secondary hover:text-text-primary hover:border-border-light transition-all"
         >
@@ -110,33 +111,42 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {kpiCards.map((card, i) => (
-          <div 
-            key={i} 
-            className="bg-bg-sidebar border border-border rounded-2xl p-6 hover:border-accent/30 transition-all group relative overflow-hidden"
-          >
-            <div className="flex items-center gap-4 mb-4">
-              <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center ${card.color} group-hover:scale-110 transition-transform`}>
-                {card.icon}
+      <div id="kpi-cards-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {kpiCards.map((card, i) => {
+          const cardIds = [
+            'card-kpi-faturamento',
+            'card-kpi-ticket-medio',
+            'card-kpi-estoque-critico',
+            'card-kpi-status-caixa',
+          ];
+          return (
+            <div 
+              key={i}
+              id={cardIds[i]}
+              className="bg-bg-sidebar border border-border rounded-2xl p-6 hover:border-accent/30 transition-all group relative overflow-hidden"
+            >
+              <div className="flex items-center gap-4 mb-4">
+                <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center ${card.color} group-hover:scale-110 transition-transform`}>
+                  {card.icon}
+                </div>
+                <span className="text-sm font-medium text-text-muted uppercase tracking-wider">{card.label}</span>
               </div>
-              <span className="text-sm font-medium text-text-muted uppercase tracking-wider">{card.label}</span>
+              <div>
+                <p className="text-3xl font-bold text-text-primary mb-1">{card.value}</p>
+                <p className="text-sm text-text-secondary">{card.sub}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-3xl font-bold text-text-primary mb-1">{card.value}</p>
-              <p className="text-sm text-text-secondary">{card.sub}</p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Chart - Area Chart */}
-        <div className="lg:col-span-2 bg-bg-sidebar border border-border rounded-2xl p-8">
+        <div id="grafico-faturamento-30-dias" className="lg:col-span-2 bg-bg-sidebar border border-border rounded-2xl p-8">
           <div className="flex justify-between items-center mb-8">
             <h2 className="text-lg font-bold text-text-primary">Faturamento (30 dias)</h2>
-            <div className="flex items-center gap-2 text-xs text-text-muted bg-bg-input px-3 py-1.5 rounded-full border border-border">
+            <div id="badge-atualizado-agora" className="flex items-center gap-2 text-xs text-text-muted bg-bg-input px-3 py-1.5 rounded-full border border-border">
               <div className="w-2 h-2 rounded-full bg-accent animate-pulse" />
               Atualizado agora
             </div>
@@ -189,7 +199,7 @@ export default function Dashboard() {
         </div>
 
         {/* Side Chart - Bar Chart */}
-        <div className="bg-bg-sidebar border border-border rounded-2xl p-8 flex flex-col">
+        <div id="grafico-mais-vendidos" className="bg-bg-sidebar border border-border rounded-2xl p-8 flex flex-col">
           <h2 className="text-lg font-bold text-text-primary mb-8">Mais Vendidos</h2>
           <div className="flex-1 w-full min-h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -221,7 +231,7 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
           <div className="mt-4 pt-4 border-t border-border">
-            <p className="text-xs text-text-muted text-center italic">Baseado no volume de vendas mensal</p>
+            <p id="legenda-volume-mensal" className="text-xs text-text-muted text-center italic">Baseado no volume de vendas mensal</p>
           </div>
         </div>
       </div>

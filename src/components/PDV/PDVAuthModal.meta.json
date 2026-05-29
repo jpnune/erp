@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVAuthModal",
+  "type": "Component",
+  "responsibilities": ["Exibe a modal de autenticação de credenciais gerenciais para autorização de supervisor no PDV"],
+  "dependencies": ["lucide-react"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

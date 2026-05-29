@@ -54,19 +54,20 @@ export default function Sidebar() {
   return (
     <aside className="w-64 h-screen bg-bg-sidebar border-r border-border flex flex-col shrink-0 transition-colors duration-200">
       {/* Logo */}
-      <div className="flex items-center justify-between gap-3 px-5 py-6 border-b border-border transition-colors duration-200">
+      <div id="sidebar-logo-area" className="flex items-center justify-between gap-3 px-5 py-6 border-b border-border transition-colors duration-200">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-all duration-200">
+          <div id="sidebar-logo-icone" className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-all duration-200">
             <Candy size={22} className="text-white" />
           </div>
           <div>
-            <h1 className="text-lg font-bold gradient-text">Lollipop</h1>
-            <p className="text-xs text-text-muted">Sistema ERP</p>
+            <h1 id="sidebar-logo-nome" className="text-lg font-bold gradient-text">Lollipop</h1>
+            <p id="sidebar-logo-subtitulo" className="text-xs text-text-muted">Sistema ERP</p>
           </div>
         </div>
 
         {/* Switch de Tema */}
         <button
+          id="btn-toggle-tema"
           onClick={toggleTema}
           className="p-2 rounded-lg bg-bg-hover hover:bg-border text-text-secondary hover:text-text-primary transition-all duration-200"
           title={tema === 'light' ? 'Ativar Modo Escuro' : 'Ativar Modo Claro'}
@@ -76,38 +77,54 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
-        {filteredItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200
-              ${isActive
-                ? 'bg-accent/15 text-accent-light border border-accent/20'
-                : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary border border-transparent'
-              }`
-            }
-          >
-            {item.icon}
-            {item.label}
-          </NavLink>
-        ))}
+      <nav id="sidebar-nav" className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
+        {filteredItems.map((item) => {
+          // Mapa de rotas para IDs semânticos dos links
+          const navIdMap: Record<string, string> = {
+            '/':            'nav-link-dashboard',
+            '/pdv':         'nav-link-pdv',
+            '/produtos':    'nav-link-produtos',
+            '/estoque':     'nav-link-estoque',
+            '/clientes':    'nav-link-clientes',
+            '/fornecedores':'nav-link-fornecedores',
+            '/cotacao':     'nav-link-cotacao',
+            '/relatorios':  'nav-link-relatorios',
+            '/admin':       'nav-link-admin',
+          };
+          return (
+            <NavLink
+              key={item.path}
+              id={navIdMap[item.path]}
+              to={item.path}
+              end={item.path === '/'}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200
+                ${isActive
+                  ? 'bg-accent/15 text-accent-light border border-accent/20'
+                  : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary border border-transparent'
+                }`
+              }
+            >
+              {item.icon}
+              {item.label}
+            </NavLink>
+          );
+        })}
       </nav>
 
       {/* User info + Logout */}
       <div className="border-t border-border p-4">
         <div className="flex items-center gap-3 mb-3">
-          <div className="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-accent-light text-sm font-bold">
+          <div id="sidebar-usuario-avatar" className="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-accent-light text-sm font-bold">
             {usuario?.nome.charAt(0).toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-text-primary truncate">{usuario?.nome}</p>
-            <p className="text-xs text-text-muted capitalize">{usuario?.perfil}</p>
+            <p id="sidebar-usuario-nome" className="text-sm font-medium text-text-primary truncate">{usuario?.nome}</p>
+            <p id="sidebar-usuario-perfil" className="text-xs text-text-muted capitalize">{usuario?.perfil}</p>
           </div>
         </div>
         <button
+          id="btn-logout"
           onClick={handleLogout}
           className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-danger hover:bg-danger-bg transition-colors"
         >

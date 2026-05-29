@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVClienteSeletor",
+  "type": "Component",
+  "responsibilities": ["Autocomplete, busca e selecao de cliente ou consumidor final no caixa do PDV"],
+  "dependencies": ["lucide-react", "src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

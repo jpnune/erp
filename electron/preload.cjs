@@ -75,11 +75,25 @@ const CANAIS_PERMITIDOS = [
   'seguranca:redefinir-via-email',
   'sync:agora',
   'sync:testar',
-  'sync:status'
+  'sync:status',
+  'shield:get-keys'
 ]
+
+let keysRetrieved = false
 
 // Expõe a API de forma segura ao renderer
 contextBridge.exposeInMainWorld('electronAPI', {
+  /**
+   * Obtém as chaves de segurança dinâmicas (auto-destrutivo após a primeira chamada)
+   */
+  getShieldKeys: () => {
+    if (keysRetrieved) {
+      return null
+    }
+    keysRetrieved = true
+    return ipcRenderer.sendSync('shield:get-keys')
+  },
+
   /**
    * Invoca um canal IPC e aguarda a resposta do main process
    * @param {string} canal - Nome do canal IPC

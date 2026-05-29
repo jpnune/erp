@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVPaymentDinheiro",
+  "type": "Component",
+  "responsibilities": ["Exibe a interface de entrada de dinheiro e troco do pagamento simples do PDV"],
+  "dependencies": ["src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

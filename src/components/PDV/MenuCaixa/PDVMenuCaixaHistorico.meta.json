@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVMenuCaixaHistorico",
+  "type": "Component",
+  "responsibilities": ["Exibe o historico de vendas de hoje com botoes de cancelamento e reimpressao"],
+  "dependencies": ["lucide-react", "src/utils/formatters.ts"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

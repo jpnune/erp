@@ -68,7 +68,21 @@ As "Master Suites" realizam o ciclo de vida completo de cada módulo:
 
 ## ⚠️ BLOQUEIOS / PENDÊNCIAS IMEDIATAS
 
-* **Nenhuma pendência em aberto!** O ERP Lollipop está 100% completo, blindado, com atualizações automáticas integradas e versionado de forma 100% segura no GitHub Privado do usuário. 🚀
+* **Transição Arquitetural para IA & Blindagem de Produção (EM ANDAMENTO):**
+  O projeto está passando por uma reestruturação estratégica dividida em 5 fases para torná-lo amigável a agentes de IA e blindá-lo em ambiente de produção contra bots hackers.
+  - **Onde está o Planejamento Detalhado?** No artefato de plano de implementação: [implementation_plan.md](file:///C:/Users/jpnun/.gemini/antigravity-ide/brain/92bcdb28-c769-46b0-a9b7-819fa00294c1/implementation_plan.md)
+  - **Onde está a Lista de Tarefas (Checklist)?** No arquivo de tarefas: [task.md](file:///C:/Users/jpnun/.gemini/antigravity-ide/brain/92bcdb28-c769-46b0-a9b7-819fa00294c1/task.md)
+  - **Diretrizes e Regras da Nova Arquitetura:** Consulte o guia mestre em [.gemini/skills/agent_architectural_blueprint.md](file:///.gemini/skills/agent_architectural_blueprint.md).
+  - **Skills dos Agentes Especialistas (Orquestração Multi-Agente):** 
+    - [Refactoring Expert](file:///.gemini/skills/agent_role_refactoring_expert.md)
+    - [Security Expert](file:///.gemini/skills/agent_role_security_expert.md)
+    - [QA Expert](file:///.gemini/skills/agent_role_qa_expert.md)
+  - **Status Atual:**
+    - **Fase 1 (IA Blueprint)**: ✅ **Concluído** (Skills de IA criadas, regras e diretrizes estabelecidas).
+    - **Fase 2 (IPC Shield)**: ✅ **Concluído** (Blindagem total do canal IPC via HMAC-SHA256, drift de tempo de 10s contra replay e chaves destruídas após inicialização).
+    - **Fase 3 (Desacoplamento de Modais)**: 🚧 **Em Andamento** (Modais `ClienteModal` e `PDVSangriaModal` extraídos e fatiados em componentes isolados < 120 linhas. Ambas as suítes de testes foram endurecidas de acordo com a 5ª Lei contra credenciais administrativas chumbadas).
+  - **Próximo Passo:** Continuar o desacoplamento de modais inline remanescentes ou executar as fases subsequentes de segurança e build ofuscado.
+
 
 ---
 

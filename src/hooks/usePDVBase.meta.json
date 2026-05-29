@@ -1,0 +1,11 @@
+{
+  "componentName": "usePDVBase",
+  "type": "Hook",
+  "responsibilities": ["Gerenciamento de busca de produtos, clientes e manipulação do carrinho de compras do PDV"],
+  "dependencies": ["src/store/pdvStore.ts", "src/utils/api.ts", "src/types/index.ts"],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": ["clientes:listar", "caixa:status", "produtos:buscar"]
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

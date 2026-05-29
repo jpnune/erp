@@ -1,0 +1,18 @@
+{
+  "componentName": "CadastroLoteModal",
+  "type": "Modal",
+  "responsibilities": [
+    "Cadastro em massa de produtos via planilha ou lote de dados"
+  ],
+  "dependencies": [
+    "src/types/index.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "rolesAllowed": ["admin", "manager"],
+    "ipcSignals": [
+      "db:save-products-batch"
+    ]
+  },
+  "testSpecs": []
+}

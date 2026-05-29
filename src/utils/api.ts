@@ -7,6 +7,53 @@ const FORCE_TEST_MODE = false
 
 import { logger } from './logger'
 
+// === IPC SHIELD — VARIÁVEIS DE SESSÃO DO FRONTEND ===
+let SHIELD_TOKEN: string | null = null;
+let SHIELD_KEY: string | null = null;
+
+try {
+  if (
+    typeof window !== 'undefined' &&
+    (window as any).electronAPI !== undefined &&
+    typeof (window as any).electronAPI.getShieldKeys === 'function'
+  ) {
+    const keys = (window as any).electronAPI.getShieldKeys();
+    if (keys) {
+      SHIELD_TOKEN = keys.token;
+      SHIELD_KEY = keys.key;
+    }
+  }
+} catch (e) {
+  console.error('[IPC SHIELD] Erro ao recuperar chaves criptográficas no boot:', e);
+}
+
+/**
+ * Gera uma assinatura digital HMAC-SHA256 usando a Web Crypto API nativa
+ */
+async function gerarAssinaturaHMAC(keyStr: string, message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const keyData = enc.encode(keyStr);
+  const msgData = enc.encode(message);
+  
+  const cryptoKey = await window.crypto.subtle.importKey(
+    "raw",
+    keyData,
+    { name: "HMAC", hash: { name: "SHA-256" } },
+    false,
+    ["sign"]
+  );
+  
+  const signatureBuffer = await window.crypto.subtle.sign(
+    "HMAC",
+    cryptoKey,
+    msgData
+  );
+  
+  return Array.from(new Uint8Array(signatureBuffer))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 // Verifica se está rodando dentro do Electron (avaliado a cada chamada)
 function checkIsElectron(): boolean {
   return typeof window !== 'undefined' && 
@@ -21,7 +68,25 @@ export async function invoke<T = unknown>(canal: string, dados?: any): Promise<T
   
   if (isElectron && !FORCE_TEST_MODE) {
     try {
-      const res = await (window as any).electronAPI.invoke(canal, dados)
+      let envelope = dados;
+      
+      // Se as chaves estiverem disponíveis em memória segura, assina o payload (IPC Shield ativo)
+      if (SHIELD_TOKEN && SHIELD_KEY) {
+        const timestamp = Date.now();
+        const payloadStr = JSON.stringify(dados || {});
+        const message = `${canal}:${timestamp}:${payloadStr}`;
+        const assinatura = await gerarAssinaturaHMAC(SHIELD_KEY, message);
+        
+        envelope = {
+          __shield: true,
+          token: SHIELD_TOKEN,
+          timestamp,
+          assinatura,
+          dados
+        };
+      }
+      
+      const res = await (window as any).electronAPI.invoke(canal, envelope)
       return res as T
     } catch (err) {
       console.error(`Erro IPC em ${canal}:`, err)

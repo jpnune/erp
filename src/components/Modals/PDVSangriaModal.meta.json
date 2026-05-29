@@ -1,0 +1,16 @@
+{
+  "name": "PDVSangriaModal",
+  "type": "ModalComponent",
+  "description": "Modal independente para sangria de caixa no PDV (Frente de Caixa). Reduz acoplamento de lógica no componente pai Clientes/PDV.",
+  "dependencies": [
+    "react",
+    "lucide-react",
+    "react-hot-toast",
+    "@/utils/api"
+  ],
+  "ipcChannels": [
+    "caixa:sangria"
+  ],
+  "securityExpertAudited": true,
+  "linesCount": 104
+}

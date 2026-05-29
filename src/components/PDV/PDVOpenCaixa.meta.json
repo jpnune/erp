@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVOpenCaixa",
+  "type": "Component",
+  "responsibilities": ["Exibe a tela de caixa fechado pedindo o fundo de troco inicial para abertura"],
+  "dependencies": ["lucide-react"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

@@ -1,0 +1,11 @@
+{
+  "componentName": "usePDVTransactions",
+  "type": "Hook",
+  "responsibilities": ["Gerenciamento de abertura, suprimento, sangria, fechamento e historico do caixa do PDV"],
+  "dependencies": ["src/utils/api.ts", "src/types/index.ts"],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": ["caixa:abrir", "caixa:fechar", "caixa:sangria", "caixa:suprimento", "caixa:resumo", "vendas:listar-hoje", "vendas:cancelar", "auth:login"]
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

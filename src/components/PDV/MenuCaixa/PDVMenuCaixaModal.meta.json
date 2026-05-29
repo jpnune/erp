@@ -1,0 +1,10 @@
+{
+  "componentName": "PDVMenuCaixaModal",
+  "type": "Component",
+  "responsibilities": ["Exibição do menu administrativo de caixa, suprimento, sangria e fechamento, orquestrando sub-abas"],
+  "dependencies": ["lucide-react", "src/components/PDV/MenuCaixa/PDVMenuCaixaResumo.tsx", "src/components/PDV/MenuCaixa/PDVMenuCaixaHistorico.tsx", "src/components/PDV/MenuCaixa/PDVMenuCaixaConferencia.tsx"],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": ["tests/ui/suite_pdv_master.spec.cjs"]
+}

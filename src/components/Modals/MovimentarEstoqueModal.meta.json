@@ -1,0 +1,19 @@
+{
+  "componentName": "MovimentarEstoqueModal",
+  "type": "Modal",
+  "responsibilities": [
+    "Movimentação manual de entrada ou saída de itens do estoque",
+    "Registro de justificativas para auditoria de estoque"
+  ],
+  "dependencies": [
+    "src/types/index.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "rolesAllowed": ["admin", "manager"],
+    "ipcSignals": [
+      "db:stock-movement"
+    ]
+  },
+  "testSpecs": []
+}

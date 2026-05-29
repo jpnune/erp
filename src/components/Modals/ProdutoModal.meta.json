@@ -1,0 +1,23 @@
+{
+  "componentName": "ProdutoModal",
+  "type": "Modal",
+  "responsibilities": [
+    "Cadastro de novos produtos no estoque",
+    "Edição de produtos já existentes"
+  ],
+  "dependencies": [
+    "src/types/index.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "rolesAllowed": ["admin", "manager"],
+    "ipcSignals": [
+      "db:get-categories",
+      "db:save-product",
+      "db:update-product"
+    ]
+  },
+  "testSpecs": [
+    "tests/ui/edicao_produto.spec.cjs"
+  ]
+}

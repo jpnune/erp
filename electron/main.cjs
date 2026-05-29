@@ -58,6 +58,74 @@ const isForceProdSecurity = process.argv.includes('--force-prod-security')
 const isProductionSecurity = ((!isDev && !isDebug) || isForceProdSecurity) && process.env.NODE_ENV !== 'test'
 const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'
 
+// ==============================================================================
+// 🛡️ IPC SHIELD — BLINDAGEM CRIPTOGRÁFICA DE COMUNICAÇÃO (HMAC-SHA256)
+// ==============================================================================
+const crypto = require('crypto');
+const SHIELD_TOKEN = crypto.randomBytes(16).toString('hex');
+const SHIELD_KEY = crypto.randomBytes(32).toString('hex');
+
+logger.info(`[IPC SHIELD] Chaves de sessão efêmeras geradas com sucesso.`);
+
+// Handler síncrono para obter chaves (usado uma única vez no bootloader do renderer)
+ipcMain.on('shield:get-keys', (event) => {
+  event.returnValue = { token: SHIELD_TOKEN, key: SHIELD_KEY };
+});
+
+const originalHandle = ipcMain.handle;
+ipcMain.handle = function(canal, handler) {
+  return originalHandle.call(ipcMain, canal, async (event, envelope) => {
+    // Se a segurança de produção estiver desativada ou for o canal síncrono livre
+    if (!isProductionSecurity || canal === 'shield:get-keys') {
+      const dados = (envelope && envelope.__shield) ? envelope.dados : envelope;
+      return handler(event, dados);
+    }
+    
+    // Verificação estrita de assinatura IPC
+    try {
+      if (!envelope || !envelope.__shield) {
+        logger.error(`[IPC SHIELD] Bloqueado: Chamada sem envelope de segurança no canal: ${canal}`);
+        throw new Error('Acesso negado: assinatura de segurança ausente.');
+      }
+      
+      const { token, timestamp, assinatura, dados } = envelope;
+      
+      // 1. Validar token
+      if (token !== SHIELD_TOKEN) {
+        logger.error(`[IPC SHIELD] Bloqueado: Token inválido no canal: ${canal}`);
+        throw new Error('Acesso negado: token inválido.');
+      }
+      
+      // 2. Validar replay attack (drift temporal max 10s)
+      const agora = Date.now();
+      const drift = Math.abs(agora - timestamp);
+      if (drift > 10000) {
+        logger.error(`[IPC SHIELD] Bloqueado: Drift temporal inválido (${drift}ms) no canal: ${canal}`);
+        throw new Error('Acesso negado: carimbo de data/hora inválido ou expirado.');
+      }
+      
+      // 3. Validar assinatura HMAC
+      const payloadStr = JSON.stringify(dados || {});
+      const message = `${canal}:${timestamp}:${payloadStr}`;
+      const computedSignature = crypto.createHmac('sha256', SHIELD_KEY)
+        .update(message)
+        .digest('hex');
+        
+      if (computedSignature !== assinatura) {
+        logger.error(`[IPC SHIELD] Bloqueado: Assinatura inválida no canal: ${canal}`);
+        throw new Error('Acesso negado: assinatura inválida.');
+      }
+      
+      // Validação passou, executa o handler original desembrulhando os dados
+      return handler(event, dados);
+    } catch (err) {
+      logger.error(`[IPC SHIELD] Erro de validação no canal ${canal}:`, err.message);
+      throw err;
+    }
+  });
+};
+// ==============================================================================
+
 // Início do log de sessão
 logger.info('Iniciando ERP Lollipop...');
 logger.info(`Ambiente: ${isDev ? 'DESENVOLVIMENTO' : 'PRODUÇÃO'} (Segurança de Produção: ${isProductionSecurity ? 'ATIVA' : 'INATIVA'})`);
@@ -147,6 +215,8 @@ async function createWindow() {
       webSecurity: true // Agora podemos reativar a segurança!
     },
   })
+
+  mainWindow.maximize()
 
   mainWindow.on('closed', () => {
     logger.info('Janela principal fechada.');
