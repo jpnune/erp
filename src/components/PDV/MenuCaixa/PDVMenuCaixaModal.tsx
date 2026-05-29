@@ -6,7 +6,7 @@ import PDVMenuCaixaConferencia from './PDVMenuCaixaConferencia'
 interface PDVMenuCaixaModalProps {
   showMenuCaixa: boolean
   setShowMenuCaixa: (v: boolean) => void
-  menuCaixaAcao: 'sangria' | 'suprimento' | 'fechamento' | 'historico' | 'resumo' | 'conferencia' | null
+  menuCaixaAcao: 'sangria' | 'suprimento' | 'fechamento' | 'historico' | 'resumo' | 'conferencia' | 'desconto' | null
   setMenuCaixaAcao: (v: any) => void
   resumoCaixa: any
   setResumoCaixa: (v: any) => void
@@ -24,6 +24,10 @@ interface PDVMenuCaixaModalProps {
   cancelarVendaHistorico: (id: number) => void
   reimprimirVenda: (id: number) => void
 }
+
+import { usePDVStore } from '@/store/pdvStore'
+import { Percent } from 'lucide-react'
+import { toast } from 'react-hot-toast'
 
 export default function PDVMenuCaixaModal({
   showMenuCaixa,
@@ -80,6 +84,9 @@ export default function PDVMenuCaixaModal({
               <button onClick={() => setMenuCaixaAcao('fechamento')} className="flex flex-col items-center gap-3 p-6 bg-bg-input border border-danger/20 rounded-xl hover:bg-danger/10 hover:border-danger/50 transition-colors group">
                 <Lock size={28} className="text-danger group-hover:scale-110 transition-transform" /> <span className="text-sm font-bold text-danger">Fechar Caixa</span>
               </button>
+              <button onClick={() => setMenuCaixaAcao('desconto')} className="col-span-2 flex items-center justify-center gap-3 p-4 bg-success/10 border border-success/20 rounded-xl hover:bg-success/20 transition-colors group">
+                <Percent size={20} className="text-success" /> <span className="text-sm font-bold text-success">Aplicar Desconto na Venda</span>
+              </button>
               <button onClick={abrirResumoGerencial} className="col-span-2 flex items-center justify-center gap-3 p-4 bg-accent/10 border border-accent/20 rounded-xl hover:bg-accent/20 transition-colors group">
                 <ShieldCheck size={20} className="text-accent-light" /> <span className="text-sm font-bold text-accent-light">Resumo Gerencial</span>
               </button>
@@ -90,6 +97,87 @@ export default function PDVMenuCaixaModal({
             <PDVMenuCaixaHistorico vendasHoje={vendasHoje} reimprimirVenda={reimprimirVenda} cancelarVendaHistorico={cancelarVendaHistorico} voltar={() => { setMenuCaixaAcao(null); }} />
           ) : menuCaixaAcao === 'conferencia' ? (
             <PDVMenuCaixaConferencia conferenciaFechamento={conferenciaFechamento} finalizarFechamentoCaixa={finalizarFechamentoCaixa} setMenuCaixaAcao={setMenuCaixaAcao} fechar={fechar} />
+          ) : menuCaixaAcao === 'desconto' ? (
+            <div className="space-y-6">
+              <div className="flex justify-between items-center mb-2 pb-4 border-b border-border">
+                <h4 className="text-lg font-bold text-text-primary capitalize">Desconto na Venda</h4>
+                <button onClick={() => { setMenuCaixaAcao(null); setAcaoValor(''); setAcaoMotivo(''); }} className="text-sm font-bold text-text-secondary hover:text-text-primary transition-colors">Voltar</button>
+              </div>
+              
+              <div className="bg-bg-hover rounded-xl p-4 mb-4 flex justify-between items-center">
+                <span className="text-sm font-bold text-text-secondary uppercase">Subtotal Atual:</span>
+                <span className="text-xl font-black text-text-primary">
+                  {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(usePDVStore.getState().carrinho.reduce((a, b) => a + b.subtotal, 0))}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Valor do Desconto (R$)</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted font-bold">R$</span>
+                  <input 
+                    type="text" 
+                    value={acaoValor} 
+                    onChange={e => {
+                      let val = e.target.value.replace(/[^0-9.,]/g, '')
+                      const subtotal = usePDVStore.getState().carrinho.reduce((a, b) => a + b.subtotal, 0)
+                      let numVal = parseFloat(val.replace(',', '.')) || 0
+                      if (numVal > subtotal) {
+                        numVal = subtotal
+                        val = numVal.toFixed(2).replace('.', ',')
+                      }
+                      setAcaoValor(val)
+                    }} 
+                    onBlur={() => {
+                      if (acaoValor) {
+                        const num = parseFloat(acaoValor.replace(',', '.'))
+                        if (!isNaN(num)) setAcaoValor(num.toFixed(2).replace('.', ','))
+                      }
+                    }}
+                    placeholder="0,00"
+                    className="w-full h-14 pl-12 pr-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-success outline-none transition-colors" 
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Ou Desconto em Porcentagem (%)</label>
+                <div className="relative">
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted font-bold">%</span>
+                  <input 
+                    type="text" 
+                    value={acaoMotivo} 
+                    onChange={e => {
+                      let val = e.target.value.replace(/[^0-9.,]/g, '')
+                      let numVal = parseFloat(val.replace(',', '.')) || 0
+                      if (numVal > 100) {
+                        numVal = 100
+                        val = '100'
+                      }
+                      setAcaoMotivo(val)
+                      const subtotal = usePDVStore.getState().carrinho.reduce((a, b) => a + b.subtotal, 0)
+                      const valorDesconto = (subtotal * numVal) / 100
+                      setAcaoValor(valorDesconto.toFixed(2).replace('.', ','))
+                    }} 
+                    placeholder="0"
+                    className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-success outline-none transition-colors" 
+                  />
+                </div>
+              </div>
+
+              <button 
+                onClick={() => {
+                  const valor = parseFloat(acaoValor.replace(',', '.')) || 0
+                  usePDVStore.getState().setDescontoGlobal(valor)
+                  toast.success('Desconto aplicado com sucesso!')
+                  fechar()
+                }}
+                disabled={!acaoValor && !acaoMotivo} 
+                className="w-full h-14 bg-success hover:bg-success/80 text-white font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-colors mt-4"
+              >
+                Aplicar Desconto
+              </button>
+            </div>
           ) : (
             <div className="space-y-6">
               <div className="flex justify-between items-center mb-2 pb-4 border-b border-border">

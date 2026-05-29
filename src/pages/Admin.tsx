@@ -19,6 +19,7 @@ function mascararEmail(email: string): string {
 export default function Admin() {
   const usuarioLogado = useAuthStore(state => state.usuario)
   const isAdmin = usuarioLogado?.perfil === 'admin'
+  const isGerente = usuarioLogado?.perfil === 'gerente'
   const isAdmInicial = usuarioLogado?.id === 1
   const podeDeletar = isAdmInicial
   const [tab, setTab] = useState<'usuarios' | 'audit' | 'backup' | 'configs'>('usuarios')
@@ -212,16 +213,30 @@ export default function Admin() {
   }
 
   async function salvarUsuario() {
-    if (!form.nome.trim() || !form.cpf.trim() || !form.login.trim() || (!editingUserId && !form.senha.trim())) {
-      toast.error('Por favor, preencha todos os campos obrigatórios.');
+    const loginFinal = isAdmin ? form.login : (form.login || form.cpf);
+    
+    if (!form.nome.trim()) {
+      toast.error('O campo Nome é obrigatório.');
+      return;
+    }
+    if (!form.cpf.trim()) {
+      toast.error('O campo CPF é obrigatório.');
+      return;
+    }
+    if (!loginFinal.trim()) {
+      toast.error('O campo Login é obrigatório.');
+      return;
+    }
+    if (!editingUserId && !form.senha.trim()) {
+      toast.error('A Senha é obrigatória para novos usuários.');
       return;
     }
 
     let res: any;
     if (editingUserId) {
-      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, cpf: form.cpf, login: form.login, email: form.email, senha: form.senha, perfil: form.perfil } })
+      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, cpf: form.cpf, login: loginFinal, email: form.email, senha: form.senha, perfil: form.perfil } })
     } else {
-      res = await invoke('usuarios:criar', form)
+      res = await invoke('usuarios:criar', { ...form, login: loginFinal })
     }
 
     if (res && res.sucesso === false) {
@@ -291,9 +306,11 @@ export default function Admin() {
 
   const tabs = [
     { id: 'usuarios' as const, label: 'Usuários', icon: <Users size={16} /> },
-    { id: 'audit' as const, label: 'Log de Auditoria', icon: <ScrollText size={16} /> },
+    ...(isAdmin || isGerente ? [
+      { id: 'backup' as const, label: isAdmin ? 'Backup & Nuvem' : 'Sincronização', icon: <Cloud size={16} /> },
+    ] : []),
     ...(isAdmin ? [
-      { id: 'backup' as const, label: 'Backup', icon: <HardDrive size={16} /> },
+      { id: 'audit' as const, label: 'Log de Auditoria', icon: <ScrollText size={16} /> },
       { id: 'configs' as const, label: 'Configurações', icon: <Shield size={16} /> },
     ] : [])
   ]
@@ -331,10 +348,8 @@ export default function Admin() {
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-bg-sidebar">
                 <th className="text-left px-4 py-3 text-text-secondary font-medium">Nome</th>
-                <th className="text-left px-4 py-3 text-text-secondary font-medium">CPF</th>
-                <th className="text-left px-4 py-3 text-text-secondary font-medium">Login</th>
+                {isAdmin && <th className="text-left px-4 py-3 text-text-secondary font-medium">Login</th>}
                 <th className="text-left px-4 py-3 text-text-secondary font-medium">Perfil</th>
-                <th className="text-center px-4 py-3 text-text-secondary font-medium">Data</th>
                 <th className="text-center px-4 py-3 text-text-secondary font-medium">Status</th>
                 <th className="text-center px-4 py-3 text-text-secondary font-medium">Ações</th>
               </tr></thead>
@@ -351,10 +366,8 @@ export default function Admin() {
                 }).map(u => (
                   <tr key={u.id} className="hover:bg-bg-hover/50">
                     <td className="px-4 py-3 font-medium text-text-primary">{u.nome}</td>
-                    <td className="px-4 py-3 text-text-secondary text-xs">{u.cpf || '-'}</td>
-                    <td className="px-4 py-3 text-text-secondary font-mono text-xs">{u.login}</td>
+                    {isAdmin && <td className="px-4 py-3 text-text-secondary font-mono text-xs">{u.login}</td>}
                     <td className="px-4 py-3 text-text-secondary">{PERFIL_LABELS[u.perfil] || u.perfil}</td>
-                    <td className="px-4 py-3 text-center text-text-secondary text-xs">{new Date(u.criado_em).toLocaleDateString('pt-BR')}</td>
                     <td className="px-4 py-3 text-center"><span className={`text-xs px-2 py-0.5 rounded-full ${u.ativo ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>{u.ativo ? 'Ativo' : 'Bloqueado'}</span></td>
                     <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
                       <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, cpf: u.cpf || '', login: u.login, email: u.email || '', senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
@@ -492,18 +505,20 @@ export default function Admin() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-              <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Local</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do arquivo de dados no seu pendrive ou HD</p></div>
-              <button onClick={criarBackup} className="w-full h-12 border border-border hover:bg-bg-hover text-text-primary rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
-              <p className="text-xs text-text-muted text-center">Útil como garantia extra caso fique offline muito tempo.</p>
+          {isAdmin && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+                <div className="text-center"><HardDrive size={40} className="mx-auto mb-3 text-accent-light opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Backup Local</h3><p className="text-sm text-text-secondary mt-1">Salve uma cópia do arquivo de dados no seu pendrive ou HD</p></div>
+                <button onClick={criarBackup} className="w-full h-12 border border-border hover:bg-bg-hover text-text-primary rounded-xl font-semibold transition-colors">Escolher Pasta e Criar Backup</button>
+                <p className="text-xs text-text-muted text-center">Útil como garantia extra caso fique offline muito tempo.</p>
+              </div>
+              
+              <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
+                <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Local</h3><p className="text-sm text-text-secondary mt-1">Atenção: Substituirá os dados locais atuais pelo arquivo.</p></div>
+                <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
+              </div>
             </div>
-            
-            <div className="bg-bg-card border border-border rounded-xl p-6 space-y-6">
-              <div className="text-center"><Shield size={40} className="mx-auto mb-3 text-danger opacity-60" /><h3 className="text-lg font-semibold text-text-primary">Restaurar Local</h3><p className="text-sm text-text-secondary mt-1">Atenção: Substituirá os dados locais atuais pelo arquivo.</p></div>
-              <button onClick={restaurarBackup} className="w-full h-12 bg-danger hover:bg-danger/80 text-[#5C1B1B] rounded-xl font-semibold transition-colors">Selecionar Arquivo e Restaurar</button>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -620,7 +635,9 @@ export default function Admin() {
                 <div><label className="block text-xs font-medium text-text-secondary mb-1">CPF *</label><input id="input-admin-usuario-cpf" value={form.cpf} onChange={e => setForm(p => ({ ...p, cpf: e.target.value.replace(/\D/g, '').slice(0, 11) }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" placeholder="Apenas números" /></div>
               </div>
               <div><label className="block text-xs font-medium text-text-secondary mb-1">E-mail</label><input id="input-admin-usuario-email" type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
-              <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input id="input-admin-usuario-login" value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              {isAdmin && (
+                <div><label className="block text-xs font-medium text-text-secondary mb-1">Login *</label><input id="input-admin-usuario-login" value={form.login} onChange={e => setForm(p => ({ ...p, login: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm" /></div>
+              )}
               {(!editingUserId || isAdmin) && (
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">{editingUserId ? 'Nova Senha (opcional)' : 'Senha *'}</label>
@@ -634,6 +651,12 @@ export default function Admin() {
                   <option value="admin">Administrador</option>
                 </select>
               </div>
+              {isAdmin && editingUserId && (
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Data de Cadastro</label>
+                  <input disabled value={new Date(usuarios.find(u => u.id === editingUserId)?.criado_em || '').toLocaleDateString('pt-BR')} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-secondary text-sm opacity-70 cursor-not-allowed" />
+                </div>
+              )}
             </div>
             {editingUserId && (
               <div className="mt-4 pt-4 border-t border-border/50">

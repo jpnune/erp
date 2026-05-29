@@ -182,6 +182,19 @@ function inicializar() {
     console.error('[DB] Erro ao adicionar coluna cpf à tabela usuarios:', err);
   }
 
+  // Migração dinâmica: adiciona a coluna atualizado_em à tabela produtos
+  try {
+    const columns = db.prepare("PRAGMA table_info(produtos)").all();
+    const temAtualizadoEm = columns.some(col => col.name === 'atualizado_em');
+    if (!temAtualizadoEm) {
+      console.log('[DB] Adicionando coluna atualizado_em à tabela produtos...');
+      db.prepare("ALTER TABLE produtos ADD COLUMN atualizado_em TEXT DEFAULT (datetime('now','localtime'))").run();
+      console.log('[DB] Coluna atualizado_em adicionada com sucesso.');
+    }
+  } catch (err) {
+    console.error('[DB] Erro ao adicionar coluna atualizado_em à tabela produtos:', err);
+  }
+
   criarIndices()
   criarUsuarioAdminPadrao()
   criarDadosMestresIniciais()
@@ -233,6 +246,7 @@ function criarTabelas() {
       foto_path TEXT,
       ativo INTEGER DEFAULT 1,
       criado_em TEXT DEFAULT (datetime('now','localtime')),
+      atualizado_em TEXT DEFAULT (datetime('now','localtime')),
       FOREIGN KEY (fornecedor_id) REFERENCES fornecedores(id)
     );
 

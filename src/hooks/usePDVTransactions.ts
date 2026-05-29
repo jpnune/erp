@@ -11,7 +11,7 @@ export function usePDVTransactions(
 ) {
   const [fundoTroco, setFundoTroco] = useState('')
   const [showMenuCaixa, setShowMenuCaixa] = useState(false)
-  const [menuCaixaAcao, setMenuCaixaAcao] = useState<'sangria' | 'suprimento' | 'fechamento' | 'historico' | 'resumo' | 'conferencia' | null>(null)
+  const [menuCaixaAcao, setMenuCaixaAcao] = useState<'sangria' | 'suprimento' | 'fechamento' | 'historico' | 'resumo' | 'conferencia' | 'desconto' | null>(null)
   const [resumoCaixa, setResumoCaixa] = useState<any>(null)
   const [conferenciaFechamento, setConferenciaFechamento] = useState<any>(null)
   const [acaoValor, setAcaoValor] = useState('')

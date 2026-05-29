@@ -60,7 +60,7 @@ function atualizarProduto(id, dados) {
   try {
     db().prepare(`
       UPDATE produtos SET sku=?, codigo_barras=?, nome=?, categoria=?, cor=?, tamanho=?, marca=?, publico=?,
-      fornecedor_id=?, preco_custo=?, preco_venda=?, estoque_minimo=?, estoque_alerta=?, ativo=? WHERE id=?
+      fornecedor_id=?, preco_custo=?, preco_venda=?, estoque_minimo=?, estoque_alerta=?, ativo=?, atualizado_em=datetime('now','localtime') WHERE id=?
     `).run(dados.sku, dados.codigo_barras, dados.nome, dados.categoria, dados.cor, dados.tamanho, dados.marca, dados.publico || 'geral', dados.fornecedor_id || null, dados.preco_custo, dados.preco_venda, dados.estoque_minimo, dados.estoque_alerta, dados.ativo ? 1 : 0, id)
     return { sucesso: true }
   } catch (err) {

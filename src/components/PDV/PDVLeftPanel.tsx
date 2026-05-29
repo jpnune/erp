@@ -52,25 +52,29 @@ export default function PDVLeftPanel({
       {/* Resultados da busca */}
       {resultados.length > 0 ? (
         <div className="bg-bg-sidebar border border-border rounded-xl mb-4 max-h-56 overflow-y-auto divide-y divide-border shadow-xl">
-          {resultados.map(p => (
+          {resultados.map(p => {
+            const qtdNoCarrinho = carrinho.find(i => i.produto_id === p.id)?.quantidade || 0;
+            const estoqueDisponivel = p.estoque_atual - qtdNoCarrinho;
+            
+            return (
             <button 
               key={p.id} 
               onClick={() => adicionarAoCarrinho(p)} 
-              className={`w-full flex items-center justify-between px-5 py-4 transition-all text-left group ${p.estoque_atual > 0 ? 'hover:bg-white/5' : 'opacity-50 cursor-not-allowed bg-danger/5'}`}
+              className={`w-full flex items-center justify-between px-5 py-4 transition-all text-left group ${estoqueDisponivel > 0 ? 'hover:bg-white/5' : 'opacity-50 cursor-not-allowed bg-danger/5'}`}
             >
               <div className="min-w-0 pr-4 flex-1">
-                <p className={`text-base font-bold transition-colors truncate ${p.estoque_atual > 0 ? 'text-white group-hover:text-accent-light' : 'text-text-muted line-through'}`} title={p.nome}>{p.nome}</p>
+                <p className={`text-base font-bold transition-colors truncate ${estoqueDisponivel > 0 ? 'text-white group-hover:text-accent-light' : 'text-text-muted line-through'}`} title={p.nome}>{p.nome}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-xs font-mono text-white/40">{p.sku}</span>
                   <span className="w-1 h-1 rounded-full bg-white/20"></span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${p.estoque_atual > 0 ? 'bg-success/10 text-success' : 'bg-danger/25 text-danger font-black'}`}>
-                    {p.estoque_atual <= 0 ? 'ESGOTADO' : `${p.estoque_atual} em Estoque`}
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${estoqueDisponivel > 0 ? 'bg-success/10 text-success' : 'bg-danger/25 text-danger font-black'}`}>
+                    {estoqueDisponivel <= 0 ? (p.estoque_atual > 0 ? 'LIMITE NO CARRINHO' : 'ESGOTADO') : `${estoqueDisponivel} em Estoque`}
                   </span>
                 </div>
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-lg font-black text-accent-light">{formatarMoeda(p.preco_venda)}</span>
-                {p.estoque_atual > 0 ? (
+                {estoqueDisponivel > 0 ? (
                   <div className="w-8 h-8 rounded-full bg-success/20 flex items-center justify-center text-success group-hover:scale-110 group-hover:bg-success group-hover:text-[#1B5E20] transition-all">
                     <Plus size={18} />
                   </div>
@@ -81,7 +85,7 @@ export default function PDVLeftPanel({
                 )}
               </div>
             </button>
-          ))}
+          )})}
         </div>
       ) : buscou && termoBusca.trim() !== '' && (
         <div className="bg-bg-sidebar border border-warning/20 rounded-xl mb-4 p-5 flex items-center gap-4 text-warning shadow-xl animate-in fade-in slide-in-from-top-1 duration-300">

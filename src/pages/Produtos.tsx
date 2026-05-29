@@ -6,7 +6,7 @@ import type { Produto } from '@/types'
 import { Plus, Search, Package, Edit, Filter, X, ArrowUp, ArrowDown, ArrowUpDown, Barcode } from 'lucide-react'
 import ProdutoModal from '@/components/Modals/ProdutoModal'
 
-type OrderBy = 'nome' | 'sku' | 'codigo_barras' | 'categoria' | 'preco_custo' | 'preco_venda' | 'margem' | 'cor' | 'tamanho' | 'publico'
+type OrderBy = 'nome' | 'sku' | 'codigo_barras' | 'categoria' | 'preco_custo' | 'preco_venda' | 'margem' | 'cor' | 'tamanho' | 'publico' | 'criado_em'
 type OrderDir = 'asc' | 'desc'
 
 export default function Produtos() {
@@ -194,6 +194,7 @@ export default function Produtos() {
             <thead>
               <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
                 <th className="px-4 py-4 text-left text-text-secondary font-black uppercase text-[10px] tracking-widest w-10">#</th>
+                <SortHeader col="criado_em" label="Data Cad." />
                 <SortHeader col="nome" label="Produto" />
                 <SortHeader col="codigo_barras" label="Cód. Barras" />
                 <SortHeader col="sku" label="SKU" />
@@ -221,6 +222,9 @@ export default function Produtos() {
                 <tr key={p.id} className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-default">
                   <td className="px-4 py-4">
                     <span className="text-[10px] font-black text-accent/40 group-hover:text-accent transition-colors">{index + 1}</span>
+                  </td>
+                  <td className="px-2 py-4">
+                    <span className="text-[10px] font-mono text-white/40 whitespace-nowrap">{new Date(p.criado_em).toLocaleDateString('pt-BR')}</span>
                   </td>
                   <td className="px-4 py-4">
                     <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors truncate max-w-[150px] lg:max-w-[250px]" title={p.nome}>{p.nome}</p>

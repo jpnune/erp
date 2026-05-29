@@ -1,7 +1,7 @@
 {
   "componentName": "PDVLeftPanel",
   "type": "Component",
-  "responsibilities": ["Exibe a interface do painel esquerdo do PDV (busca de produtos e carrinho de compras)"],
+  "responsibilities": ["Exibe a interface do painel esquerdo do PDV (busca de produtos e carrinho de compras)", "Gerencia o bloqueio visual (reserva temporária) de itens cujo estoque atingiu o limite no carrinho"],
   "dependencies": ["lucide-react", "src/utils/formatters.ts"],
   "securityConstraints": {
     "requiresAuth": true

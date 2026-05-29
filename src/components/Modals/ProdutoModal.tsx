@@ -153,6 +153,11 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
         ativo: 1
       }
       await onSave(dados)
+      if (initialData?.id) {
+        toast.success('Produto atualizado com sucesso!')
+      } else {
+        toast.success('Produto cadastrado com sucesso!')
+      }
       onClose()
     } catch (err: any) {
       toast.error(`Erro ao salvar: ${err.message}`)
@@ -229,6 +234,26 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 <input
                   type="text"
                   value={form.codigo_barras}
+                  disabled
+                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Data de Cadastro</label>
+                <input
+                  type="text"
+                  value={initialData.criado_em ? new Date(initialData.criado_em).toLocaleString('pt-BR') : '—'}
+                  disabled
+                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Última Modificação</label>
+                <input
+                  type="text"
+                  value={initialData.atualizado_em ? new Date(initialData.atualizado_em).toLocaleString('pt-BR') : '—'}
                   disabled
                   className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
                 />

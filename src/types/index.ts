@@ -42,6 +42,7 @@ export interface Produto {
   foto_path?: string
   ativo: number
   criado_em: string
+  atualizado_em?: string
 }
 
 // ─── Venda ───────────────────────────────────────────────────────────────────
