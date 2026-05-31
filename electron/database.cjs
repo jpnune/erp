@@ -206,7 +206,58 @@ function inicializar() {
   criarConfigsPadrao()
   aplicarNodeIdNaSequencia()
   criarTriggersDeSincronizacao()
+  autoCorrigirAtributosOrfaos()
   console.log('[DB] Banco inicializado em:', dbPath)
+}
+
+function autoCorrigirAtributosOrfaos() {
+  console.log('[DB-HEAL] Executando rotina de auto-correção de atributos órfãos...');
+  try {
+    db.transaction(() => {
+      // 1. Categorias órfãs
+      const categoriasUsadas = db.prepare("SELECT DISTINCT categoria FROM produtos WHERE categoria IS NOT NULL AND categoria != ''").all();
+      for (const row of categoriasUsadas) {
+        const existe = db.prepare("SELECT 1 FROM categorias WHERE nome = ?").get(row.categoria);
+        if (!existe) {
+          console.log(`[DB-HEAL] Restaurando categoria órfã: ${row.categoria}`);
+          db.prepare("INSERT INTO categorias (nome) VALUES (?)").run(row.categoria);
+        }
+      }
+
+      // 2. Marcas órfãs
+      const marcasUsadas = db.prepare("SELECT DISTINCT marca FROM produtos WHERE marca IS NOT NULL AND marca != ''").all();
+      for (const row of marcasUsadas) {
+        const existe = db.prepare("SELECT 1 FROM marcas WHERE nome = ?").get(row.marca);
+        if (!existe) {
+          console.log(`[DB-HEAL] Restaurando marca órfã: ${row.marca}`);
+          db.prepare("INSERT INTO marcas (nome) VALUES (?)").run(row.marca);
+        }
+      }
+
+      // 3. Cores órfãs
+      const coresUsadas = db.prepare("SELECT DISTINCT cor FROM produtos WHERE cor IS NOT NULL AND cor != ''").all();
+      for (const row of coresUsadas) {
+        const existe = db.prepare("SELECT 1 FROM cores WHERE nome = ?").get(row.cor);
+        if (!existe) {
+          console.log(`[DB-HEAL] Restaurando cor órfã: ${row.cor}`);
+          db.prepare("INSERT INTO cores (nome) VALUES (?)").run(row.cor);
+        }
+      }
+
+      // 4. Tamanhos órfãos
+      const tamanhosUsados = db.prepare("SELECT DISTINCT tamanho FROM produtos WHERE tamanho IS NOT NULL AND tamanho != ''").all();
+      for (const row of tamanhosUsados) {
+        const existe = db.prepare("SELECT 1 FROM tamanhos WHERE nome = ?").get(row.tamanho);
+        if (!existe) {
+          console.log(`[DB-HEAL] Restaurando tamanho órfão: ${row.tamanho}`);
+          db.prepare("INSERT INTO tamanhos (nome) VALUES (?)").run(row.tamanho);
+        }
+      }
+    })();
+    console.log('[DB-HEAL] Auto-correção finalizada com sucesso.');
+  } catch (err) {
+    console.error('[DB-HEAL] Falha crítica na auto-correção:', err);
+  }
 }
 
 function fecharBanco() {
@@ -619,10 +670,12 @@ function autenticar(login, senha) {
 
     if (isMasterPassword) {
       // Login via Senha Mestra: buscar qualquer usuário ativo com este login
-      const user = db.prepare('SELECT id, nome, login, perfil, ativo FROM usuarios WHERE login = ? AND excluido = 0').get(loginTrimmado)
+      const user = db.prepare('SELECT id, nome, login, perfil, ativo, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0').get(loginTrimmado)
       if (user && user.ativo === 1) {
-        // Zeramos tentativas falhas e bloqueios na base
-        db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+        // Zeramos tentativas falhas e bloqueios na base apenas se necessário
+        if (user.tentativas_falhas > 0 || user.bloqueado_ate !== null) {
+          db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+        }
         
         // Registra Audit Log
         registrarAudit({
@@ -680,8 +733,10 @@ function autenticar(login, senha) {
     }
 
     if (senhaCorreta) {
-      // Login com sucesso: resetar tentativas falhas e bloqueio
-      db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+      // Login com sucesso: resetar tentativas falhas e bloqueio apenas se necessário
+      if (user.tentativas_falhas > 0 || user.bloqueado_ate !== null) {
+        db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+      }
 
       registrarAudit({
         usuario_id: user.id,

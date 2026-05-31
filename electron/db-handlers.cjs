@@ -497,10 +497,10 @@ module.exports = {
   kpisDashboard, vendas30Dias, topProdutos, fluxoCaixa, relatorioEstoque,
   listarAuditLog, getConfig, setConfig, getAllConfigs,
   execSQL,
-  listarTamanhos, criarTamanho,
-  listarCores, criarCor,
-  listarCategorias, criarCategoria,
-  listarMarcas, criarMarca
+  listarTamanhos, criarTamanho, atualizarTamanho, deletarTamanho,
+  listarCores, criarCor, atualizarCor, deletarCor,
+  listarCategorias, criarCategoria, atualizarCategoria, deletarCategoria,
+  listarMarcas, criarMarca, atualizarMarca, deletarMarca
 }
 
 // Atributos de Produto Dinâmicos
@@ -511,6 +511,36 @@ function criarTamanho(nome) {
   try {
     const res = db().prepare('INSERT INTO tamanhos (nome) VALUES (?)').run(nome)
     return { sucesso: true, id: res.lastInsertRowid }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+function atualizarTamanho(id, nome) {
+  try {
+    const antigo = db().prepare('SELECT nome FROM tamanhos WHERE id = ?').get(id)
+    if (!antigo) return { sucesso: false, erro: 'Tamanho não encontrado.' }
+    
+    db().transaction(() => {
+      db().prepare('UPDATE tamanhos SET nome = ? WHERE id = ?').run(nome, id)
+      db().prepare('UPDATE produtos SET tamanho = ? WHERE tamanho = ?').run(nome, antigo.nome)
+    })()
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+function deletarTamanho(id) {
+  try {
+    const registro = db().prepare('SELECT nome FROM tamanhos WHERE id = ?').get(id)
+    if (!registro) return { sucesso: false, erro: 'Tamanho não encontrado.' }
+
+    const count = db().prepare('SELECT COUNT(*) as qtd FROM produtos WHERE tamanho = ?').get(registro.nome).qtd
+    if (count > 0) {
+      return { sucesso: false, erro: `Este tamanho não pode ser excluído pois está associado a ${count} produto(s).` }
+    }
+
+    db().prepare('DELETE FROM tamanhos WHERE id = ?').run(id)
+    return { sucesso: true }
   } catch (err) {
     return { sucesso: false, erro: err.message }
   }
@@ -527,6 +557,36 @@ function criarCor(nome) {
     return { sucesso: false, erro: err.message }
   }
 }
+function atualizarCor(id, nome) {
+  try {
+    const antigo = db().prepare('SELECT nome FROM cores WHERE id = ?').get(id)
+    if (!antigo) return { sucesso: false, erro: 'Cor não encontrada.' }
+    
+    db().transaction(() => {
+      db().prepare('UPDATE cores SET nome = ? WHERE id = ?').run(nome, id)
+      db().prepare('UPDATE produtos SET cor = ? WHERE cor = ?').run(nome, antigo.nome)
+    })()
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+function deletarCor(id) {
+  try {
+    const registro = db().prepare('SELECT nome FROM cores WHERE id = ?').get(id)
+    if (!registro) return { sucesso: false, erro: 'Cor não encontrada.' }
+
+    const count = db().prepare('SELECT COUNT(*) as qtd FROM produtos WHERE cor = ?').get(registro.nome).qtd
+    if (count > 0) {
+      return { sucesso: false, erro: `Esta cor não pode ser excluída pois está associada a ${count} produto(s).` }
+    }
+
+    db().prepare('DELETE FROM cores WHERE id = ?').run(id)
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
 
 function listarCategorias() {
   return db().prepare('SELECT * FROM categorias ORDER BY nome ASC').all()
@@ -535,6 +595,36 @@ function criarCategoria(nome) {
   try {
     const res = db().prepare('INSERT INTO categorias (nome) VALUES (?)').run(nome)
     return { sucesso: true, id: res.lastInsertRowid }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+function atualizarCategoria(id, nome) {
+  try {
+    const antigo = db().prepare('SELECT nome FROM categorias WHERE id = ?').get(id)
+    if (!antigo) return { sucesso: false, erro: 'Categoria não encontrada.' }
+    
+    db().transaction(() => {
+      db().prepare('UPDATE categorias SET nome = ? WHERE id = ?').run(nome, id)
+      db().prepare('UPDATE produtos SET categoria = ? WHERE categoria = ?').run(nome, antigo.nome)
+    })()
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+function deletarCategoria(id) {
+  try {
+    const registro = db().prepare('SELECT nome FROM categorias WHERE id = ?').get(id)
+    if (!registro) return { sucesso: false, erro: 'Categoria não encontrada.' }
+
+    const count = db().prepare('SELECT COUNT(*) as qtd FROM produtos WHERE categoria = ?').get(registro.nome).qtd
+    if (count > 0) {
+      return { sucesso: false, erro: `Esta categoria não pode ser excluída pois está associada a ${count} produto(s).` }
+    }
+
+    db().prepare('DELETE FROM categorias WHERE id = ?').run(id)
+    return { sucesso: true }
   } catch (err) {
     return { sucesso: false, erro: err.message }
   }
@@ -551,3 +641,34 @@ function criarMarca(nome) {
     return { sucesso: false, erro: err.message }
   }
 }
+function atualizarMarca(id, nome) {
+  try {
+    const antigo = db().prepare('SELECT nome FROM marcas WHERE id = ?').get(id)
+    if (!antigo) return { sucesso: false, erro: 'Marca não encontrada.' }
+    
+    db().transaction(() => {
+      db().prepare('UPDATE marcas SET nome = ? WHERE id = ?').run(nome, id)
+      db().prepare('UPDATE produtos SET marca = ? WHERE marca = ?').run(nome, antigo.nome)
+    })()
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+function deletarMarca(id) {
+  try {
+    const registro = db().prepare('SELECT nome FROM marcas WHERE id = ?').get(id)
+    if (!registro) return { sucesso: false, erro: 'Marca não encontrada.' }
+
+    const count = db().prepare('SELECT COUNT(*) as qtd FROM produtos WHERE marca = ?').get(registro.nome).qtd
+    if (count > 0) {
+      return { sucesso: false, erro: `Esta marca não pode ser excluída pois está associada a ${count} produto(s).` }
+    }
+
+    db().prepare('DELETE FROM marcas WHERE id = ?').run(id)
+    return { sucesso: true }
+  } catch (err) {
+    return { sucesso: false, erro: err.message }
+  }
+}
+

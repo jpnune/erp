@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Save, Sparkles, Plus, ChevronDown } from 'lucide-react'
+import { X, Save, Sparkles, Plus } from 'lucide-react'
 
 interface ItemLote {
   id: string
@@ -22,49 +22,33 @@ interface CadastroLoteModalProps {
   itensIniciais: any[]
 }
 
-interface ComboInputProps {
+interface ComboSelectProps {
   value: string
   onChange: (val: string) => void
   onAddClick: () => void
   options: string[]
-  listId: string
   placeholder: string
   className?: string
 }
 
-function ComboInput({ value, onChange, onAddClick, options, listId, placeholder, className = "w-40" }: ComboInputProps) {
+function ComboSelect({ value, onChange, onAddClick, options, placeholder, className = "w-40" }: ComboSelectProps) {
   return (
     <div className="flex items-center gap-2">
-      <div className="relative group/combo">
-        <input 
-          list={listId}
-          className={`bg-white/5 border border-white/10 rounded-xl pl-3 pr-10 py-2 text-sm text-white focus:border-accent outline-none cursor-pointer hover:bg-white/10 transition-all font-medium ${className}`}
-          value={value}
-          placeholder={placeholder}
-          onFocus={(e) => {
-            const val = e.target.value
-            e.target.value = ''
-            e.target.setAttribute('data-old', val)
-          }}
-          onBlur={(e) => {
-            if (!e.target.value) {
-              onChange(e.target.getAttribute('data-old') || '')
-            }
-          }}
-          onChange={e => {
-            const novoValor = e.target.value
-            onChange(novoValor)
-            if (options.includes(novoValor)) {
-              (e.target as HTMLInputElement).blur()
-            }
-          }}
-        />
-        <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none group-hover/combo:text-accent transition-colors" />
-        <datalist id={listId}>
-          {options.map(opt => <option key={opt} value={opt} />)}
-        </datalist>
-      </div>
+      <select
+        className={`bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:border-accent outline-none cursor-pointer hover:bg-white/10 transition-all font-medium ${className}`}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+      >
+        <option value="" className="bg-[#121212]">{placeholder}</option>
+        {value && !options.includes(value) && (
+          <option value={value} className="bg-[#121212]">{value}</option>
+        )}
+        {options.map(opt => (
+          <option key={opt} value={opt} className="bg-[#121212]">{opt}</option>
+        ))}
+      </select>
       <button 
+        type="button"
         onClick={onAddClick}
         className="p-2 text-white/30 hover:text-accent hover:bg-accent/10 border border-white/10 rounded-xl transition-all"
       >
@@ -85,19 +69,29 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
   useEffect(() => {
     if (isOpen) {
       import('@/utils/api').then(({ invoke }) => {
-        invoke<any[]>('produtos:listar').then(produtos => {
-          const cats = Array.from(new Set(produtos.map(p => p.categoria).filter(Boolean))) as string[]
-          setCategoriasExistentes(cats.length > 0 ? cats : ['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
-          
-          const marcas = Array.from(new Set(produtos.map(p => p.marca).filter(Boolean))) as string[]
-          setMarcasExistentes(marcas)
-
-          const cores = Array.from(new Set(produtos.map(p => p.cor).filter(Boolean))) as string[]
-          if (cores.length > 0) setCoresExistentes(prev => Array.from(new Set([...prev, ...cores])))
-
-          const tams = Array.from(new Set(produtos.map(p => p.tamanho).filter(Boolean))) as string[]
-          if (tams.length > 0) setTamanhosExistentes(prev => Array.from(new Set([...prev, ...tams])))
-        }).catch(() => {
+        Promise.all([
+          invoke<any>('categorias:listar'),
+          invoke<any>('marcas:listar'),
+          invoke<any>('cores:listar'),
+          invoke<any>('tamanhos:listar')
+        ]).then(([cats, marcas, cores, tamanhos]) => {
+          if (Array.isArray(cats)) {
+            const list = cats.map(c => c.nome).filter(Boolean)
+            setCategoriasExistentes(list.length > 0 ? list : ['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
+          }
+          if (Array.isArray(marcas)) {
+            setMarcasExistentes(marcas.map(m => m.nome).filter(Boolean))
+          }
+          if (Array.isArray(cores)) {
+            const list = cores.map(c => c.nome).filter(Boolean)
+            if (list.length > 0) setCoresExistentes(prev => Array.from(new Set([...prev, ...list])))
+          }
+          if (Array.isArray(tamanhos)) {
+            const list = tamanhos.map(t => t.nome).filter(Boolean)
+            if (list.length > 0) setTamanhosExistentes(prev => Array.from(new Set([...prev, ...list])))
+          }
+        }).catch((err) => {
+          console.error('Erro ao carregar atributos no lote:', err)
           setCategoriasExistentes(['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
         })
       })
@@ -196,70 +190,118 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                   </td>
 
                   <td className="px-6 py-4">
-                    <ComboInput 
+                    <ComboSelect 
                       value={item.categoria}
                       onChange={val => atualizarItem(item.id, 'categoria', val)}
                       options={categoriasExistentes}
-                      listId={`cats-${item.id}`}
                       placeholder="Categoria"
-                      onAddClick={() => {
+                      onAddClick={async () => {
                         const nova = prompt('Nova Categoria:')
                         if (nova) {
-                          setCategoriasExistentes(prev => Array.from(new Set([...prev, nova])))
-                          atualizarItem(item.id, 'categoria', nova)
+                          const trimNova = nova.trim()
+                          if (trimNova) {
+                            try {
+                              const { invoke } = await import('@/utils/api')
+                              const res = await invoke<any>('categorias:criar', { nome: trimNova })
+                              if (res && res.sucesso === false) {
+                                alert(res.erro || 'Erro ao cadastrar')
+                                return
+                              }
+                              setCategoriasExistentes(prev => Array.from(new Set([...prev, trimNova])))
+                              atualizarItem(item.id, 'categoria', trimNova)
+                            } catch (e: any) {
+                              alert(e.message || 'Erro ao cadastrar')
+                            }
+                          }
                         }
                       }}
                     />
                   </td>
 
                   <td className="px-6 py-4">
-                    <ComboInput 
+                    <ComboSelect 
                       value={item.marca}
                       onChange={val => atualizarItem(item.id, 'marca', val)}
                       options={marcasExistentes}
-                      listId={`marcas-${item.id}`}
                       placeholder="Marca"
-                      onAddClick={() => {
+                      onAddClick={async () => {
                         const nova = prompt('Nova Marca:')
                         if (nova) {
-                          setMarcasExistentes(prev => Array.from(new Set([...prev, nova])))
-                          atualizarItem(item.id, 'marca', nova)
+                          const trimNova = nova.trim()
+                          if (trimNova) {
+                            try {
+                              const { invoke } = await import('@/utils/api')
+                              const res = await invoke<any>('marcas:criar', { nome: trimNova })
+                              if (res && res.sucesso === false) {
+                                alert(res.erro || 'Erro ao cadastrar')
+                                return
+                              }
+                              setMarcasExistentes(prev => Array.from(new Set([...prev, trimNova])))
+                              atualizarItem(item.id, 'marca', trimNova)
+                            } catch (e: any) {
+                              alert(e.message || 'Erro ao cadastrar')
+                            }
+                          }
                         }
                       }}
                     />
                   </td>
 
                   <td className="px-6 py-4">
-                    <ComboInput 
+                    <ComboSelect 
                       value={item.cor}
                       onChange={val => atualizarItem(item.id, 'cor', val)}
                       options={coresExistentes}
-                      listId={`cores-${item.id}`}
                       placeholder="Cor"
                       className="w-36 text-center"
-                      onAddClick={() => {
+                      onAddClick={async () => {
                         const nova = prompt('Nova Cor:')
                         if (nova) {
-                          setCoresExistentes(prev => Array.from(new Set([...prev, nova])))
-                          atualizarItem(item.id, 'cor', nova)
+                          const trimNova = nova.trim()
+                          if (trimNova) {
+                            try {
+                              const { invoke } = await import('@/utils/api')
+                              const res = await invoke<any>('cores:criar', { nome: trimNova })
+                              if (res && res.sucesso === false) {
+                                alert(res.erro || 'Erro ao cadastrar')
+                                return
+                              }
+                              setCoresExistentes(prev => Array.from(new Set([...prev, trimNova])))
+                              atualizarItem(item.id, 'cor', trimNova)
+                            } catch (e: any) {
+                              alert(e.message || 'Erro ao cadastrar')
+                            }
+                          }
                         }
                       }}
                     />
                   </td>
 
                   <td className="px-6 py-4 last:rounded-r-2xl">
-                    <ComboInput 
+                    <ComboSelect 
                       value={item.tamanho}
                       onChange={val => atualizarItem(item.id, 'tamanho', val)}
                       options={tamanhosExistentes}
-                      listId={`tams-${item.id}`}
                       placeholder="Tamanho"
                       className="w-32 text-center"
-                      onAddClick={() => {
+                      onAddClick={async () => {
                         const nova = prompt('Nova Tamanho:')
                         if (nova) {
-                          setTamanhosExistentes(prev => Array.from(new Set([...prev, nova])))
-                          atualizarItem(item.id, 'tamanho', nova)
+                          const trimNova = nova.trim()
+                          if (trimNova) {
+                            try {
+                              const { invoke } = await import('@/utils/api')
+                              const res = await invoke<any>('tamanhos:criar', { nome: trimNova })
+                              if (res && res.sucesso === false) {
+                                alert(res.erro || 'Erro ao cadastrar')
+                                return
+                              }
+                              setTamanhosExistentes(prev => Array.from(new Set([...prev, trimNova])))
+                              atualizarItem(item.id, 'tamanho', trimNova)
+                            } catch (e: any) {
+                              alert(e.message || 'Erro ao cadastrar')
+                            }
+                          }
                         }
                       }}
                     />

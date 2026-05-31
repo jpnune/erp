@@ -11,7 +11,15 @@
     "requiresAuth": true,
     "rolesAllowed": ["admin", "manager"],
     "ipcSignals": [
-      "db:save-products-batch"
+      "db:save-products-batch",
+      "categorias:listar",
+      "categorias:criar",
+      "marcas:listar",
+      "marcas:criar",
+      "cores:listar",
+      "cores:criar",
+      "tamanhos:listar",
+      "tamanhos:criar"
     ]
   },
   "testSpecs": []

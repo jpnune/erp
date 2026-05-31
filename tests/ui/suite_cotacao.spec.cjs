@@ -148,13 +148,39 @@ test.describe('Suíte Master de Cotação de Compras', () => {
     const rowsLote = window.locator('div[class*="fixed"] table tbody tr');
     await expect(rowsLote).toHaveCount(2);
 
+    // Configura o handler de diálogo do Playwright para responder aos prompts
+    let promptResponse = '';
+    window.on('dialog', async dialog => {
+      if (dialog.type() === 'prompt') {
+        await dialog.accept(promptResponse);
+      } else {
+        await dialog.dismiss();
+      }
+    });
+
     // Complementa dados adicionais de negócio
     for (let i = 0; i < 2; i++) {
       const row = rowsLote.nth(i);
-      await row.locator('input[placeholder="Categoria"]').fill('COTA-CATEGORIA');
-      await row.locator('input[placeholder="Marca"]').fill('COTA-MARCA');
-      await row.locator('input[placeholder="Cor"]').fill('Multi');
-      await row.locator('input[placeholder="Tamanho"]').fill('P');
+      
+      // Categoria
+      promptResponse = 'COTA-CATEGORIA';
+      await row.locator('button').nth(0).click();
+      await window.waitForTimeout(400);
+
+      // Marca
+      promptResponse = 'COTA-MARCA';
+      await row.locator('button').nth(1).click();
+      await window.waitForTimeout(400);
+
+      // Cor
+      promptResponse = 'Multi';
+      await row.locator('button').nth(2).click();
+      await window.waitForTimeout(400);
+
+      // Tamanho
+      promptResponse = 'P';
+      await row.locator('button').nth(3).click();
+      await window.waitForTimeout(400);
     }
 
     // Finaliza lote

@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
-import { X, Save, Calculator, Trash2, AlertTriangle, Package, Tag } from 'lucide-react'
+import { X, Save, Calculator, Trash2, AlertTriangle, Package, Tag, Sliders } from 'lucide-react'
 import { invoke } from '@/utils/api'
 import { toast } from 'react-hot-toast'
 import type { Produto } from '@/types'
 import { useNavigate } from 'react-router-dom'
+import GerenciadorAtributosModal from './GerenciadorAtributosModal'
+
 
 interface ProdutoModalProps {
   isOpen: boolean
@@ -44,9 +46,15 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
   const [modalAtributo, setModalAtributo] = useState<{
     aberto: boolean
     tipo: 'Categoria' | 'Marca' | 'Cor' | 'Tamanho' | ''
+    value?: string // Use custom signature safely
     valor: string
     erro: string
   }>({ aberto: false, tipo: '', valor: '', erro: '' })
+
+  // Estado do gerenciador de atributos dinâmicos completo
+  const [gerenciadorAberto, setGerenciadorAberto] = useState(false)
+  const [gerenciadorAbaInicial, setGerenciadorAbaInicial] = useState<'Categoria' | 'Marca' | 'Cor' | 'Tamanho'>('Categoria')
+
 
   const carregarAtributos = async () => {
     try {
@@ -197,9 +205,23 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
       <div className="bg-bg-card border border-border rounded-2xl p-5 w-full max-w-2xl animate-fade-in max-h-[90vh] overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_0_50px_rgba(0,0,0,0.5)]">
         <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-base font-bold text-text-primary uppercase tracking-tight">{title || (initialData?.id ? 'Editar Produto' : 'Novo Produto')}</h3>
-            {isQuotation && <p className="text-[10px] text-accent-light mt-0.5 font-bold">Confirmando produto vindo da cotação</p>}
+          <div className="flex items-center gap-3">
+            <div>
+              <h3 className="text-base font-bold text-text-primary uppercase tracking-tight">{title || (initialData?.id ? 'Editar Produto' : 'Novo Produto')}</h3>
+              {isQuotation && <p className="text-[10px] text-accent-light mt-0.5 font-bold">Confirmando produto vindo da cotação</p>}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setGerenciadorAbaInicial('Categoria')
+                setGerenciadorAberto(true)
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#4A148C]/15 border border-[#4A148C]/30 hover:bg-accent hover:text-[#4A148C] text-accent rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+              title="Gerenciar Categorias, Marcas, Cores e Tamanhos"
+            >
+              <Sliders size={12} />
+              <span>Gerenciar Atributos</span>
+            </button>
           </div>
           <button onClick={onClose} className="text-text-muted hover:text-text-primary transition-colors p-1"><X size={18} /></button>
         </div>
@@ -225,7 +247,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                   type="text"
                   value={form.sku}
                   disabled
-                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm font-mono outline-none cursor-not-allowed"
+                  className="w-full h-11 px-4 bg-bg-secondary border border-border-light rounded-xl text-text-primary text-sm font-mono outline-none cursor-not-allowed font-semibold"
                 />
               </div>
 
@@ -235,7 +257,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                   type="text"
                   value={form.codigo_barras}
                   disabled
-                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                  className="w-full h-11 px-4 bg-bg-secondary border border-border-light rounded-xl text-text-primary text-sm outline-none cursor-not-allowed font-semibold"
                 />
               </div>
 
@@ -245,7 +267,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                   type="text"
                   value={initialData.criado_em ? new Date(initialData.criado_em).toLocaleString('pt-BR') : '—'}
                   disabled
-                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                  className="w-full h-11 px-4 bg-bg-secondary border border-border-light rounded-xl text-text-primary text-sm outline-none cursor-not-allowed font-semibold"
                 />
               </div>
 
@@ -255,17 +277,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                   type="text"
                   value={initialData.atualizado_em ? new Date(initialData.atualizado_em).toLocaleString('pt-BR') : '—'}
                   disabled
-                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-text-muted uppercase mb-1.5">Última Modificação</label>
-                <input
-                  type="text"
-                  value={initialData.atualizado_em ? new Date(initialData.atualizado_em).toLocaleString('pt-BR') : '—'}
-                  disabled
-                  className="w-full h-11 px-4 bg-bg-input/50 border border-border rounded-xl text-text-muted text-sm outline-none cursor-not-allowed"
+                  className="w-full h-11 px-4 bg-bg-secondary border border-border-light rounded-xl text-text-primary text-sm outline-none cursor-not-allowed font-semibold"
                 />
               </div>
             </>
@@ -281,6 +293,9 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
                 <option value="">Selecione uma Categoria</option>
+                {form.categoria && !categorias.some(cat => cat.nome === form.categoria) && (
+                  <option value={form.categoria}>{form.categoria}</option>
+                )}
                 {categorias.map(cat => (
                   <option key={cat.id} value={cat.nome}>{cat.nome}</option>
                 ))}
@@ -306,6 +321,9 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
                 <option value="">Selecione uma Marca</option>
+                {form.marca && !marcas.some(m => m.nome === form.marca) && (
+                  <option value={form.marca}>{form.marca}</option>
+                )}
                 {marcas.map(m => (
                   <option key={m.id} value={m.nome}>{m.nome}</option>
                 ))}
@@ -347,6 +365,9 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
                 <option value="">Selecione uma Cor</option>
+                {form.cor && !cores.some(c => c.nome === form.cor) && (
+                  <option value={form.cor}>{form.cor}</option>
+                )}
                 {cores.map(c => (
                   <option key={c.id} value={c.nome}>{c.nome}</option>
                 ))}
@@ -372,6 +393,9 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
                 <option value="">Selecione um Tamanho</option>
+                {form.tamanho && !tamanhos.some(t => t.nome === form.tamanho) && (
+                  <option value={form.tamanho}>{form.tamanho}</option>
+                )}
                 {tamanhos.map(t => (
                   <option key={t.id} value={t.nome}>{t.nome}</option>
                 ))}
@@ -387,46 +411,48 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
             </div>
           </div>
 
-          <div className="p-3 bg-bg-sidebar rounded-2xl border border-border space-y-3">
-            <p className="text-[9px] font-black text-text-muted uppercase tracking-widest">Custo e Entrada</p>
-            <div>
-              <label htmlFor="prod-custo" className="block text-[10px] font-bold text-text-secondary mb-1">Custo (R$)</label>
-              <input 
-                id="prod-custo"
-                type="number" 
-                step="0.01"
-                value={form.preco_custo} 
-                onChange={e => setForm(prev => ({ ...prev, preco_custo: e.target.value }))} 
-                className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-warning text-sm font-black focus:border-warning outline-none" 
-              />
-            </div>
-            <div>
-              <label htmlFor="prod-estoque" className="block text-[10px] font-bold text-text-secondary mb-1">Qtd Estoque</label>
-              <input id="prod-estoque" type="number" value={form.estoque_atual} onChange={e => setForm(prev => ({ ...prev, estoque_atual: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-bold focus:border-accent outline-none" />
-            </div>
-          </div>
-
-          <div className="p-3 bg-accent/5 rounded-2xl border border-accent/20 space-y-3">
-            <p className="text-[9px] font-black text-accent uppercase tracking-widest">Venda e Lucro</p>
-            <div>
-              <label htmlFor="prod-venda" className="block text-[10px] font-bold text-text-secondary mb-1">Venda (R$)</label>
-              <input 
-                id="prod-venda"
-                type="number" 
-                step="0.01"
-                value={form.preco_venda} 
-                onChange={e => setForm(prev => ({ ...prev, preco_venda: e.target.value }))} 
-                className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-success text-sm font-black focus:border-success outline-none" 
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-3.5 bg-bg-sidebar rounded-2xl border border-border space-y-3.5">
+              <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest">Custo e Entrada</p>
               <div>
-                <label className="block text-[9px] font-black text-text-muted uppercase mb-1">Mínimo</label>
-                <input type="number" value={form.estoque_minimo} onChange={e => setForm(prev => ({ ...prev, estoque_minimo: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-danger text-[11px] font-black focus:border-danger outline-none" />
+                <label htmlFor="prod-custo" className="block text-[10px] font-bold text-text-secondary mb-1">Custo (R$)</label>
+                <input 
+                  id="prod-custo"
+                  type="number" 
+                  step="0.01"
+                  value={form.preco_custo} 
+                  onChange={e => setForm(prev => ({ ...prev, preco_custo: e.target.value }))} 
+                  className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" 
+                />
               </div>
               <div>
-                <label className="block text-[9px] font-black text-text-muted uppercase mb-1">Alerta</label>
-                <input type="number" value={form.estoque_alerta} onChange={e => setForm(prev => ({ ...prev, estoque_alerta: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-warning text-[11px] font-black focus:border-warning outline-none" />
+                <label htmlFor="prod-estoque" className="block text-[10px] font-bold text-text-secondary mb-1">Qtd Estoque</label>
+                <input id="prod-estoque" type="number" value={form.estoque_atual} onChange={e => setForm(prev => ({ ...prev, estoque_atual: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-bg-sidebar rounded-2xl border border-border space-y-3.5">
+              <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest">Venda e Lucro</p>
+              <div>
+                <label htmlFor="prod-venda" className="block text-[10px] font-bold text-text-secondary mb-1">Venda (R$)</label>
+                <input 
+                  id="prod-venda"
+                  type="number" 
+                  step="0.01"
+                  value={form.preco_venda} 
+                  onChange={e => setForm(prev => ({ ...prev, preco_venda: e.target.value }))} 
+                  className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" 
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-text-muted uppercase mb-1">Mínimo</label>
+                  <input type="number" value={form.estoque_minimo} onChange={e => setForm(prev => ({ ...prev, estoque_minimo: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-text-muted uppercase mb-1">Alerta</label>
+                  <input type="number" value={form.estoque_alerta} onChange={e => setForm(prev => ({ ...prev, estoque_alerta: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
+                </div>
               </div>
             </div>
           </div>
@@ -618,6 +644,14 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           </div>
         </div>
       )}
+
+      {/* Modal Completo do Gerenciador de Atributos */}
+      <GerenciadorAtributosModal
+        isOpen={gerenciadorAberto}
+        onClose={() => setGerenciadorAberto(false)}
+        initialTab={gerenciadorAbaInicial}
+        onRefreshAttributes={carregarAtributos}
+      />
     </div>
   )
 }

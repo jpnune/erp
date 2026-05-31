@@ -115,7 +115,11 @@ export default function Admin() {
     try {
       const res = await invoke<{ sucesso: boolean; registros?: number; duracao?: string; erro?: string }>('sync:agora')
       if (res && res.sucesso) {
-        toast.success(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`, { id: toastId })
+        if (res.registros === 0) {
+          toast.success('Sincronização concluída!\n\nNão existem novos registros para serem enviados.', { id: toastId })
+        } else {
+          toast.success(`Sincronização concluída com sucesso!\n\n👉 Enviados ${res.registros} novos registros para o Supabase.`, { id: toastId })
+        }
       } else {
         toast.error(`Falha na sincronização:\n❌ ${res.erro || 'Erro desconhecido'}`, { id: toastId })
       }
@@ -375,7 +379,9 @@ export default function Admin() {
                     <td className="px-4 py-3 text-center"><span className={`text-xs px-2 py-0.5 rounded-full ${u.ativo ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>{u.ativo ? 'Ativo' : 'Bloqueado'}</span></td>
                     <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
                       <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, cpf: u.cpf || '', login: u.login, email: u.email || '', senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
-                      <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
+                      {u.id !== usuarioLogado?.id && u.id !== 1 && (
+                        <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
+                      )}
                       {podeDeletar && u.id !== usuarioLogado?.id && u.id !== 1 && (
                         <button onClick={() => deletarUsuario(u)} title="Excluir Usuário" className="text-text-muted hover:text-danger"><Trash2 size={16} /></button>
                       )}

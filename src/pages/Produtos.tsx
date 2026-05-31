@@ -192,9 +192,8 @@ export default function Produtos() {
         <div className="overflow-auto max-h-[calc(100vh-270px)]">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
+              <tr className="border-b border-border bg-bg-sidebar sticky top-0 z-10">
                 <th className="px-4 py-4 text-left text-text-secondary font-black uppercase text-[10px] tracking-widest w-10">#</th>
-                <SortHeader col="criado_em" label="Data Cad." />
                 <SortHeader col="nome" label="Produto" />
                 <SortHeader col="codigo_barras" label="Cód. Barras" />
                 <SortHeader col="sku" label="SKU" />
@@ -211,7 +210,7 @@ export default function Produtos() {
             <tbody className="divide-y divide-border/50">
               {filtrados.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="text-center py-32 text-text-muted">
+                  <td colSpan={10} className="text-center py-32 text-text-muted">
                     <div className="flex flex-col items-center gap-4 opacity-20">
                       <Package size={64} />
                       <p className="text-xl font-black uppercase tracking-tighter">Nenhum produto</p>
@@ -222,9 +221,6 @@ export default function Produtos() {
                 <tr key={p.id} className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-default">
                   <td className="px-4 py-4">
                     <span className="text-[10px] font-black text-accent/40 group-hover:text-accent transition-colors">{index + 1}</span>
-                  </td>
-                  <td className="px-2 py-4">
-                    <span className="text-[10px] font-mono text-white/40 whitespace-nowrap">{new Date(p.criado_em).toLocaleDateString('pt-BR')}</span>
                   </td>
                   <td className="px-4 py-4">
                     <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors truncate max-w-[150px] lg:max-w-[250px]" title={p.nome}>{p.nome}</p>
@@ -248,7 +244,7 @@ export default function Produtos() {
                     <span className="text-xs text-text-muted font-bold uppercase">{p.categoria || '—'}</span>
                   </td>
                   <td className="px-2 py-4 text-center">
-                    <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase ${p.publico === 'Infantil' ? 'bg-accent/10 text-accent' : 'bg-white/5 text-text-secondary'}`}>
+                    <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-white/5 ${p.publico === 'Infantil' ? 'text-accent' : 'text-text-secondary'}`}>
                       {p.publico || '—'}
                     </span>
                   </td>
@@ -277,7 +273,10 @@ export default function Produtos() {
 
       <ProdutoModal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false)
+          loadProdutos()
+        }}
         onSave={salvar}
         initialData={editando}
       />

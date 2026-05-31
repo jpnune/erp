@@ -42,3 +42,9 @@ relatorio_testes.md
 
 # Script local de publicacao (contem token de acesso)
 /publicar_atualizacao_local.bat
+
+# Variáveis de Ambiente e Credenciais Sensíveis
+.env
+.env.local
+.env.*.local
+

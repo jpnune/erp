@@ -3,18 +3,27 @@
   "type": "Modal",
   "responsibilities": [
     "Cadastro de novos produtos no estoque",
-    "Edição de produtos já existentes"
+    "Edição de produtos já existentes",
+    "Integração com o Gerenciador de Atributos Dinâmicos"
   ],
   "dependencies": [
-    "src/types/index.ts"
+    "src/types/index.ts",
+    "src/components/Modals/GerenciadorAtributosModal.tsx"
   ],
   "securityConstraints": {
     "requiresAuth": true,
-    "rolesAllowed": ["admin", "manager"],
+    "rolesAllowed": ["admin", "gerente"],
     "ipcSignals": [
-      "db:get-categories",
-      "db:save-product",
-      "db:update-product"
+      "produtos:criar",
+      "produtos:atualizar",
+      "categorias:listar",
+      "categorias:criar",
+      "marcas:listar",
+      "marcas:criar",
+      "cores:listar",
+      "cores:criar",
+      "tamanhos:listar",
+      "tamanhos:criar"
     ]
   },
   "testSpecs": [

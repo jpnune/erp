@@ -591,6 +591,15 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
+// Função auxiliar para disparar a sincronização assíncrona com Supabase em background de forma otimista
+function dispararSyncOtimista() {
+  if (sync && typeof sync.sincronizarTudo === 'function') {
+    sync.sincronizarTudo().catch(err => {
+      console.error('[SYNC OTIMISTA] Erro em background:', err.message)
+    })
+  }
+}
+
 // ─── IPC Handlers — Autenticação ─────────────────────────────────────────────
 
 ipcMain.handle('auth:login', async (_, { login, senha }) => {
@@ -646,11 +655,15 @@ ipcMain.handle('produtos:buscar-barras', async (_, { codigo }) => {
 })
 
 ipcMain.handle('produtos:criar', async (_, dados) => {
-  return db.criarProduto(dados)
+  const res = await db.criarProduto(dados)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
 })
 
 ipcMain.handle('produtos:atualizar', async (_, { id, dados }) => {
-  return db.atualizarProduto(id, dados)
+  const res = await db.atualizarProduto(id, dados)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
 })
 
 ipcMain.handle('produtos:estoque-minimo', async () => {
@@ -663,29 +676,78 @@ ipcMain.handle('tamanhos:listar', async () => {
   return db.listarTamanhos()
 })
 ipcMain.handle('tamanhos:criar', async (_, { nome }) => {
-  return db.criarTamanho(nome)
+  const res = await db.criarTamanho(nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('tamanhos:atualizar', async (_, { id, nome }) => {
+  const res = await db.atualizarTamanho(id, nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('tamanhos:deletar', async (_, { id }) => {
+  const res = await db.deletarTamanho(id)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
 })
 
 ipcMain.handle('cores:listar', async () => {
   return db.listarCores()
 })
 ipcMain.handle('cores:criar', async (_, { nome }) => {
-  return db.criarCor(nome)
+  const res = await db.criarCor(nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('cores:atualizar', async (_, { id, nome }) => {
+  const res = await db.atualizarCor(id, nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('cores:deletar', async (_, { id }) => {
+  const res = await db.deletarCor(id)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
 })
 
 ipcMain.handle('categorias:listar', async () => {
   return db.listarCategorias()
 })
 ipcMain.handle('categorias:criar', async (_, { nome }) => {
-  return db.criarCategoria(nome)
+  const res = await db.criarCategoria(nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('categorias:atualizar', async (_, { id, nome }) => {
+  const res = await db.atualizarCategoria(id, nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('categorias:deletar', async (_, { id }) => {
+  const res = await db.deletarCategoria(id)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
 })
 
 ipcMain.handle('marcas:listar', async () => {
   return db.listarMarcas()
 })
 ipcMain.handle('marcas:criar', async (_, { nome }) => {
-  return db.criarMarca(nome)
+  const res = await db.criarMarca(nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
 })
+ipcMain.handle('marcas:atualizar', async (_, { id, nome }) => {
+  const res = await db.atualizarMarca(id, nome)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+ipcMain.handle('marcas:deletar', async (_, { id }) => {
+  const res = await db.deletarMarca(id)
+  if (res && res.sucesso) dispararSyncOtimista()
+  return res
+})
+
 
 // ─── IPC Handlers — Estoque ──────────────────────────────────────────────────
 
