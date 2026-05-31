@@ -163,7 +163,7 @@ async function sincronizarTudo() {
       const lastPullRow = dbLocal.prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chavePull)
       const lastPull = lastPullRow ? lastPullRow.valor : '2000-01-01 00:00:00.000'
 
-      const pullResult = await client.query(`SELECT * FROM ${tab.nome} WHERE atualizado_em > $1 ORDER BY atualizado_em ASC`, [lastPull])
+      const pullResult = await client.query(`SELECT * FROM ${tab.nome} WHERE date_trunc('milliseconds', atualizado_em) > $1::timestamp ORDER BY atualizado_em ASC`, [lastPull])
       const rows = pullResult.rows
 
       if (rows.length > 0) {

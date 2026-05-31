@@ -182,17 +182,22 @@ function inicializar() {
     console.error('[DB] Erro ao adicionar coluna cpf à tabela usuarios:', err);
   }
 
-  // Migração dinâmica: adiciona a coluna atualizado_em à tabela produtos
-  try {
-    const columns = db.prepare("PRAGMA table_info(produtos)").all();
-    const temAtualizadoEm = columns.some(col => col.name === 'atualizado_em');
-    if (!temAtualizadoEm) {
-      console.log('[DB] Adicionando coluna atualizado_em à tabela produtos...');
-      db.prepare("ALTER TABLE produtos ADD COLUMN atualizado_em TEXT DEFAULT (datetime('now','localtime'))").run();
-      console.log('[DB] Coluna atualizado_em adicionada com sucesso.');
+  // Migração dinâmica: adiciona a coluna atualizado_em em TODAS as tabelas
+  const tabelasParaSincronizar = ['usuarios', 'tamanhos', 'cores', 'categorias', 'marcas', 'fornecedores', 'clientes', 'produtos', 'caixas', 'mov_caixa', 'vendas', 'itens_venda', 'pagamentos', 'mov_estoque', 'mov_vale_troca', 'audit_log'];
+  
+  for (const tabela of tabelasParaSincronizar) {
+    try {
+      const columns = db.prepare(`PRAGMA table_info(${tabela})`).all();
+      const temAtualizadoEm = columns.some(col => col.name === 'atualizado_em');
+      if (!temAtualizadoEm) {
+        console.log(`[DB] Adicionando coluna atualizado_em à tabela ${tabela}...`);
+        db.prepare(`ALTER TABLE ${tabela} ADD COLUMN atualizado_em TEXT`).run();
+        db.prepare(`UPDATE ${tabela} SET atualizado_em = datetime('now','localtime') WHERE atualizado_em IS NULL`).run();
+        console.log(`[DB] Coluna atualizado_em adicionada com sucesso em ${tabela}.`);
+      }
+    } catch (err) {
+      console.error(`[DB] Erro ao adicionar coluna atualizado_em à tabela ${tabela}:`, err.message);
     }
-  } catch (err) {
-    console.error('[DB] Erro ao adicionar coluna atualizado_em à tabela produtos:', err);
   }
 
   criarIndices()
