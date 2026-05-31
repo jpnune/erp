@@ -1,0 +1,33 @@
+{
+  "componentName": "GerenciadorAtributosModal",
+  "type": "Component",
+  "responsibilities": [
+    "Listar, criar, atualizar e excluir categorias, marcas, cores e tamanhos de forma dinâmica",
+    "Garantir a integridade da UI por meio de interações seguras e modais explicativos"
+  ],
+  "dependencies": [
+    "src/utils/api.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "categorias:listar",
+      "categorias:criar",
+      "categorias:atualizar",
+      "categorias:deletar",
+      "marcas:listar",
+      "marcas:criar",
+      "marcas:atualizar",
+      "marcas:deletar",
+      "cores:listar",
+      "cores:criar",
+      "cores:atualizar",
+      "cores:deletar",
+      "tamanhos:listar",
+      "tamanhos:criar",
+      "tamanhos:atualizar",
+      "tamanhos:deletar"
+    ]
+  },
+  "testSpecs": []
+}

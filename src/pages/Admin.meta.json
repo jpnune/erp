@@ -1,0 +1,33 @@
+{
+  "componentName": "Admin",
+  "type": "Component",
+  "responsibilities": [
+    "Gerencia a interface do painel de administração do sistema",
+    "Permite listar, criar, editar, bloquear e excluir usuários dependendo do perfil",
+    "Impede que o usuário logado ou o admin mestre se auto-bloqueiem",
+    "Controla abas de Usuários, Backup & Nuvem (Sincronização), Configurações e Log de Auditoria",
+    "Exige senha mestra via IPC Shield para acessar aba de configurações de segurança"
+  ],
+  "dependencies": [
+    "@/utils/api",
+    "@/store/authStore",
+    "@/utils/formatters"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "usuarios:listar",
+      "usuarios:criar",
+      "usuarios:atualizar",
+      "usuarios:alterar-status",
+      "usuarios:deletar",
+      "seguranca:verificar-senha-config",
+      "seguranca:obter-email",
+      "sync:status",
+      "sync:agora"
+    ]
+  },
+  "testSpecs": [
+    "tests/ui/admin.spec.cjs"
+  ]
+}

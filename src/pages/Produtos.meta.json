@@ -1,0 +1,24 @@
+{
+  "componentName": "Produtos",
+  "type": "Component",
+  "responsibilities": [
+    "Listagem de produtos cadastrados no ERP Lollipop",
+    "Filtros de pesquisa por nome, código de barras, SKU e categoria",
+    "Cabeçalho de tabela fixo e opaco para melhor navegação durante rolagem",
+    "Ordenação dinâmica de colunas",
+    "Integração com abertura de modal de produto para edição e visualização"
+  ],
+  "dependencies": [
+    "src/utils/api.ts",
+    "src/components/Modals/ProdutoModal.tsx"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "produtos:listar",
+      "produtos:deletar",
+      "categorias:listar"
+    ]
+  },
+  "testSpecs": []
+}
