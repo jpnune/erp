@@ -45,6 +45,17 @@ function buscarPorBarras(codigo) {
 function criarProduto(dados) {
   console.log('>>> [IPC MAIN] Criando produto:', dados.nome);
   try {
+    const existe = db().prepare(`
+      SELECT 1 FROM produtos 
+      WHERE nome = ? 
+        AND COALESCE(cor, '') = COALESCE(?, '') 
+        AND COALESCE(tamanho, '') = COALESCE(?, '') 
+        AND ativo = 1
+    `).get(dados.nome, dados.cor || '', dados.tamanho || '')
+    if (existe) {
+      return { sucesso: false, erro: 'Já existe um produto ativo cadastrado com o mesmo nome, cor e tamanho.' }
+    }
+
     const r = db().prepare(`
       INSERT INTO produtos (sku, codigo_barras, nome, categoria, cor, tamanho, marca, publico, fornecedor_id, preco_custo, preco_venda, estoque_atual, estoque_minimo, estoque_alerta)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -58,6 +69,18 @@ function criarProduto(dados) {
 
 function atualizarProduto(id, dados) {
   try {
+    const existe = db().prepare(`
+      SELECT 1 FROM produtos 
+      WHERE nome = ? 
+        AND COALESCE(cor, '') = COALESCE(?, '') 
+        AND COALESCE(tamanho, '') = COALESCE(?, '') 
+        AND ativo = 1
+        AND id != ?
+    `).get(dados.nome, dados.cor || '', dados.tamanho || '', id)
+    if (existe) {
+      return { sucesso: false, erro: 'Já existe outro produto ativo cadastrado com o mesmo nome, cor e tamanho.' }
+    }
+
     db().prepare(`
       UPDATE produtos SET sku=?, codigo_barras=?, nome=?, categoria=?, cor=?, tamanho=?, marca=?, publico=?,
       fornecedor_id=?, preco_custo=?, preco_venda=?, estoque_minimo=?, estoque_alerta=?, ativo=?, atualizado_em=datetime('now','localtime') WHERE id=?

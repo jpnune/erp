@@ -6,7 +6,8 @@
     "Filtros de pesquisa por nome, código de barras, SKU e categoria",
     "Cabeçalho de tabela fixo e opaco para melhor navegação durante rolagem",
     "Ordenação dinâmica de colunas",
-    "Integração com abertura de modal de produto para edição e visualização"
+    "Integração com abertura de modal de produto para edição e visualização de produtos",
+    "Agrupamento e exibição de múltiplos tamanhos em fadedown expansível de linha"
   ],
   "dependencies": [
     "src/utils/api.ts",
@@ -20,5 +21,7 @@
       "categorias:listar"
     ]
   },
-  "testSpecs": []
+  "testSpecs": [
+    "tests/ui/suite_grade_tamanho.spec.cjs"
+  ]
 }

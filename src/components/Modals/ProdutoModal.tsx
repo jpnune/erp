@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Save, Calculator, Trash2, AlertTriangle, Package, Tag, Sliders } from 'lucide-react'
+import { X, Save, Calculator, Trash2, AlertTriangle, Package, Tag, Sliders, Plus } from 'lucide-react'
 import { invoke } from '@/utils/api'
 import { toast } from 'react-hot-toast'
 import type { Produto } from '@/types'
@@ -35,6 +35,42 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
   })
 
   const [loading, setLoading] = useState(false)
+  
+  // Estado para múltiplos tamanhos selecionados e suas quantidades temporárias
+  const [selectedSizes, setSelectedSizes] = useState<{ id?: number; tamanho: string; estoque: number }[]>([])
+  const [originalSizes, setOriginalSizes] = useState<Produto[]>([])
+
+  const loadVariacoesGrupo = async (nome: string, cor: string) => {
+    try {
+      const res = await invoke<Produto[]>('produtos:listar', { ativo: 1 })
+      const variacoes = (res || []).filter(p => 
+        p.nome.toLowerCase().trim() === nome.toLowerCase().trim() && 
+        (p.cor || '').toLowerCase().trim() === (cor || '').toLowerCase().trim()
+      )
+      const grade = variacoes.map(p => ({
+        id: p.id,
+        tamanho: p.tamanho || '',
+        estoque: p.estoque_atual
+      }))
+      setSelectedSizes(grade)
+      setOriginalSizes(variacoes)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const addSize = () => {
+    const sizeName = form.tamanho
+    if (!sizeName) {
+      toast.error('Selecione um tamanho primeiro')
+      return
+    }
+    if (selectedSizes.some(s => s.tamanho === sizeName)) {
+      toast.error('Este tamanho já foi adicionado')
+      return
+    }
+    setSelectedSizes(prev => [...prev, { tamanho: sizeName, estoque: 0 }])
+  }
   
   // Atributos dinâmicos persistidos no banco
   const [categorias, setCategorias] = useState<{ id: number; nome: string }[]>([])
@@ -78,13 +114,16 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
   const [confirmacaoNome, setConfirmacaoNome] = useState('')
   const [confirmacaoQtd, setConfirmacaoQtd] = useState('')
 
-  const estoqueAtual = parseInt(form.estoque_atual) || 0
+  const estoqueAtual = selectedSizes.length > 0
+    ? selectedSizes.reduce((acc, s) => acc + (s.estoque || 0), 0)
+    : (parseInt(form.estoque_atual) || 0)
 
   useEffect(() => {
     if (isOpen) {
       setExibindoExcluir(false)
       setConfirmacaoNome('')
       setConfirmacaoQtd('')
+      setSelectedSizes([])
       
       carregarAtributos()
 
@@ -110,6 +149,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           estoque_minimo: String(initialData.estoque_minimo || '5'),
           estoque_alerta: String(initialData.estoque_alerta || '10')
         })
+        loadVariacoesGrupo(initialData.nome || '', initialData.cor || '')
       } else {
         setForm({
           sku: '', 
@@ -136,35 +176,136 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
     try {
       setLoading(true)
       
-      let skuFinal = form.sku
-      let barrasFinal = form.codigo_barras
-
-      // Geração Automática se for novo produto (segue lógica da cotação)
-      if (!initialData?.id) {
-        const catPrefix = (form.categoria || 'PRO').substring(0, 3).toUpperCase().padEnd(3, 'X')
-        const namePrefix = (form.nome || 'SKU').substring(0, 3).toUpperCase().padEnd(3, 'X')
-        const random = Math.floor(10000 + Math.random() * 90000)
-        
-        skuFinal = `${catPrefix}-${namePrefix}-${random}`
-        barrasFinal = `${random}${Date.now().toString().slice(-8)}`
-      }
-
-      const dados = {
-        ...form,
-        sku: skuFinal,
-        codigo_barras: barrasFinal,
-        preco_custo: parseFloat(form.preco_custo) || 0,
-        preco_venda: parseFloat(form.preco_venda) || 0,
-        estoque_atual: parseInt(form.estoque_atual) || 0,
-        estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
-        estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
-        ativo: 1
-      }
-      await onSave(dados)
       if (initialData?.id) {
-        toast.success('Produto atualizado com sucesso!')
+        // --- MODO EDIÇÃO ---
+        // 1. Salva os dados do produto atual sendo editado
+
+        const dados = {
+          ...form,
+          id: initialData.id,
+          tamanho: initialData.tamanho || form.tamanho,
+          sku: initialData.sku || form.sku,
+          codigo_barras: initialData.codigo_barras || form.codigo_barras,
+          preco_custo: parseFloat(form.preco_custo) || 0,
+          preco_venda: parseFloat(form.preco_venda) || 0,
+          estoque_atual: parseInt(form.estoque_atual) || 0,
+          estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
+          estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
+          ativo: 1
+        }
+        await onSave(dados)
+
+        // 2. Processa as variações na grade
+        for (let i = 0; i < selectedSizes.length; i++) {
+          const item = selectedSizes[i];
+          if (item.id) {
+            // Variação existente: Verifica se a quantidade em estoque foi alterada
+            const original = originalSizes.find(o => o.id === item.id)
+            if (original && original.estoque_atual !== item.estoque) {
+              await invoke('estoque:movimentar', {
+                produto_id: item.id,
+                tipo: 'ajuste',
+                quantidade: item.estoque,
+                motivo: 'Ajuste de estoque via edição de produto',
+                usuario_id: 1
+              })
+            }
+          } else {
+            // Nova variação adicionada durante a edição
+            const catPrefix = (form.categoria || 'PRO').substring(0, 3).toUpperCase().padEnd(3, 'X')
+            const namePrefix = (form.nome || 'SKU').substring(0, 3).toUpperCase().padEnd(3, 'X')
+            const random = Math.floor(10000 + Math.random() * 90000)
+            
+            const skuFinalVar = `${catPrefix}-${namePrefix}-${random}-${i}`
+            const barrasFinalVar = `${random}${Date.now().toString().slice(-7)}${i}`
+
+            const dadosNovaVar = {
+              ...form,
+              tamanho: item.tamanho,
+              sku: skuFinalVar,
+              codigo_barras: barrasFinalVar,
+              preco_custo: parseFloat(form.preco_custo) || 0,
+              preco_venda: parseFloat(form.preco_venda) || 0,
+              estoque_atual: item.estoque,
+              estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
+              estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
+              ativo: 1
+            }
+            await invoke('produtos:criar', dadosNovaVar)
+          }
+        }
+
+        // 3. Desativa variações que foram removidas da grade na UI
+        for (const orig of originalSizes) {
+          if (orig.id && !selectedSizes.some(s => s.id === orig.id)) {
+            await invoke('produtos:atualizar', {
+              id: orig.id,
+              dados: {
+                ...form,
+                preco_custo: parseFloat(form.preco_custo) || 0,
+                preco_venda: parseFloat(form.preco_venda) || 0,
+                estoque_atual: orig.estoque_atual,
+                estoque_minimo: parseInt(form.estoque_minimo) || 5,
+                ativo: 0
+              }
+            })
+          }
+        }
+        toast.success('Produto e variações atualizados com sucesso!')
       } else {
-        toast.success('Produto cadastrado com sucesso!')
+        // --- MODO CRIAÇÃO ---
+        if (selectedSizes.length > 0) {
+          // Salva múltiplas variações de tamanho
+          for (let i = 0; i < selectedSizes.length; i++) {
+            const item = selectedSizes[i];
+            const catPrefix = (form.categoria || 'PRO').substring(0, 3).toUpperCase().padEnd(3, 'X')
+            const namePrefix = (form.nome || 'SKU').substring(0, 3).toUpperCase().padEnd(3, 'X')
+            const random = Math.floor(10000 + Math.random() * 90000)
+            
+            const skuFinalVar = `${catPrefix}-${namePrefix}-${random}-${i}`
+            const barrasFinalVar = `${random}${Date.now().toString().slice(-7)}${i}`
+
+            const dados = {
+              ...form,
+              tamanho: item.tamanho,
+              sku: skuFinalVar,
+              codigo_barras: barrasFinalVar,
+              preco_custo: parseFloat(form.preco_custo) || 0,
+              preco_venda: parseFloat(form.preco_venda) || 0,
+              estoque_atual: item.estoque,
+              estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
+              estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
+              ativo: 1
+            }
+            await onSave(dados)
+          }
+          toast.success(`${selectedSizes.length} variações de tamanho cadastradas com sucesso!`)
+        } else {
+          // Salva um único produto
+          let skuFinal = form.sku
+          let barrasFinal = form.codigo_barras
+
+          const catPrefix = (form.categoria || 'PRO').substring(0, 3).toUpperCase().padEnd(3, 'X')
+          const namePrefix = (form.nome || 'SKU').substring(0, 3).toUpperCase().padEnd(3, 'X')
+          const random = Math.floor(10000 + Math.random() * 90000)
+          
+          skuFinal = `${catPrefix}-${namePrefix}-${random}`
+          barrasFinal = `${random}${Date.now().toString().slice(-8)}`
+
+          const dados = {
+            ...form,
+            sku: skuFinal,
+            codigo_barras: barrasFinal,
+            preco_custo: parseFloat(form.preco_custo) || 0,
+            preco_venda: parseFloat(form.preco_venda) || 0,
+            estoque_atual: parseInt(form.estoque_atual) || 0,
+            estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
+            estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
+            ativo: 1
+          }
+          await onSave(dados)
+          toast.success('Produto cadastrado com sucesso!')
+        }
       }
       onClose()
     } catch (err: any) {
@@ -180,15 +321,39 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
 
     try {
       setLoading(true)
-      const dadosParaDesativar = {
-        ...form,
-        preco_custo: parseFloat(form.preco_custo) || 0,
-        preco_venda: parseFloat(form.preco_venda) || 0,
-        estoque_atual: estoqueAtual,
-        estoque_minimo: parseInt(form.estoque_minimo) || 5,
-        ativo: 0
+      if (originalSizes.length > 0) {
+        // Desativa todas as variações exceto a última de forma silenciosa via invoke
+        for (let i = 0; i < originalSizes.length - 1; i++) {
+          const orig = originalSizes[i]
+          if (orig.id) {
+            await invoke('produtos:atualizar', {
+              id: orig.id,
+              dados: {
+                ...orig,
+                ativo: 0
+              }
+            })
+          }
+        }
+        // Desativa a última usando onSave para atualizar o estado no componente pai e mostrar a notificação
+        const lastOrig = originalSizes[originalSizes.length - 1]
+        const dadosParaDesativar = {
+          ...lastOrig,
+          ativo: 0
+        }
+        await onSave(dadosParaDesativar)
+      } else {
+        const dadosParaDesativar = {
+          ...form,
+          id: initialData.id,
+          preco_custo: parseFloat(form.preco_custo) || 0,
+          preco_venda: parseFloat(form.preco_venda) || 0,
+          estoque_atual: estoqueAtual,
+          estoque_minimo: parseInt(form.estoque_minimo) || 5,
+          ativo: 0
+        }
+        await onSave(dadosParaDesativar)
       }
-      await onSave(dadosParaDesativar)
       onClose()
     } catch (err: any) {
       toast.error(`Erro ao excluir: ${err.message}`)
@@ -402,14 +567,53 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
               </select>
               <button
                 type="button"
-                onClick={() => setModalAtributo({ aberto: true, tipo: 'Tamanho', valor: '', erro: '' })}
-                className="w-10 h-10 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold text-lg"
-                title="Cadastrar Novo Tamanho"
+                onClick={addSize}
+                className="w-10 h-10 bg-success/10 border border-success/20 text-success hover:bg-success hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold"
+                title="Adicionar tamanho à grade do produto"
               >
-                +
+                <Plus size={16} className="stroke-[3px]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalAtributo({ aberto: true, tipo: 'Tamanho', valor: '', erro: '' })}
+                className="px-2.5 h-10 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] transition-all rounded-xl flex items-center justify-center font-bold text-xs uppercase"
+                title="Cadastrar Novo Tamanho no Banco de Dados"
+              >
+                Novo
               </button>
             </div>
           </div>
+
+          {selectedSizes.length > 0 && (
+            <div className="md:col-span-2 p-4 bg-bg-sidebar rounded-2xl border border-border space-y-3">
+              <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest">Tamanhos e Quantidades Selecionados</p>
+              <div className="flex flex-wrap gap-2.5">
+                {selectedSizes.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl p-2 pl-3">
+                    <span className="text-xs font-black text-accent">TAM. {item.tamanho}</span>
+                    <input
+                      type="number"
+                      value={item.estoque}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value) || 0
+                        setSelectedSizes(prev => prev.map((s, i) => i === idx ? { ...s, estoque: val } : s))
+                      }}
+                      className="w-16 h-8 px-2 bg-bg-input border border-border rounded-lg text-center text-xs font-bold focus:border-accent outline-none"
+                      placeholder="Qtd"
+                      min="0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSizes(prev => prev.filter((_, i) => i !== idx))}
+                      className="text-danger hover:text-danger-hover transition-colors p-1"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-3.5 bg-bg-sidebar rounded-2xl border border-border space-y-3.5">
@@ -427,7 +631,13 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
               </div>
               <div>
                 <label htmlFor="prod-estoque" className="block text-[10px] font-bold text-text-secondary mb-1">Qtd Estoque</label>
-                <input id="prod-estoque" type="number" value={form.estoque_atual} onChange={e => setForm(prev => ({ ...prev, estoque_atual: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
+                {selectedSizes.length > 0 ? (
+                  <div className="h-10 px-3 bg-bg-secondary border border-border-light rounded-xl text-text-muted text-xs flex items-center font-medium">
+                    Definido por tamanho na lista acima
+                  </div>
+                ) : (
+                  <input id="prod-estoque" type="number" value={form.estoque_atual} onChange={e => setForm(prev => ({ ...prev, estoque_atual: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
+                )}
               </div>
             </div>
 

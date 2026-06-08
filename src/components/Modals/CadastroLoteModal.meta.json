@@ -22,5 +22,7 @@
       "tamanhos:criar"
     ]
   },
-  "testSpecs": []
+  "testSpecs": [
+    "tests/ui/suite_cotacao.spec.cjs"
+  ]
 }

@@ -148,6 +148,10 @@ test.describe('Suíte Master de Cotação de Compras', () => {
     const rowsLote = window.locator('div[class*="fixed"] table tbody tr');
     await expect(rowsLote).toHaveCount(2);
 
+    // VALIDAÇÃO SÊNIOR: Não pode cadastrar sem ter os campos preenchidos (o botão começa desabilitado)
+    const btnFinalizar = window.locator('button:has-text("Finalizar Cadastro do Lote")');
+    await expect(btnFinalizar).toBeDisabled();
+
     // Configura o handler de diálogo do Playwright para responder aos prompts
     let promptResponse = '';
     window.on('dialog', async dialog => {

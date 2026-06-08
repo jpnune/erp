@@ -1,16 +1,16 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { invoke } from '@/utils/api'
 import { toast } from 'react-hot-toast'
 import type { Produto, MovEstoque } from '@/types'
 import {
   Search, ArrowUp, ArrowDown, ArrowUpDown,
   Package, ClipboardList, FilterX,
-  Warehouse, ArrowDownCircle, ArrowUpCircle, RefreshCw
+  Warehouse, ArrowDownCircle, ArrowUpCircle, RefreshCw,
+  ChevronDown, ChevronRight, Plus
 } from 'lucide-react'
 import { formatarDataHora } from '@/utils/formatters'
 import { useAuthStore } from '@/store/authStore'
 import MovimentarEstoqueModal from '@/components/Modals/MovimentarEstoqueModal'
-import { Plus } from 'lucide-react'
 
 type Aba = 'posicao' | 'historico'
 type OrderBy = 'nome' | 'sku' | 'cor' | 'tamanho' | 'categoria' | 'estoque_atual' | 'estoque_minimo'
@@ -31,6 +31,7 @@ export default function Estoque() {
   const [filtroStatus, setFiltroStatus] = useState<'todos' | 'saudavel' | 'alerta' | 'critico'>('todos')
   const [orderBy, setOrderBy] = useState<OrderBy>('nome')
   const [orderDir, setOrderDir] = useState<OrderDir>('asc')
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     loadProdutos()
@@ -115,6 +116,57 @@ export default function Estoque() {
       return 0
     })
   }, [produtos, termo, filtroStatus, orderBy, orderDir])
+
+  const grupos = useMemo(() => {
+    const map: Record<string, {
+      key: string
+      nome: string
+      cor: string
+      categoria: string
+      estoque_atual: number
+      alertaStatus: 'critico' | 'alerta' | 'saudavel'
+      itens: Produto[]
+    }> = {}
+
+    filtrados.forEach(p => {
+      const key = `${p.nome}-${p.cor || ''}`
+      const min = p.estoque_minimo !== undefined ? p.estoque_minimo : 5
+      const alerta = p.estoque_alerta !== undefined ? p.estoque_alerta : 10
+      const atual = p.estoque_atual
+
+      let itemStatus: 'critico' | 'alerta' | 'saudavel' = 'saudavel'
+      if (atual <= min) itemStatus = 'critico'
+      else if (atual <= alerta) itemStatus = 'alerta'
+
+      if (!map[key]) {
+        map[key] = {
+          key,
+          nome: p.nome,
+          cor: p.cor || '',
+          categoria: p.categoria || '',
+          estoque_atual: 0,
+          alertaStatus: 'saudavel',
+          itens: []
+        }
+      }
+
+      map[key].estoque_atual += atual
+      map[key].itens.push(p)
+
+      // Propaga o pior status para o grupo (tag do mínimo/crítico fica como principal)
+      if (itemStatus === 'critico') {
+        map[key].alertaStatus = 'critico'
+      } else if (itemStatus === 'alerta' && map[key].alertaStatus !== 'critico') {
+        map[key].alertaStatus = 'alerta'
+      }
+    })
+
+    return Object.values(map)
+  }, [filtrados])
+
+  function toggleGroup(key: string) {
+    setExpandedGroups(prev => ({ ...prev, [key]: !prev[key] }))
+  }
 
   const totalPecas = produtos.reduce((acc, p) => acc + (p.estoque_atual || 0), 0)
   const totalCriticos = produtos.filter(p => p.estoque_atual <= (p.estoque_minimo || 5)).length
@@ -307,6 +359,7 @@ export default function Estoque() {
                     <th className="px-6 py-4 text-left text-text-secondary font-black uppercase text-[10px] tracking-widest w-12">#</th>
                     <SortHeader col="nome" label="Produto" />
                     <SortHeader col="sku" label="SKU" />
+                    <SortHeader col="cor" label="Cor" />
                     <SortHeader col="categoria" label="Categoria" />
                     <th className="px-6 py-4 text-left text-text-secondary font-black uppercase text-[10px] tracking-widest border-b border-border">Cód. Barras</th>
                     <SortHeader col="estoque_atual" label="Atual" align="center" />
@@ -316,7 +369,7 @@ export default function Estoque() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
-                  {filtrados.length === 0 ? (
+                  {grupos.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="text-center py-32 text-text-muted">
                         <div className="flex flex-col items-center gap-4">
@@ -328,47 +381,160 @@ export default function Estoque() {
                         </div>
                       </td>
                     </tr>
-                  ) : filtrados.map((p) => {
-                    const atual = p.estoque_atual
-                    const min = p.estoque_minimo !== undefined ? p.estoque_minimo : 5
-                    const alerta = p.estoque_alerta !== undefined ? p.estoque_alerta : 10
+                                    ) : grupos.map((g, index) => {
+                    const isExpanded = !!expandedGroups[g.key]
                     
                     let circleColor = 'bg-success', label = 'Bom', textClass = 'text-success border-success/30 bg-success/10'
 
-                    if (atual <= min) {
+                    if (g.alertaStatus === 'critico') {
                       circleColor = 'bg-danger', label = 'Crítico', textClass = 'text-danger border-danger/30 bg-danger/10'
-                    } else if (atual <= alerta) {
+                    } else if (g.alertaStatus === 'alerta') {
                       circleColor = 'bg-warning', label = 'Médio', textClass = 'text-warning border-warning/30 bg-warning/10'
                     }
 
+                    // Se tiver apenas 1 tamanho/variação, mostra em uma única linha normal/plana, como antes
+                    if (g.itens.length === 1) {
+                      const p = g.itens[0]
+                      const min = p.estoque_minimo !== undefined ? p.estoque_minimo : 5
+                      const alerta = p.estoque_alerta !== undefined ? p.estoque_alerta : 10
+                      const atual = p.estoque_atual
+
+                      let itemCircleColor = 'bg-success', itemLabel = 'Bom', itemTextClass = 'text-success border-success/30 bg-success/10'
+                      if (atual <= min) {
+                        itemCircleColor = 'bg-danger', itemLabel = 'Crítico', itemTextClass = 'text-danger border-danger/30 bg-danger/10'
+                      } else if (atual <= alerta) {
+                        itemCircleColor = 'bg-warning', itemLabel = 'Médio', itemTextClass = 'text-warning border-warning/30 bg-warning/10'
+                      }
+
+                      return (
+                        <tr 
+                          key={p.id}
+                          className="hover:bg-white/5 transition-all group"
+                        >
+                          <td className="px-6 py-4 text-[10px] font-black text-white/20 w-16 text-left font-mono">
+                            <div className="flex items-center gap-1.5 justify-start pl-[20px]">
+                              <span>{index + 1}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-left">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-text-primary text-sm transition-colors">{p.nome}</span>
+                              {p.tamanho && (
+                                <span className="px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-lg text-[9px] text-accent uppercase font-black">Tam. {p.tamanho}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-[11px] font-mono text-text-secondary text-left">{p.sku || '—'}</td>
+                          <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{p.cor || '—'}</td>
+                          <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{p.categoria || '—'}</td>
+                          <td className="px-6 py-4 text-[11px] font-mono text-text-secondary text-left">{p.codigo_barras || '—'}</td>
+                          <td className="px-6 py-4 text-center font-black text-sm text-accent">{p.estoque_atual}</td>
+                          <td className="px-6 py-4 text-center text-xs text-text-secondary font-bold">{p.estoque_minimo}</td>
+                          <td className="px-6 py-4 text-center">
+                            <div className="flex items-center justify-center gap-2">
+                               <div className={`w-2 h-2 rounded-full ${itemCircleColor} shadow-[0_0_8px] shadow-current opacity-80`}></div>
+                               <span className={`inline-flex px-2 py-0.5 border rounded-lg text-[9px] font-black uppercase ${itemTextClass}`}>{itemLabel}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setProdutoSelecionado(p)
+                                setMovModalOpen(true)
+                              }}
+                              className="p-1.5 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-[#4A148C] rounded-lg transition-all"
+                              title="Movimentar Estoque"
+                            >
+                              <Plus size={14} className="stroke-[3px]" />
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    }
+
+                    // Se tiver mais de 1 tamanho, renderiza agrupado (pasta expansível)
                     return (
-                      <tr key={p.id} className="hover:bg-white/5 border-y border-transparent transition-all group">
-                        <td className="px-6 py-4 text-[10px] font-black text-accent/40 group-hover:text-accent">{p.id}</td>
-                        <td className="px-6 py-4">
-                          <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors">{p.nome}</p>
-                          <span className="text-[9px] text-white/20 uppercase font-black">{p.cor} {p.tamanho}</span>
-                        </td>
-                        <td className="px-6 py-4 text-[11px] font-mono text-white/30">{p.sku}</td>
-                        <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase">{p.categoria || '—'}</td>
-                        <td className="px-6 py-4 text-[11px] font-mono text-white/40">{p.codigo_barras || '—'}</td>
-                        <td className="px-6 py-4 text-center font-black text-sm">{atual}</td>
-                        <td className="px-6 py-4 text-center text-xs text-white/30 font-bold">{min}</td>
-                        <td className="px-6 py-4 text-center">
-                          <div className="flex items-center justify-center gap-2">
-                             <div className={`w-2 h-2 rounded-full ${circleColor} shadow-[0_0_8px] shadow-current opacity-80`}></div>
-                             <span className={`inline-flex px-2 py-0.5 border rounded-lg text-[9px] font-black uppercase ${textClass}`}>{label}</span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                           <button 
-                            onClick={() => { setProdutoSelecionado(p); setMovModalOpen(true) }}
-                            className="p-2 text-accent hover:bg-accent/10 rounded-lg transition-all"
-                            title="Entrada/Saída de Estoque"
-                           >
-                             <Plus size={18} />
-                           </button>
-                         </td>
-                      </tr>
+                      <Fragment key={g.key}>
+                        {/* Linha Principal (Grupo/Pasta) */}
+                        <tr 
+                          onClick={() => toggleGroup(g.key)}
+                          className="hover:bg-white/5 transition-all group cursor-pointer bg-white/[0.01]"
+                        >
+                          <td className="px-6 py-4 text-[10px] font-black text-accent/40 group-hover:text-accent w-16 text-left">
+                            <div className="flex items-center gap-1.5 justify-start">
+                              {isExpanded ? <ChevronDown size={14} className="text-accent shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+                              <span className="font-mono">{index + 1}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-left">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors">{g.nome}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-[11px] font-mono text-white/10 text-left">—</td>
+                          <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{g.cor || '—'}</td>
+                          <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{g.categoria || '—'}</td>
+                          <td className="px-6 py-4 text-[11px] font-mono text-white/10 text-left">—</td>
+                          <td className="px-6 py-4 text-center font-black text-sm text-accent">{g.estoque_atual}</td>
+                          <td className="px-6 py-4 text-center text-xs text-white/10 font-bold">—</td>
+                          <td className="px-6 py-4 text-center">
+                            <div className="flex items-center justify-center gap-2">
+                               <div className={`w-2 h-2 rounded-full ${circleColor} shadow-[0_0_8px] shadow-current opacity-80`}></div>
+                               <span className={`inline-flex px-2 py-0.5 border rounded-lg text-[9px] font-black uppercase ${textClass}`}>{label}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-center">
+                             <span className="text-[10px] text-text-muted font-black uppercase group-hover:text-accent">
+                               {isExpanded ? 'Recolher' : 'Expandir'}
+                             </span>
+                          </td>
+                        </tr>
+
+                        {/* Painel de Grade de Tamanhos (Frase + Botões em linha) */}
+                        {isExpanded && (
+                          <tr className="bg-bg-sidebar/20 border-b border-border/20">
+                            <td colSpan={10} className="p-3 pl-14 animate-fade-in">
+                              <div className="flex items-center flex-wrap gap-3 justify-start">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-white/40 shrink-0">
+                                  Tamanhos disponíveis (clique no tamanho para alterar o estoque):
+                                </span>
+                                <div className="flex flex-wrap gap-2">
+                                  {g.itens.map((p) => {
+                                    const min = p.estoque_minimo !== undefined ? p.estoque_minimo : 5
+                                    const alerta = p.estoque_alerta !== undefined ? p.estoque_alerta : 10
+                                    const atual = p.estoque_atual
+                                    
+                                    let colorClasses = 'border-success/30 bg-success/5 hover:bg-success/15 text-success'
+                                    if (atual <= min) {
+                                      colorClasses = 'border-danger/30 bg-danger/5 hover:bg-danger/15 text-danger'
+                                    } else if (atual <= alerta) {
+                                      colorClasses = 'border-warning/30 bg-warning/5 hover:bg-warning/15 text-warning'
+                                    }
+
+                                    return (
+                                      <button 
+                                        key={p.id} 
+                                        onClick={(e) => { 
+                                          e.stopPropagation(); 
+                                          setProdutoSelecionado(p); 
+                                          setMovModalOpen(true); 
+                                        }}
+                                        className={`flex items-center gap-2 h-8 px-3 border ${colorClasses} rounded-lg shadow-sm hover:border-accent hover:text-white transition-all text-[11px] group`}
+                                        title={`SKU: ${p.sku} | Clique para ajustar o estoque`}
+                                      >
+                                        <span className="text-white/50 group-hover:text-white/80 font-black uppercase transition-colors">Tam. {p.tamanho || '—'}</span>
+                                        <div className="w-px h-3 bg-white/10 group-hover:bg-white/30"></div>
+                                        <span className="font-black group-hover:text-white transition-colors">{atual} un</span>
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     )
                   })}
                 </tbody>

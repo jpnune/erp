@@ -17,8 +17,27 @@ const path = require('path');
  * Lança um erro fatal se as variáveis não estiverem definidas (5ª Lei).
  */
 function obterCredenciais() {
-  const user = process.env.TEST_USER;
-  const pass = process.env.TEST_PASS;
+  let user = process.env.TEST_USER;
+  let pass = process.env.TEST_PASS;
+
+  if (!user || !pass) {
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const envPath = path.join(__dirname, '../../.env');
+      if (fs.existsSync(envPath)) {
+        const envContent = fs.readFileSync(envPath, 'utf8');
+        const userMatch = envContent.match(/LOGIN\s*:\s*["']?([^"'\r\n]+)["']?/);
+        const passMatch = envContent.match(/SENHA\s*:\s*["']?([^"'\r\n]+)["']?/);
+        if (userMatch && passMatch) {
+          user = userMatch[1].trim();
+          pass = passMatch[1].trim();
+        }
+      }
+    } catch (e) {
+      console.warn('[AUTO-HELPER] Falha ao tentar ler fallback do .env:', e.message);
+    }
+  }
 
   if (!user || !pass) {
     throw new Error(

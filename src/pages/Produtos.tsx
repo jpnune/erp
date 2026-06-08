@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { invoke } from '@/utils/api'
 import { toast } from 'react-hot-toast'
 import { formatarMoeda, calcularMargem } from '@/utils/formatters'
 import type { Produto } from '@/types'
-import { Plus, Search, Package, Edit, Filter, X, ArrowUp, ArrowDown, ArrowUpDown, Barcode } from 'lucide-react'
+import { Plus, Search, Package, Edit, Filter, X, ArrowUp, ArrowDown, ArrowUpDown, Barcode, ChevronDown, ChevronRight } from 'lucide-react'
 import ProdutoModal from '@/components/Modals/ProdutoModal'
 
 type OrderBy = 'nome' | 'sku' | 'codigo_barras' | 'categoria' | 'preco_custo' | 'preco_venda' | 'margem' | 'cor' | 'tamanho' | 'publico' | 'criado_em'
@@ -15,7 +15,14 @@ export default function Produtos() {
   const [categoriaFiltro, setCategoriaFiltro] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editando, setEditando] = useState<Produto | null>(null)
+  const [modalTitle, setModalTitle] = useState('')
   const [categorias, setCategorias] = useState<string[]>([])
+  
+  // Controle de Expansão de Grupos de Tamanhos
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
+  const toggleGroup = (key: string) => {
+    setExpandedGroups(prev => ({ ...prev, [key]: !prev[key] }))
+  }
   
   // Estados de Ordenação
   const [orderBy, setOrderBy] = useState<OrderBy>('criado_em')
@@ -46,22 +53,35 @@ export default function Produtos() {
     
     // 2. Espera um milissegundo para o React processar a limpeza antes de abrir o modal
     setTimeout(() => {
-      setEditando(prod || null)
+      if (prod) {
+        setEditando(prod)
+        setModalTitle('Editar Produto')
+      } else {
+        setEditando(null)
+        setModalTitle('Novo Produto')
+      }
       setModalOpen(true)
     }, 50)
   }
 
   async function salvar(dados: any) {
-    if (editando) {
-      await invoke('produtos:atualizar', { id: editando.id, dados })
+    const idEdicao = dados.id || (editando && editando.id)
+    if (idEdicao) {
+      const res = await invoke<any>('produtos:atualizar', { id: idEdicao, dados })
+      if (res && res.sucesso === false) {
+        throw new Error(res.erro || 'Erro ao atualizar produto')
+      }
       if (dados.ativo === 0) {
         setTermo('')
-        toast.success(`Produto "${editando.nome}" excluído com sucesso!`)
+        toast.success(`Produto "${dados.nome || (editando && editando.nome)}" excluído com sucesso!`)
       } else {
         toast.success('Produto atualizado com sucesso!')
       }
     } else {
-      await invoke('produtos:criar', dados)
+      const res = await invoke<any>('produtos:criar', dados)
+      if (res && res.sucesso === false) {
+        throw new Error(res.erro || 'Erro ao cadastrar produto')
+      }
       toast.success('Produto cadastrado com sucesso!')
     }
     loadProdutos()
@@ -86,7 +106,29 @@ export default function Produtos() {
       return matchesAtivo && matchesBusca && matchesCategoria
     })
 
-    return result.sort((a, b) => {
+    // Agrupa produtos por Nome e Cor para evitar duplicações na tabela
+    const grupos: { [key: string]: any } = {}
+    for (const p of result) {
+      const chave = `${p.nome.toLowerCase().trim()}_${(p.cor || '').toLowerCase().trim()}`
+      if (!grupos[chave]) {
+        grupos[chave] = {
+          ...p,
+          grupoKey: chave,
+          tamanhos: p.tamanho ? [p.tamanho] : [],
+          itens: [p]
+        }
+      } else {
+        grupos[chave].itens.push(p)
+        if (p.tamanho && !grupos[chave].tamanhos.includes(p.tamanho)) {
+          grupos[chave].tamanhos.push(p.tamanho)
+        }
+      }
+    }
+
+    const agrupados = Object.values(grupos)
+
+    // Ordena os itens agrupados
+    return agrupados.sort((a, b) => {
       let valA: any = a[orderBy as keyof Produto]
       let valB: any = b[orderBy as keyof Produto]
 
@@ -210,62 +252,159 @@ export default function Produtos() {
             <tbody className="divide-y divide-border/50">
               {filtrados.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center py-32 text-text-muted">
+                  <td colSpan={11} className="text-center py-32 text-text-muted">
                     <div className="flex flex-col items-center gap-4 opacity-20">
                       <Package size={64} />
                       <p className="text-xl font-black uppercase tracking-tighter">Nenhum produto</p>
                     </div>
                   </td>
                 </tr>
-              ) : filtrados.map((p, index) => (
-                <tr key={p.id} className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-default">
-                  <td className="px-4 py-4">
-                    <span className="text-[10px] font-black text-accent/40 group-hover:text-accent transition-colors">{index + 1}</span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors truncate max-w-[150px] lg:max-w-[250px]" title={p.nome}>{p.nome}</p>
-                  </td>
-                  <td className="px-2 py-4">
-                    <div className="flex items-center gap-2">
-                      <Barcode size={12} className="text-white/20" />
-                      <span className="text-[11px] font-mono text-white/40 tracking-tight">{p.codigo_barras || '—'}</span>
-                    </div>
-                  </td>
-                  <td className="px-2 py-4 text-center">
-                    <span className="text-[11px] font-mono text-white/30 tracking-tight">{p.sku}</span>
-                  </td>
-                  <td className="px-2 py-4 text-center">
-                    <span className="px-2 py-0.5 bg-white/5 rounded-lg text-[9px] text-white/40 uppercase font-black">{p.cor || '—'}</span>
-                  </td>
-                  <td className="px-2 py-4 text-center">
-                    <span className="px-2 py-0.5 bg-white/5 rounded-lg text-[9px] text-white/60 font-black">{p.tamanho || '—'}</span>
-                  </td>
-                  <td className="px-2 py-4 text-center">
-                    <span className="text-xs text-text-muted font-bold uppercase">{p.categoria || '—'}</span>
-                  </td>
-                  <td className="px-2 py-4 text-center">
-                    <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-white/5 ${p.publico === 'Infantil' ? 'text-accent' : 'text-text-secondary'}`}>
-                      {p.publico || '—'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-4 text-right">
-                    <span className="text-sm font-black text-warning/80">{formatarMoeda(p.preco_custo)}</span>
-                  </td>
-                  <td className="px-3 py-4 text-right">
-                    <span className="text-sm font-black text-success">{formatarMoeda(p.preco_venda)}</span>
-                  </td>
-                  <td className="px-3 py-4 text-right">
-                    <span className="px-2 py-1 bg-success/10 text-success rounded-lg text-[10px] font-black">
-                      {calcularMargem(p.preco_custo, p.preco_venda).toFixed(0)}%
-                    </span>
-                  </td>
-                  <td className="px-2 py-4 text-center">
-                    <button onClick={() => abrirForm(p)} className="p-2 text-white/40 hover:text-accent hover:bg-accent/10 rounded-xl transition-all" title="Editar Produto">
-                      <Edit size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              ) : filtrados.map((p, index) => {
+                const isExpanded = !!expandedGroups[p.grupoKey]
+                
+                if (p.tamanhos.length === 1) {
+                  // Linha normal e plana para produto de tamanho único
+                  return (
+                    <tr key={p.id} className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-default">
+                      <td className="px-4 py-4">
+                        <span className="text-[10px] font-black text-accent/40 group-hover:text-accent transition-colors pl-5">{index + 1}</span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors truncate max-w-[150px] lg:max-w-[250px]" title={p.nome}>{p.nome}</p>
+                      </td>
+                      <td className="px-2 py-4">
+                        <div className="flex items-center gap-2">
+                          <Barcode size={12} className="text-white/20" />
+                          <span className="text-[11px] font-mono text-white/40 tracking-tight">{p.codigo_barras || '—'}</span>
+                        </div>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="text-[11px] font-mono text-white/30 tracking-tight">{p.sku}</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="px-2 py-0.5 bg-white/5 rounded-lg text-[9px] text-white/40 uppercase font-black">{p.cor || '—'}</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="px-2 py-0.5 bg-white/5 rounded-lg text-[9px] text-white/60 font-black">{p.tamanhos[0] || '—'}</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="text-xs text-text-muted font-bold uppercase">{p.categoria || '—'}</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-white/5 ${p.publico === 'Infantil' ? 'text-accent' : 'text-text-secondary'}`}>
+                          {p.publico || '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <span className="text-sm font-black text-warning/80">{formatarMoeda(p.preco_custo)}</span>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <span className="text-sm font-black text-success">{formatarMoeda(p.preco_venda)}</span>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <span className="px-2 py-1 bg-success/10 text-success rounded-lg text-[10px] font-black">
+                          {calcularMargem(p.preco_custo, p.preco_venda).toFixed(0)}%
+                        </span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button onClick={() => abrirForm(p)} className="p-2 text-white/40 hover:text-accent hover:bg-accent/10 rounded-xl transition-all" title="Editar Produto">
+                            <Edit size={18} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+
+                // Linha expansível para produto com múltiplos tamanhos
+                return (
+                  <Fragment key={p.grupoKey}>
+                    <tr 
+                      onClick={() => toggleGroup(p.grupoKey)}
+                      className="hover:bg-white/10 border-y border-transparent hover:border-white/5 transition-all group cursor-pointer bg-white/[0.01]"
+                    >
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-1.5 justify-start">
+                          {isExpanded ? <ChevronDown size={14} className="text-accent shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+                          <span className="text-[10px] font-black text-accent/40 group-hover:text-accent font-mono">{index + 1}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="font-bold text-text-primary text-sm group-hover:text-accent transition-colors truncate max-w-[150px] lg:max-w-[250px]" title={p.nome}>{p.nome}</p>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="text-[11px] font-mono text-white/10">—</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="text-[11px] font-mono text-white/10">—</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="px-2 py-0.5 bg-white/5 rounded-lg text-[9px] text-white/40 uppercase font-black">{p.cor || '—'}</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-lg text-[9px] text-accent uppercase font-black">Grade ({p.tamanhos.length})</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className="text-xs text-text-muted font-bold uppercase">{p.categoria || '—'}</span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-white/5 ${p.publico === 'Infantil' ? 'text-accent' : 'text-text-secondary'}`}>
+                          {p.publico || '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <span className="text-sm font-black text-warning/80">{formatarMoeda(p.preco_custo)}</span>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <span className="text-sm font-black text-success">{formatarMoeda(p.preco_venda)}</span>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <span className="px-2 py-1 bg-success/10 text-success rounded-lg text-[10px] font-black">
+                          {calcularMargem(p.preco_custo, p.preco_venda).toFixed(0)}%
+                        </span>
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <div className="flex items-center justify-center gap-1" onClick={e => e.stopPropagation()}>
+                          <button onClick={() => abrirForm(p)} className="p-2 text-white/40 hover:text-accent hover:bg-accent/10 rounded-xl transition-all" title="Editar Produto">
+                            <Edit size={18} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+
+                    {/* Fadedown de Linha Expansível */}
+                    {isExpanded && (
+                      <tr className="bg-bg-sidebar/20 border-b border-border/20">
+                        <td colSpan={12} className="p-3 pl-14 animate-fade-in">
+                          <div className="flex items-center flex-wrap gap-3 justify-start">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-white/40 shrink-0">
+                              Tamanhos disponíveis (clique no tamanho para editar):
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                              {p.itens.map((item: any) => (
+                                <button 
+                                  key={item.id} 
+                                  onClick={(e) => { 
+                                    e.stopPropagation(); 
+                                    abrirForm(item); 
+                                  }}
+                                  className="flex items-center gap-2 h-8 px-3 border border-accent/30 bg-accent/5 hover:bg-accent/15 text-accent rounded-lg shadow-sm hover:border-accent transition-all text-[11px] group"
+                                  title={`SKU: ${item.sku} | Clique para editar esta variação`}
+                                >
+                                  <span className="text-white/50 group-hover:text-white/80 font-black uppercase transition-colors">Tam. {item.tamanho}</span>
+                                  <div className="w-px h-3 bg-white/10 group-hover:bg-white/30"></div>
+                                  <span className="font-black text-accent group-hover:text-white transition-colors">{item.estoque_atual} un</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -279,6 +418,7 @@ export default function Produtos() {
         }}
         onSave={salvar}
         initialData={editando}
+        title={modalTitle}
       />
     </div>
   )

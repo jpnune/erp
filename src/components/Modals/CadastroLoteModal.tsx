@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { X, Save, Sparkles, Plus } from 'lucide-react'
+import { invoke } from '@/utils/api'
 
 interface ItemLote {
   id: string
@@ -9,6 +10,7 @@ interface ItemLote {
   cor: string
   tamanho: string
   marca: string
+  publico: string
   preco_custo: number
   preco_venda: number
   estoque_atual: number
@@ -68,32 +70,30 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
 
   useEffect(() => {
     if (isOpen) {
-      import('@/utils/api').then(({ invoke }) => {
-        Promise.all([
-          invoke<any>('categorias:listar'),
-          invoke<any>('marcas:listar'),
-          invoke<any>('cores:listar'),
-          invoke<any>('tamanhos:listar')
-        ]).then(([cats, marcas, cores, tamanhos]) => {
-          if (Array.isArray(cats)) {
-            const list = cats.map(c => c.nome).filter(Boolean)
-            setCategoriasExistentes(list.length > 0 ? list : ['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
-          }
-          if (Array.isArray(marcas)) {
-            setMarcasExistentes(marcas.map(m => m.nome).filter(Boolean))
-          }
-          if (Array.isArray(cores)) {
-            const list = cores.map(c => c.nome).filter(Boolean)
-            if (list.length > 0) setCoresExistentes(prev => Array.from(new Set([...prev, ...list])))
-          }
-          if (Array.isArray(tamanhos)) {
-            const list = tamanhos.map(t => t.nome).filter(Boolean)
-            if (list.length > 0) setTamanhosExistentes(prev => Array.from(new Set([...prev, ...list])))
-          }
-        }).catch((err) => {
-          console.error('Erro ao carregar atributos no lote:', err)
-          setCategoriasExistentes(['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
-        })
+      Promise.all([
+        invoke<any>('categorias:listar'),
+        invoke<any>('marcas:listar'),
+        invoke<any>('cores:listar'),
+        invoke<any>('tamanhos:listar')
+      ]).then(([cats, marcas, cores, tamanhos]) => {
+        if (Array.isArray(cats)) {
+          const list = cats.map(c => c.nome).filter(Boolean)
+          setCategoriasExistentes(list.length > 0 ? list : ['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
+        }
+        if (Array.isArray(marcas)) {
+          setMarcasExistentes(marcas.map(m => m.nome).filter(Boolean))
+        }
+        if (Array.isArray(cores)) {
+          const list = cores.map(c => c.nome).filter(Boolean)
+          if (list.length > 0) setCoresExistentes(prev => Array.from(new Set([...prev, ...list])))
+        }
+        if (Array.isArray(tamanhos)) {
+          const list = tamanhos.map(t => t.nome).filter(Boolean)
+          if (list.length > 0) setTamanhosExistentes(prev => Array.from(new Set([...prev, ...list])))
+        }
+      }).catch((err) => {
+        console.error('Erro ao carregar atributos no lote:', err)
+        setCategoriasExistentes(['Masculino', 'Feminino', 'Infantil', 'Acessórios'])
       })
 
       if (itensIniciais.length > 0) {
@@ -105,6 +105,7 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
           cor: item.cor || '',
           tamanho: item.tamanho || '',
           marca: item.marca || '',
+          publico: item.publico || 'Adulto',
           preco_custo: Number(Number(item.preco_custo).toFixed(2)) || 0,
           preco_venda: Number(Number(item.preco_venda).toFixed(2)) || 0,
           estoque_atual: Number(item.estoque_atual) || 0,
@@ -176,6 +177,7 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                 <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em]">Marca</th>
                 <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-center">Cor</th>
                 <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-center">Tamanho</th>
+                <th className="px-6 py-2 text-[10px] font-black text-white/20 uppercase tracking-[0.2em] text-center">Público</th>
               </tr>
             </thead>
             <tbody>
@@ -201,7 +203,6 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                           const trimNova = nova.trim()
                           if (trimNova) {
                             try {
-                              const { invoke } = await import('@/utils/api')
                               const res = await invoke<any>('categorias:criar', { nome: trimNova })
                               if (res && res.sucesso === false) {
                                 alert(res.erro || 'Erro ao cadastrar')
@@ -230,7 +231,6 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                           const trimNova = nova.trim()
                           if (trimNova) {
                             try {
-                              const { invoke } = await import('@/utils/api')
                               const res = await invoke<any>('marcas:criar', { nome: trimNova })
                               if (res && res.sucesso === false) {
                                 alert(res.erro || 'Erro ao cadastrar')
@@ -253,14 +253,13 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                       onChange={val => atualizarItem(item.id, 'cor', val)}
                       options={coresExistentes}
                       placeholder="Cor"
-                      className="w-36 text-center"
+                      className="w-48 text-left"
                       onAddClick={async () => {
                         const nova = prompt('Nova Cor:')
                         if (nova) {
                           const trimNova = nova.trim()
                           if (trimNova) {
                             try {
-                              const { invoke } = await import('@/utils/api')
                               const res = await invoke<any>('cores:criar', { nome: trimNova })
                               if (res && res.sucesso === false) {
                                 alert(res.erro || 'Erro ao cadastrar')
@@ -277,20 +276,19 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                     />
                   </td>
 
-                  <td className="px-6 py-4 last:rounded-r-2xl">
+                   <td className="px-6 py-4">
                     <ComboSelect 
                       value={item.tamanho}
                       onChange={val => atualizarItem(item.id, 'tamanho', val)}
                       options={tamanhosExistentes}
                       placeholder="Tamanho"
-                      className="w-32 text-center"
+                      className="w-40 text-left"
                       onAddClick={async () => {
                         const nova = prompt('Nova Tamanho:')
                         if (nova) {
                           const trimNova = nova.trim()
                           if (trimNova) {
                             try {
-                              const { invoke } = await import('@/utils/api')
                               const res = await invoke<any>('tamanhos:criar', { nome: trimNova })
                               if (res && res.sucesso === false) {
                                 alert(res.erro || 'Erro ao cadastrar')
@@ -305,6 +303,18 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
                         }
                       }}
                     />
+                  </td>
+
+                  <td className="px-6 py-4 last:rounded-r-2xl text-center">
+                    <select
+                      className="bg-[#1a1a1a]/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:border-accent outline-none cursor-pointer hover:bg-white/10 transition-all font-medium w-36"
+                      value={item.publico || 'Adulto'}
+                      onChange={e => atualizarItem(item.id, 'publico', e.target.value)}
+                    >
+                      <option value="Adulto" className="bg-[#121212]">Adulto</option>
+                      <option value="Infantil" className="bg-[#121212]">Infantil</option>
+                      <option value="Geral" className="bg-[#121212]">Geral</option>
+                    </select>
                   </td>
                 </tr>
               ))}
@@ -321,7 +331,7 @@ export default function CadastroLoteModal({ isOpen, onClose, onConfirm, itensIni
             <button onClick={onClose} className="px-8 py-4 rounded-2xl border border-white/10 text-white/60 hover:bg-white/5 font-bold transition-all">Cancelar</button>
             <button 
               onClick={handleConfirmar}
-              disabled={loading || itens.some(i => !i.nome || !i.categoria)}
+              disabled={loading || itens.some(i => !i.nome || !i.categoria || !i.marca || !i.cor || !i.tamanho || !i.publico)}
               className="px-12 py-4 rounded-2xl bg-success hover:bg-success/90 disabled:opacity-30 text-[#1B5E20] font-black transition-all shadow-xl shadow-success/20 flex items-center gap-3"
             >
               {loading ? 'Cadastrando...' : <><Save size={20} /> Finalizar Cadastro do Lote</>}

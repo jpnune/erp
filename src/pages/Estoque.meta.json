@@ -1,0 +1,27 @@
+{
+  "componentName": "Estoque",
+  "type": "Component",
+  "responsibilities": [
+    "Controle e movimentação física de estoque (entrada, saída, ajuste, inventário)",
+    "Listagem de posição de estoque atual com agrupamento visual por Nome + Cor apenas quando há múltiplos tamanhos",
+    "Exibição direta em linha plana/única com SKU e Cód. Barras quando o produto possui tamanho único",
+    "Exibição do status consolidado de alerta do estoque mínimo na pasta principal",
+    "Expandir detalhes por tamanho para ajustes granulares de estoque",
+    "Filtros de busca por termo e filtros rápidos por semáforo de status (Saudável, Alerta, Crítico)",
+    "Histórico detalhado de movimentações com filtros"
+  ],
+  "dependencies": [
+    "src/utils/api.ts",
+    "src/components/Modals/MovimentarEstoqueModal.tsx",
+    "src/store/authStore.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "produtos:listar",
+      "estoque:historico",
+      "estoque:movimentar"
+    ]
+  },
+  "testSpecs": []
+}
