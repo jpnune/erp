@@ -477,13 +477,51 @@ function listarAuditLog(limit = 100, offset = 0) {
 
 // ─── Configurações ───────────────────────────────────────────────────────────
 
+const ALGORITHM = 'aes-256-cbc';
+const ENCRYPTION_KEY = crypto.scryptSync('LOLLIPOP_DB_SECRET_KEY_99*', 'salt_lollipop', 32);
+
+function encrypt(text) {
+  if (!text) return text;
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+  let encrypted = cipher.update(text, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  return iv.toString('hex') + ':' + encrypted;
+}
+
+function decrypt(text) {
+  if (!text) return text;
+  try {
+    const parts = text.split(':');
+    if (parts.length < 2) return text; // fallback para texto plano antigo
+    const iv = Buffer.from(parts.shift(), 'hex');
+    const encryptedText = Buffer.from(parts.join(':'), 'hex');
+    const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    let decrypted = decipher.update(encryptedText, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    return decrypted;
+  } catch (err) {
+    return text; // fallback
+  }
+}
+
 function getConfig(chave) {
   const row = db().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chave)
-  return row ? row.valor : null
+  if (row) {
+    if (chave === 'supabase_database_url' && row.valor) {
+      return decrypt(row.valor);
+    }
+    return row.valor;
+  }
+  return null;
 }
 
 function setConfig(chave, valor) {
-  db().prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime(\'now\',\'localtime\'))').run(chave, valor)
+  let valorFinal = valor;
+  if (chave === 'supabase_database_url' && valor) {
+    valorFinal = encrypt(valor);
+  }
+  db().prepare('INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime(\'now\',\'localtime\'))').run(chave, valorFinal)
   return { sucesso: true }
 }
 
