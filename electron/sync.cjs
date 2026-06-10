@@ -116,15 +116,19 @@ async function sincronizarTudo() {
 
   const startTime = Date.now()
   console.log('[SYNC] Iniciando sincronização transacional com o Supabase...')
-  const client = new Client({
-    connectionString,
-    ssl: { rejectUnauthorized: false },
-    connectionTimeoutMillis: 10000
-  })
+  let client;
 
   try {
     // Tenta estabelecer a conexão com o Supabase usando o wrapper de retry resiliente
     await executarComRetry(async () => {
+      if (client) {
+        try { await client.end(); } catch (_) {}
+      }
+      client = new Client({
+        connectionString,
+        ssl: { rejectUnauthorized: false },
+        connectionTimeoutMillis: 10000
+      });
       await client.connect();
     }, 3, 2000);
 

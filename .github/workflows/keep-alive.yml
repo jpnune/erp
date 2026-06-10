@@ -1,0 +1,22 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Roda a cada 3 dias às 00:00 UTC
+    - cron: '0 0 */3 * *'
+  workflow_dispatch: # Permite rodar manualmente pelo painel do GitHub
+
+jobs:
+  ping-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping PostgreSQL Database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Erro: A variável DATABASE_URL não está configurada nos Secrets do GitHub."
+            exit 1
+          fi
+          # Executa uma query simples usando psql dentro de um container Docker do Postgres
+          docker run --rm postgres:alpine psql "$DATABASE_URL" -c "SELECT 1;"
