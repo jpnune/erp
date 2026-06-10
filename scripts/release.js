@@ -68,6 +68,22 @@ async function main() {
   const novaVersao = novoPackageData.version;
   console.log(`🎉 Nova versão definida: \x1b[32mv${novaVersao}\x1b[0m\n`);
 
+  // Limpeza pré-compilação para evitar corrupção de ASAR/blockmaps
+  console.log('🧹 Limpando pastas de compilações anteriores (dist/ e release/)...');
+  const releasePath = path.join(__dirname, '..', 'release');
+  const distPath = path.join(__dirname, '..', 'dist');
+  try {
+    if (fs.existsSync(releasePath)) {
+      fs.rmSync(releasePath, { recursive: true, force: true });
+    }
+    if (fs.existsSync(distPath)) {
+      fs.rmSync(distPath, { recursive: true, force: true });
+    }
+    console.log('✅ Pastas limpas com sucesso.');
+  } catch (err) {
+    console.warn('⚠️ Não foi possível limpar todas as pastas temporárias:', err.message);
+  }
+
   // FASE 5: Compilar e publicar no GitHub Releases
   console.log('🏗️  Iniciando processo de compilação (build) e deploy da release...');
   console.log('\x1b[33mCompilando instaladores e realizando upload para o GitHub Releases. Aguarde...\x1b[0m\n');
