@@ -22,13 +22,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Ping PostgreSQL Database
+      - name: Ping PostgreSQL Database (Forcing IPv4)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          node -e "
+          node --dns-result-order=ipv4first -e "
             const { Client } = require('pg');
-            // Remove aspas adicionadas por engano
             const connStr = (process.env.DATABASE_URL || '').replace(/[\"\']/g, '').trim();
             if (!connStr) {
               console.error('Erro: DATABASE_URL vazia ou inválida.');
