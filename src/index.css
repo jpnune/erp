@@ -28,6 +28,8 @@
   --bg-disabled: var(--bg-input);
   --border-disabled: var(--border);
   --text-disabled: var(--text-primary);
+  --scrollbar-thumb: #4E515A;
+  --scrollbar-thumb-hover: #6B6F7C;
 }
 
 :root[data-theme="light"] {
@@ -56,6 +58,8 @@
   --bg-disabled: var(--bg-input);
   --border-disabled: var(--border);
   --text-disabled: var(--text-primary);
+  --scrollbar-thumb: #8E96A3;
+  --scrollbar-thumb-hover: #6C7280;
 }
 
 /* Correção de legibilidade para classes de opacidade fixa em branco no tema claro */
@@ -137,18 +141,19 @@ body {
 
 /* Scrollbar personalizada */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: var(--bg-primary);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--scrollbar-thumb);
   border-radius: 999px;
+  border: 2px solid var(--bg-primary);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-light);
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* Animações */
