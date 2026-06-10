@@ -9,7 +9,7 @@ const projectRoot = path.join(__dirname, '..')
 dotenv.config({ path: path.join(projectRoot, '.env') })
 
 function getConnectionString() {
-  // 1. Tentar ler do banco local (configuracoes) se estiver disponível
+  // Ler estritamente do banco local (configuracoes)
   try {
     const dbLocal = database.getDb()
     if (dbLocal) {
@@ -25,29 +25,7 @@ function getConnectionString() {
   } catch (err) {
     console.error('[SYNC] Erro ao carregar connectionString do SQLite:', err.message)
   }
-
-  // 2. Fallback para as variáveis de ambiente e arquivo .env
-  let connStr = process.env.DATABASE_URL;
-  try {
-    const { app } = require('electron')
-    if (app) {
-      const userDataPath = app.getPath('userData')
-      const envProdPath = path.join(userDataPath, '.env')
-      if (fs.existsSync(envProdPath)) {
-        const envConfig = dotenv.parse(fs.readFileSync(envProdPath))
-        if (envConfig.DATABASE_URL) {
-          connStr = envConfig.DATABASE_URL
-        }
-      }
-    }
-  } catch (e) {}
-
-  if (connStr && connStr.startsWith('base64:')) {
-    try {
-      connStr = Buffer.from(connStr.replace('base64:', ''), 'base64').toString('utf8');
-    } catch (_) {}
-  }
-  return connStr;
+  return null;
 }
 
 let syncTimer = null

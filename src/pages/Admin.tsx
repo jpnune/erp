@@ -100,9 +100,9 @@ export default function Admin() {
   async function salvarDbUrl() {
     try {
       await invoke('config:set', { chave: 'supabase_database_url', valor: dbUrl.trim() })
-      toast.success('URL de conexão do Supabase salva!')
+      toast.success('Chave de registro salva com sucesso!')
     } catch (err: any) {
-      toast.error('Erro ao salvar URL: ' + err.message)
+      toast.error('Erro ao salvar chave: ' + err.message)
     }
   }
 
@@ -149,9 +149,9 @@ export default function Admin() {
     try {
       const res = await invoke<{ sucesso: boolean; erro?: string }>('sync:testar')
       if (res && res.sucesso) {
-        toast.success('Conexão com o Supabase estabelecida com sucesso! ⚡', { id: toastId })
+        toast.success('Conexão com a rede de dados estabelecida! ⚡', { id: toastId })
       } else {
-        toast.error(`Falha ao conectar no Supabase:\n❌ ${res.erro || 'Verifique sua conexão e arquivo .env'}`, { id: toastId })
+        toast.error(`Falha na ativação da chave:\n❌ ${res.erro || 'Verifique o código inserido e o status de sua conexão de rede.'}`, { id: toastId })
       }
     } catch (err: any) {
       toast.error(`Erro no teste: ${err.message}`, { id: toastId })
@@ -485,28 +485,28 @@ export default function Admin() {
               </div>
             </div>
 
-            {/* Campo da URL de Conexão do Supabase */}
+            {/* Campo da URL de Conexão (Tratado como Chave de Registro do Sistema) */}
             <div className="bg-bg-sidebar border border-border rounded-xl p-4 space-y-3">
               <label className="block text-xs font-bold text-accent-light">
-                URL de Conexão do Supabase (Database URL)
+                Chave de Registro e Ativação
               </label>
               <div className="flex gap-2">
                 <input 
                   type="password" 
                   value={dbUrl} 
                   onChange={e => setDbUrl(e.target.value)}
-                  placeholder="postgresql://postgres.fvydgvhbwhzblsvxxrai:[senha]@aws-1-sa-east-1.pooler.supabase.com:6543/postgres"
+                  placeholder="••••-••••-••••-••••"
                   className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-xs font-mono focus:border-accent"
                 />
                 <button 
                   onClick={salvarDbUrl}
                   className="px-4 bg-success hover:bg-success/80 text-[#1B5E20] rounded-lg text-xs font-semibold transition-colors shrink-0"
                 >
-                  Salvar URL
+                  Ativar Chave
                 </button>
               </div>
               <p className="text-[10px] text-text-muted">
-                Insira a URL de conexão do Pooler (porta 6543) obtida no painel do Supabase. A URL será salva localmente de forma segura.
+                Insira a sua chave de registro para ativar as funcionalidades em nuvem. Em caso de dúvidas ou redefinição, entre em contato com o suporte técnico.
               </p>
             </div>
 
