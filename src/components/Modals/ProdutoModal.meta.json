@@ -1,6 +1,7 @@
 {
   "componentName": "ProdutoModal",
   "type": "Modal",
+  "lastModified": "2026-06-10T17:15:00-03:00",
   "responsibilities": [
     "Cadastro de novos produtos no estoque",
     "Cadastro múltiplo em grade (geração de variação por múltiplos tamanhos e quantidades na criação)",

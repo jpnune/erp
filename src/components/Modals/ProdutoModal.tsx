@@ -16,6 +16,20 @@ interface ProdutoModalProps {
   isQuotation?: boolean
 }
 
+const formatarValorFinanceiro = (val: any): string => {
+  if (val === undefined || val === null || val === '') return ''
+  const n = typeof val === 'number' ? val : parseFloat(val)
+  if (isNaN(n)) return ''
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+const parseFinanceiro = (valor: string): number => {
+  if (!valor) return 0
+  const apenasDigitos = valor.replace(/\D/g, '')
+  if (!apenasDigitos) return 0
+  return parseInt(apenasDigitos, 10) / 100
+}
+
 export default function ProdutoModal({ isOpen, onClose, onSave, initialData, title, isQuotation }: ProdutoModalProps) {
   const navigate = useNavigate()
   const [form, setForm] = useState({
@@ -33,6 +47,38 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
     estoque_minimo: '5',
     estoque_alerta: '10'
   })
+
+  const isFormValido = () => {
+    if (!form.nome.trim()) return false
+    if (!form.categoria) return false
+    if (!form.marca) return false
+    if (!form.publico) return false
+    if (!form.cor) return false
+    
+    if (selectedSizes.length === 0) {
+      if (!form.tamanho) return false
+      if (form.estoque_atual === '') return false
+    }
+
+    if (form.preco_custo === '') return false
+    if (form.preco_venda === '') return false
+    if (form.estoque_minimo === '') return false
+    if (form.estoque_alerta === '') return false
+
+    return true
+  }
+
+  const handleFinanceiroChange = (campo: 'preco_custo' | 'preco_venda', valor: string) => {
+    const apenasDigitos = valor.replace(/\D/g, '')
+    if (!apenasDigitos) {
+      setForm(prev => ({ ...prev, [campo]: '' }))
+      return
+    }
+    const centavos = parseInt(apenasDigitos, 10)
+    const valorReal = centavos / 100
+    const valorFormatado = valorReal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    setForm(prev => ({ ...prev, [campo]: valorFormatado }))
+  }
 
   const [loading, setLoading] = useState(false)
   
@@ -128,12 +174,6 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
       carregarAtributos()
 
       if (initialData) {
-        // Garantimos 2 casas decimais ao carregar os dados
-        const formatDecimal = (val: any) => {
-          const n = parseFloat(val)
-          return isNaN(n) ? '' : n.toFixed(2)
-        }
-
         setForm({
           sku: initialData.sku || '',
           nome: initialData.nome || '',
@@ -143,8 +183,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           marca: initialData.marca || '',
           publico: initialData.publico || '',
           codigo_barras: initialData.codigo_barras || '',
-          preco_custo: formatDecimal(initialData.preco_custo),
-          preco_venda: formatDecimal(initialData.preco_venda),
+          preco_custo: formatarValorFinanceiro(initialData.preco_custo),
+          preco_venda: formatarValorFinanceiro(initialData.preco_venda),
           estoque_atual: String(initialData.estoque_atual || '0'),
           estoque_minimo: String(initialData.estoque_minimo || '5'),
           estoque_alerta: String(initialData.estoque_alerta || '10')
@@ -186,8 +226,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           tamanho: initialData.tamanho || form.tamanho,
           sku: initialData.sku || form.sku,
           codigo_barras: initialData.codigo_barras || form.codigo_barras,
-          preco_custo: parseFloat(form.preco_custo) || 0,
-          preco_venda: parseFloat(form.preco_venda) || 0,
+          preco_custo: parseFinanceiro(form.preco_custo),
+          preco_venda: parseFinanceiro(form.preco_venda),
           estoque_atual: parseInt(form.estoque_atual) || 0,
           estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
           estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
@@ -224,8 +264,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
               tamanho: item.tamanho,
               sku: skuFinalVar,
               codigo_barras: barrasFinalVar,
-              preco_custo: parseFloat(form.preco_custo) || 0,
-              preco_venda: parseFloat(form.preco_venda) || 0,
+              preco_custo: parseFinanceiro(form.preco_custo),
+              preco_venda: parseFinanceiro(form.preco_venda),
               estoque_atual: item.estoque,
               estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
               estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
@@ -242,8 +282,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
               id: orig.id,
               dados: {
                 ...form,
-                preco_custo: parseFloat(form.preco_custo) || 0,
-                preco_venda: parseFloat(form.preco_venda) || 0,
+                preco_custo: parseFinanceiro(form.preco_custo),
+                preco_venda: parseFinanceiro(form.preco_venda),
                 estoque_atual: orig.estoque_atual,
                 estoque_minimo: parseInt(form.estoque_minimo) || 5,
                 ativo: 0
@@ -270,8 +310,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
               tamanho: item.tamanho,
               sku: skuFinalVar,
               codigo_barras: barrasFinalVar,
-              preco_custo: parseFloat(form.preco_custo) || 0,
-              preco_venda: parseFloat(form.preco_venda) || 0,
+              preco_custo: parseFinanceiro(form.preco_custo),
+              preco_venda: parseFinanceiro(form.preco_venda),
               estoque_atual: item.estoque,
               estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
               estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
@@ -296,8 +336,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
             ...form,
             sku: skuFinal,
             codigo_barras: barrasFinal,
-            preco_custo: parseFloat(form.preco_custo) || 0,
-            preco_venda: parseFloat(form.preco_venda) || 0,
+            preco_custo: parseFinanceiro(form.preco_custo),
+            preco_venda: parseFinanceiro(form.preco_venda),
             estoque_atual: parseInt(form.estoque_atual) || 0,
             estoque_minimo: form.estoque_minimo === '' ? 5 : parseInt(form.estoque_minimo),
             estoque_alerta: form.estoque_alerta === '' ? 10 : parseInt(form.estoque_alerta),
@@ -346,8 +386,8 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
         const dadosParaDesativar = {
           ...form,
           id: initialData.id,
-          preco_custo: parseFloat(form.preco_custo) || 0,
-          preco_venda: parseFloat(form.preco_venda) || 0,
+          preco_custo: parseFinanceiro(form.preco_custo),
+          preco_venda: parseFinanceiro(form.preco_venda),
           estoque_atual: estoqueAtual,
           estoque_minimo: parseInt(form.estoque_minimo) || 5,
           ativo: 0
@@ -449,7 +489,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           )}
 
           <div className={initialData?.id ? 'md:col-span-1' : 'md:col-span-2'}>
-            <label htmlFor="prod-categoria" className="block text-[10px] font-bold text-text-muted uppercase mb-1">Categoria</label>
+            <label htmlFor="prod-categoria" className="block text-[10px] font-bold text-text-muted uppercase mb-1">Categoria *</label>
             <div className="flex gap-2">
               <select
                 id="prod-categoria"
@@ -457,7 +497,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 onChange={e => setForm(prev => ({ ...prev, categoria: e.target.value }))}
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
-                <option value="">Selecione uma Categoria</option>
+                <option value="">Selecione uma Categoria *</option>
                 {form.categoria && !categorias.some(cat => cat.nome === form.categoria) && (
                   <option value={form.categoria}>{form.categoria}</option>
                 )}
@@ -477,7 +517,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           </div>
 
           <div className="md:col-span-1">
-            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Marca</label>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Marca *</label>
             <div className="flex gap-2">
               <select
                 id="prod-marca"
@@ -485,7 +525,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 onChange={e => setForm(prev => ({ ...prev, marca: e.target.value }))}
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
-                <option value="">Selecione uma Marca</option>
+                <option value="">Selecione uma Marca *</option>
                 {form.marca && !marcas.some(m => m.nome === form.marca) && (
                   <option value={form.marca}>{form.marca}</option>
                 )}
@@ -505,7 +545,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           </div>
 
           <div className="md:col-span-1">
-            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Público</label>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Público *</label>
             <div className="grid grid-cols-2 gap-2 h-10">
               {['Adulto', 'Infantil'].map(p => (
                 <button 
@@ -521,7 +561,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Cor</label>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Cor *</label>
             <div className="flex gap-2">
               <select
                 id="prod-cor"
@@ -529,7 +569,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
                 onChange={e => setForm(prev => ({ ...prev, cor: e.target.value }))}
                 className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm focus:border-accent outline-none"
               >
-                <option value="">Selecione uma Cor</option>
+                <option value="">Selecione uma Cor *</option>
                 {form.cor && !cores.some(c => c.nome === form.cor) && (
                   <option value={form.cor}>{form.cor}</option>
                 )}
@@ -549,7 +589,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Tamanho</label>
+            <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Tamanho *</label>
             <div className="flex gap-2">
               <select
                 id="prod-tamanho"
@@ -619,18 +659,17 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
             <div className="p-3.5 bg-bg-sidebar rounded-2xl border border-border space-y-3.5">
               <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest">Custo e Entrada</p>
               <div>
-                <label htmlFor="prod-custo" className="block text-[10px] font-bold text-text-secondary mb-1">Custo (R$)</label>
+                <label htmlFor="prod-custo" className="block text-[10px] font-bold text-text-secondary mb-1">Custo (R$) *</label>
                 <input 
                   id="prod-custo"
-                  type="number" 
-                  step="0.01"
+                  type="text" 
                   value={form.preco_custo} 
-                  onChange={e => setForm(prev => ({ ...prev, preco_custo: e.target.value }))} 
+                  onChange={e => handleFinanceiroChange('preco_custo', e.target.value)} 
                   className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" 
                 />
               </div>
               <div>
-                <label htmlFor="prod-estoque" className="block text-[10px] font-bold text-text-secondary mb-1">Qtd Estoque</label>
+                <label htmlFor="prod-estoque" className="block text-[10px] font-bold text-text-secondary mb-1">Qtd Estoque *</label>
                 {selectedSizes.length > 0 ? (
                   <div className="h-10 px-3 bg-bg-secondary border border-border-light rounded-xl text-text-muted text-xs flex items-center font-medium">
                     Definido por tamanho na lista acima
@@ -644,23 +683,22 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
             <div className="p-3.5 bg-bg-sidebar rounded-2xl border border-border space-y-3.5">
               <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest">Venda e Lucro</p>
               <div>
-                <label htmlFor="prod-venda" className="block text-[10px] font-bold text-text-secondary mb-1">Venda (R$)</label>
+                <label htmlFor="prod-venda" className="block text-[10px] font-bold text-text-secondary mb-1">Venda (R$) *</label>
                 <input 
                   id="prod-venda"
-                  type="number" 
-                  step="0.01"
+                  type="text" 
                   value={form.preco_venda} 
-                  onChange={e => setForm(prev => ({ ...prev, preco_venda: e.target.value }))} 
+                  onChange={e => handleFinanceiroChange('preco_venda', e.target.value)} 
                   className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" 
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[9px] font-bold text-text-muted uppercase mb-1">Mínimo</label>
+                  <label className="block text-[9px] font-bold text-text-muted uppercase mb-1">Mínimo *</label>
                   <input type="number" value={form.estoque_minimo} onChange={e => setForm(prev => ({ ...prev, estoque_minimo: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
                 </div>
                 <div>
-                  <label className="block text-[9px] font-bold text-text-muted uppercase mb-1">Alerta</label>
+                  <label className="block text-[9px] font-bold text-text-muted uppercase mb-1">Alerta *</label>
                   <input type="number" value={form.estoque_alerta} onChange={e => setForm(prev => ({ ...prev, estoque_alerta: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-xl text-text-primary text-sm font-semibold focus:border-accent outline-none" />
                 </div>
               </div>
@@ -763,7 +801,7 @@ export default function ProdutoModal({ isOpen, onClose, onSave, initialData, tit
             <button
               id="btn-salvar-produto"
               onClick={handleSave}
-              disabled={loading || !form.nome || (!initialData?.id && !form.categoria) || !form.preco_venda || exibindoExcluir}
+              disabled={loading || !isFormValido() || exibindoExcluir}
               className="flex-1 h-11 bg-accent hover:bg-accent-hover disabled:opacity-50 text-[#4A148C] rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
             >
               {loading ? 'Salvando...' : (
