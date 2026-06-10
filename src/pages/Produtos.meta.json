@@ -1,6 +1,7 @@
 {
   "componentName": "Produtos",
   "type": "Component",
+  "lastModified": "2026-06-10T17:31:00-03:00",
   "responsibilities": [
     "Listagem de produtos cadastrados no ERP Lollipop",
     "Filtros de pesquisa por nome, código de barras, SKU e categoria",
