@@ -268,8 +268,11 @@ async function sincronizarTudo() {
       }
     }
 
-    // Sincronizar configurações, mas ignorar chaves internas de controle do sync
-    const configs = dbLocal.prepare("SELECT * FROM configuracoes WHERE chave NOT LIKE 'sync_%'").all()
+    // Sincronizar apenas configurações operacionais permitidas (Whitelist rígida para evitar vazamento de credenciais/hashes)
+    const configs = dbLocal.prepare(`
+      SELECT * FROM configuracoes 
+      WHERE chave IN ('nome_loja', 'telefone_loja', 'endereco_loja', 'cnpj_loja', 'sync_node_id')
+    `).all()
     if (configs.length > 0) {
       console.log(`[SYNC] Sincronizando ${configs.length} configurações em lote...`)
       
