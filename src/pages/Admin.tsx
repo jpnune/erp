@@ -40,6 +40,7 @@ export default function Admin() {
   const [syncStatus, setSyncStatus] = useState<{ success: string; error: string }>({ success: '', error: '' })
   const [isSyncing, setIsSyncing] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
+  const [dbUrl, setDbUrl] = useState('')
 
   // Observabilidade (Logs)
   const [logs, setLogs] = useState('')
@@ -89,8 +90,19 @@ export default function Admin() {
           error: res.last_error || '' 
         })
       }
+      const savedUrl = await invoke<string>('config:get', { chave: 'supabase_database_url' })
+      setDbUrl(savedUrl || '')
     } catch (err) {
       console.error('Erro ao ler status de sincronização:', err)
+    }
+  }
+
+  async function salvarDbUrl() {
+    try {
+      await invoke('config:set', { chave: 'supabase_database_url', valor: dbUrl.trim() })
+      toast.success('URL de conexão do Supabase salva!')
+    } catch (err: any) {
+      toast.error('Erro ao salvar URL: ' + err.message)
     }
   }
 
@@ -471,6 +483,31 @@ export default function Admin() {
                 <h3 className="text-lg font-bold text-text-primary">Sincronização na Nuvem (Supabase)</h3>
                 <p className="text-xs text-text-secondary mt-0.5">Mantenha seus dados seguros e atualizados no Supabase PostgreSQL</p>
               </div>
+            </div>
+
+            {/* Campo da URL de Conexão do Supabase */}
+            <div className="bg-bg-sidebar border border-border rounded-xl p-4 space-y-3">
+              <label className="block text-xs font-bold text-accent-light">
+                URL de Conexão do Supabase (Database URL)
+              </label>
+              <div className="flex gap-2">
+                <input 
+                  type="password" 
+                  value={dbUrl} 
+                  onChange={e => setDbUrl(e.target.value)}
+                  placeholder="postgresql://postgres.fvydgvhbwhzblsvxxrai:[senha]@aws-1-sa-east-1.pooler.supabase.com:6543/postgres"
+                  className="flex-1 h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-xs font-mono focus:border-accent"
+                />
+                <button 
+                  onClick={salvarDbUrl}
+                  className="px-4 bg-success hover:bg-success/80 text-[#1B5E20] rounded-lg text-xs font-semibold transition-colors shrink-0"
+                >
+                  Salvar URL
+                </button>
+              </div>
+              <p className="text-[10px] text-text-muted">
+                Insira a URL de conexão do Pooler (porta 6543) obtida no painel do Supabase. A URL será salva localmente de forma segura.
+              </p>
             </div>
 
             <div className="flex gap-4">

@@ -8,32 +8,48 @@ const database = require('./database.cjs')
 const projectRoot = path.join(__dirname, '..')
 dotenv.config({ path: path.join(projectRoot, '.env') })
 
-// No Electron em produção, tentar ler do AppData
-let connectionString = process.env.DATABASE_URL;
-try {
-  const { app } = require('electron')
-  if (app) {
-    const userDataPath = app.getPath('userData')
-    const envProdPath = path.join(userDataPath, '.env')
-    if (fs.existsSync(envProdPath)) {
-      const envConfig = dotenv.parse(fs.readFileSync(envProdPath))
-      if (envConfig.DATABASE_URL) {
-        connectionString = envConfig.DATABASE_URL
+function getConnectionString() {
+  // 1. Tentar ler do banco local (configuracoes) se estiver disponível
+  try {
+    const dbLocal = database.getDb()
+    if (dbLocal) {
+      const row = dbLocal.prepare("SELECT valor FROM configuracoes WHERE chave = 'supabase_database_url'").get()
+      if (row && row.valor && row.valor.trim()) {
+        let connStr = row.valor.trim()
+        if (connStr.startsWith('base64:')) {
+          connStr = Buffer.from(connStr.replace('base64:', ''), 'base64').toString('utf8');
+        }
+        return connStr
       }
     }
+  } catch (err) {
+    console.error('[SYNC] Erro ao carregar connectionString do SQLite:', err.message)
   }
-} catch (e) {
-  console.log('Não foi possível ler .env do AppData', e)
+
+  // 2. Fallback para as variáveis de ambiente e arquivo .env
+  let connStr = process.env.DATABASE_URL;
+  try {
+    const { app } = require('electron')
+    if (app) {
+      const userDataPath = app.getPath('userData')
+      const envProdPath = path.join(userDataPath, '.env')
+      if (fs.existsSync(envProdPath)) {
+        const envConfig = dotenv.parse(fs.readFileSync(envProdPath))
+        if (envConfig.DATABASE_URL) {
+          connStr = envConfig.DATABASE_URL
+        }
+      }
+    }
+  } catch (e) {}
+
+  if (connStr && connStr.startsWith('base64:')) {
+    try {
+      connStr = Buffer.from(connStr.replace('base64:', ''), 'base64').toString('utf8');
+    } catch (_) {}
+  }
+  return connStr;
 }
 
-// HARDENING: Decodifica a string de conexão se ela estiver ofuscada em Base64 localmente
-if (connectionString && connectionString.startsWith('base64:')) {
-  try {
-    connectionString = Buffer.from(connectionString.replace('base64:', ''), 'base64').toString('utf8');
-  } catch (err) {
-    console.error('[SEGURANÇA] Falha ao decodificar a DATABASE_URL ofuscada:', err.message);
-  }
-}
 let syncTimer = null
 
 // DDL para criar as tabelas no Supabase removido por segurança (migrado para script administrativo)
@@ -49,10 +65,11 @@ function formatPgDate(val) {
 }
 
 async function testarConexaoSupabase() {
-  if (!connectionString) return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna). Contate o suporte.' }
+  const connStr = getConnectionString()
+  if (!connStr) return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna). Contate o suporte.' }
 
   const client = new Client({
-    connectionString,
+    connectionString: connStr,
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 5000
   })
@@ -109,7 +126,8 @@ async function executarComRetry(fn, maxTentativas = 3, atrasoInicial = 2000) {
 
 // Rotina principal para sincronizar todas as tabelas locais com o Supabase
 async function sincronizarTudo() {
-  if (!connectionString) {
+  const connStr = getConnectionString()
+  if (!connStr) {
     console.warn('[SYNC] Sincronização ignorada: Configuração de banco de dados em nuvem ausente.')
     return { sucesso: false, erro: 'Falha de comunicação com o servidor em nuvem (Erro de configuração interna).' }
   }
@@ -125,7 +143,7 @@ async function sincronizarTudo() {
         try { await client.end(); } catch (_) {}
       }
       client = new Client({
-        connectionString,
+        connectionString: connStr,
         ssl: { rejectUnauthorized: false },
         connectionTimeoutMillis: 10000
       });
