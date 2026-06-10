@@ -9,18 +9,15 @@ const projectRoot = path.join(__dirname, '..')
 dotenv.config({ path: path.join(projectRoot, '.env') })
 
 function getConnectionString() {
-  // Ler estritamente do banco local (configuracoes)
+  // Ler estritamente do banco local (configuracoes) usando o helper que decriptografa automaticamente
   try {
-    const dbLocal = database.getDb()
-    if (dbLocal) {
-      const row = dbLocal.prepare("SELECT valor FROM configuracoes WHERE chave = 'supabase_database_url'").get()
-      if (row && row.valor && row.valor.trim()) {
-        let connStr = row.valor.trim()
-        if (connStr.startsWith('base64:')) {
-          connStr = Buffer.from(connStr.replace('base64:', ''), 'base64').toString('utf8');
-        }
-        return connStr
+    const connStr = database.getConfig('supabase_database_url')
+    if (connStr && connStr.trim()) {
+      let decodedStr = connStr.trim()
+      if (decodedStr.startsWith('base64:')) {
+        decodedStr = Buffer.from(decodedStr.replace('base64:', ''), 'base64').toString('utf8');
       }
+      return decodedStr
     }
   } catch (err) {
     console.error('[SYNC] Erro ao carregar connectionString do SQLite:', err.message)

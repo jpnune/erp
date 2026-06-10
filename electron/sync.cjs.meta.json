@@ -1,0 +1,26 @@
+{
+  "componentName": "sync.cjs",
+  "type": "Utility",
+  "responsibilities": [
+    "Manage background data synchronization between local SQLite and remote PostgreSQL (Supabase)",
+    "Perform connection test to remote database pooler",
+    "Handle table push and pull synchronization flows",
+    "Ensure sensitive configuration keys are decrypted using the local encryption system before connecting"
+  ],
+  "dependencies": [
+    "pg",
+    "dotenv",
+    "path",
+    "fs",
+    "./database.cjs"
+  ],
+  "securityConstraints": {
+    "requiresAuth": false,
+    "ipcSignals": [
+      "sync:agora",
+      "sync:testar",
+      "sync:status"
+    ]
+  },
+  "testSpecs": []
+}
