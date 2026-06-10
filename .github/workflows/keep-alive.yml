@@ -10,13 +10,43 @@ jobs:
   ping-db:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Ping PostgreSQL Database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "Erro: A variável DATABASE_URL não está configurada nos Secrets do GitHub."
-            exit 1
-          fi
-          # Executa uma query simples usando psql dentro de um container Docker do Postgres
-          docker run --rm postgres:alpine psql "$DATABASE_URL" -c "SELECT 1;"
+          node -e "
+            const { Client } = require('pg');
+            // Remove aspas adicionadas por engano
+            const connStr = (process.env.DATABASE_URL || '').replace(/[\"\']/g, '').trim();
+            if (!connStr) {
+              console.error('Erro: DATABASE_URL vazia ou inválida.');
+              process.exit(1);
+            }
+            const client = new Client({
+              connectionString: connStr,
+              ssl: { rejectUnauthorized: false },
+              connectionTimeoutMillis: 10000
+            });
+            client.connect()
+              .then(() => client.query('SELECT 1;'))
+              .then(() => {
+                console.log('✅ Conexão com o Supabase efetuada com sucesso!');
+                return client.end();
+              })
+              .catch(err => {
+                console.error('❌ Falha ao conectar no Supabase:', err.message);
+                process.exit(1);
+              });
+          "
