@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@/utils/api'
+import { useSync } from '@/hooks/useSync'
 import { formatarMoeda } from '@/utils/formatters'
 import type { KPIsDashboard } from '@/types'
 import {
@@ -35,6 +36,8 @@ export default function Dashboard() {
   useEffect(() => {
     loadData()
   }, [])
+
+  useSync(loadData)
 
   async function loadData() {
     setLoading(true)

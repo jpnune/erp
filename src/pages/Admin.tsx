@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { invoke } from '@/utils/api'
+import { useSync } from '@/hooks/useSync'
 import { toast } from 'react-hot-toast'
 import type { Usuario, AuditLog } from '@/types'
 import { PERFIL_LABELS, formatarDataHora } from '@/utils/formatters'
@@ -55,6 +56,16 @@ export default function Admin() {
     if (tab === 'backup') loadSyncStatus()
     if (tab === 'configs') loadConfigs()
   }, [tab])
+
+  useSync(async () => {
+    if (tab === 'usuarios') await loadUsuarios()
+    if (tab === 'audit') {
+      await loadAudit()
+      if (isAdmInicial) await loadLogs()
+    }
+    if (tab === 'backup') await loadSyncStatus()
+    if (tab === 'configs') await loadConfigs()
+  })
 
   async function loadLogs() {
     setIsLoadingLogs(true)

@@ -361,11 +361,12 @@ export default function Estoque() {
             <div className="overflow-auto max-h-[calc(100vh-340px)] text-sm">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
+                  <tr className="border-b border-border bg-bg-sidebar sticky top-0 z-10">
                     <th className="px-6 py-4 text-left text-text-secondary font-black uppercase text-[10px] tracking-widest w-12">#</th>
                     <SortHeader col="nome" label="Produto" />
                     <SortHeader col="sku" label="SKU" />
                     <SortHeader col="cor" label="Cor" />
+                    <SortHeader col="tamanho" label="Tamanho" align="center" className="w-24" />
                     <SortHeader col="categoria" label="Categoria" />
                     <th className="px-6 py-4 text-left text-text-secondary font-black uppercase text-[10px] tracking-widest border-b border-border">Cód. Barras</th>
                     <SortHeader col="estoque_atual" label="Atual" align="center" />
@@ -377,7 +378,7 @@ export default function Estoque() {
                 <tbody className="divide-y divide-border/50">
                   {grupos.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="text-center py-32 text-text-muted">
+                      <td colSpan={11} className="text-center py-32 text-text-muted">
                         <div className="flex flex-col items-center gap-4">
                            <div className="p-6 bg-white/5 rounded-full opacity-20">
                              <Warehouse size={64} />
@@ -387,7 +388,7 @@ export default function Estoque() {
                         </div>
                       </td>
                     </tr>
-                                    ) : grupos.map((g, index) => {
+                  ) : grupos.map((g, index) => {
                     const isExpanded = !!expandedGroups[g.key]
                     
                     let circleColor = 'bg-success', label = 'Bom', textClass = 'text-success border-success/30 bg-success/10'
@@ -425,13 +426,13 @@ export default function Estoque() {
                           <td className="px-6 py-4 text-left">
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-text-primary text-sm transition-colors">{p.nome}</span>
-                              {p.tamanho && (
-                                <span className="px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-lg text-[9px] text-accent uppercase font-black">Tam. {p.tamanho}</span>
-                              )}
                             </div>
                           </td>
                           <td className="px-6 py-4 text-[11px] font-mono text-text-secondary text-left">{p.sku || '—'}</td>
                           <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{p.cor || '—'}</td>
+                          <td className="px-6 py-4 text-center">
+                            <span className="px-2 py-0.5 bg-white/5 rounded-lg text-[9px] text-white/60 font-black">{p.tamanho || '—'}</span>
+                          </td>
                           <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{p.categoria || '—'}</td>
                           <td className="px-6 py-4 text-[11px] font-mono text-text-secondary text-left">{p.codigo_barras || '—'}</td>
                           <td className="px-6 py-4 text-center font-black text-sm text-accent">{p.estoque_atual}</td>
@@ -480,6 +481,9 @@ export default function Estoque() {
                           </td>
                           <td className="px-6 py-4 text-[11px] font-mono text-white/10 text-left">—</td>
                           <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{g.cor || '—'}</td>
+                          <td className="px-6 py-4 text-center">
+                            <span className="px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-lg text-[9px] text-accent uppercase font-black">Grade ({g.itens.length})</span>
+                          </td>
                           <td className="px-6 py-4 text-xs text-text-muted font-bold uppercase text-left">{g.categoria || '—'}</td>
                           <td className="px-6 py-4 text-[11px] font-mono text-white/10 text-left">—</td>
                           <td className="px-6 py-4 text-center font-black text-sm text-accent">{g.estoque_atual}</td>
@@ -500,7 +504,7 @@ export default function Estoque() {
                         {/* Painel de Grade de Tamanhos (Frase + Botões em linha) */}
                         {isExpanded && (
                           <tr className="bg-bg-sidebar/20 border-b border-border/20">
-                            <td colSpan={10} className="p-3 pl-14 animate-fade-in">
+                            <td colSpan={11} className="p-3 pl-14 animate-fade-in">
                               <div className="flex items-center flex-wrap gap-3 justify-start">
                                 <span className="text-[10px] font-black uppercase tracking-wider text-white/40 shrink-0">
                                   Tamanhos disponíveis (clique no tamanho para alterar o estoque):
@@ -556,7 +560,7 @@ export default function Estoque() {
           <div className="overflow-auto max-h-[calc(100vh-340px)] text-sm">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-border bg-bg-sidebar/80 sticky top-0 z-10">
+                <tr className="border-b border-border bg-bg-sidebar sticky top-0 z-10">
                   <th className="text-left px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Tipo</th>
                   <th className="text-left px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Produto</th>
                   <th className="text-right px-6 py-4 text-text-secondary font-black uppercase text-[10px] tracking-widest">Qtd</th>

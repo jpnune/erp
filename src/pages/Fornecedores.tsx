@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
+import { useSync } from '@/hooks/useSync'
 import { toast } from 'react-hot-toast'
 import { formatarCNPJ, formatarTelefone } from '@/utils/formatters'
 import type { Fornecedor } from '@/types'
@@ -38,6 +39,8 @@ export default function Fornecedores() {
   useEffect(() => { 
     load() 
   }, [termo])
+
+  useSync(load)
 
   async function load() {
     const res = await invoke<Fornecedor[]>('fornecedores:listar', { termo })
