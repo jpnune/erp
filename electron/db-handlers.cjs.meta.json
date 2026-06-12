@@ -1,0 +1,54 @@
+{
+  "componentName": "db-handlers.cjs",
+  "type": "Utility",
+  "responsibilities": [
+    "Expose core ERP functions for products, customers, suppliers, stock, cash registers, sales, and reports",
+    "Provide business rules validation for product attributes, stock moves, and payments",
+    "Encapsulate transational flows (like sales creation and cash adjustments) using async BEGIN/COMMIT blocks",
+    "Integrate completely with the cloud-first executarQuery database layer"
+  ],
+  "dependencies": [
+    "crypto",
+    "./database.cjs"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "produtos:listar",
+      "produtos:buscar",
+      "produtos:buscar-barras",
+      "produtos:criar",
+      "produtos:atualizar",
+      "produtos:estoque-minimo",
+      "estoque:movimentar",
+      "estoque:historico",
+      "clientes:listar",
+      "clientes:criar",
+      "clientes:atualizar",
+      "clientes:historico-compras",
+      "clientes:adicionarVale",
+      "clientes:historico-vale",
+      "fornecedores:listar",
+      "fornecedores:criar",
+      "fornecedores:atualizar",
+      "caixa:status",
+      "caixa:abrir",
+      "caixa:fechar",
+      "caixa:sangria",
+      "caixa:suprimento",
+      "caixa:resumo",
+      "vendas:criar",
+      "vendas:cancelar",
+      "vendas:hoje",
+      "vendas:buscar",
+      "vendas:relatorio",
+      "dashboard:kpis",
+      "dashboard:vendas30dias",
+      "dashboard:topProdutos",
+      "dashboard:fluxoCaixa",
+      "relatorios:estoque",
+      "audit:listar"
+    ]
+  },
+  "testSpecs": []
+}

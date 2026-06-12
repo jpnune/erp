@@ -1,0 +1,10 @@
+{
+  "componentName": "useSync",
+  "type": "Hook",
+  "responsibilities": ["Escuta o evento global 'sync-completed' e dispara recarregamento de dados nas abas de forma automática ao navegar"],
+  "dependencies": [],
+  "securityConstraints": {
+    "requiresAuth": false
+  },
+  "testSpecs": []
+}

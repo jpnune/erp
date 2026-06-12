@@ -1,0 +1,38 @@
+{
+  "componentName": "database.cjs",
+  "type": "Utility",
+  "responsibilities": [
+    "Initialize local SQLite database connections and pragmas",
+    "Maintain PostgreSQL/Supabase database connection pool (pg Pool)",
+    "Perform automatic SQLite-to-PostgreSQL syntax conversion for dynamic queries",
+    "Manage online/offline heartbeat connection state detection",
+    "Execute queries with transparent cloud-first routing and 3s connection timeout fallback to SQLite",
+    "Mirror insertions and mutations locally while executing online to guarantee data alignment",
+    "Handle user authentication, bruteforce locks, and advanced settings configs"
+  ],
+  "dependencies": [
+    "better-sqlite3",
+    "bcryptjs",
+    "crypto",
+    "path",
+    "fs",
+    "electron",
+    "pg",
+    "./db-handlers.cjs"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "auth:login",
+      "auth:verificar-bloqueio",
+      "usuarios:listar",
+      "usuarios:criar",
+      "usuarios:atualizar",
+      "usuarios:alterar-status",
+      "usuarios:redefinir-senha",
+      "usuarios:enviar-reset-senha",
+      "usuarios:deletar"
+    ]
+  },
+  "testSpecs": []
+}

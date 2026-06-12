@@ -274,6 +274,14 @@ async function sincronizarTudo() {
     await client.query('COMMIT');
     console.log('[SYNC] Transação consolidada com sucesso no Supabase.');
 
+    // Limpar as pendências de alteração offline após sincronização bem-sucedida!
+    try {
+      dbLocal.prepare('DELETE FROM offline_dirty_records').run();
+      console.log('[SYNC] Tabela de pendências offline limpa com sucesso.');
+    } catch (cleanErr) {
+      console.warn('[SYNC] Erro ao limpar pendências offline:', cleanErr.message);
+    }
+
     // 4. ATUALIZAR PROGRESSO LOCALMENTE NO SQLite (Somente após sucesso total do Commit remoto!)
     if (progressUpdates.length > 0) {
       dbLocal.transaction(() => {

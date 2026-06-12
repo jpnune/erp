@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invoke } from '@/utils/api'
+import { useSync } from '@/hooks/useSync'
 import ClienteModal from '@/components/Modals/ClienteModal'
 import { formatarTelefone, formatarMoeda, formatarDataHora } from '@/utils/formatters'
 import type { Cliente } from '@/types'
@@ -28,6 +29,8 @@ export default function Clientes() {
   useEffect(() => { 
     load() 
   }, [termo]) // Recarregar sempre que a busca mudar
+
+  useSync(load)
 
   async function load() {
     const res = await invoke<Cliente[]>('clientes:listar', { termo })

@@ -484,6 +484,14 @@ function criarTabelas() {
       criado_em TEXT DEFAULT (datetime('now','localtime')),
       FOREIGN KEY (cliente_id) REFERENCES clientes(id)
     );
+
+    CREATE TABLE IF NOT EXISTS offline_dirty_records (
+      tabela TEXT NOT NULL,
+      registro_id TEXT NOT NULL,
+      acao TEXT,
+      atualizado_em TEXT DEFAULT (datetime('now','localtime')),
+      PRIMARY KEY (tabela, registro_id)
+    );
   `)
 }
 
@@ -1011,13 +1019,238 @@ function getDb() {
   return db
 }
 
+// ─── Lógica de Banco na Nuvem (Supabase PG) com Fallback Local ──────────────────
+const { Pool } = require('pg');
+
+let pgPool = null;
+let currentDbUrl = null;
+let isCloudOnline = false;
+
+function obterPgPool() {
+  try {
+    const connStr = getConfig('supabase_database_url');
+    if (!connStr || !connStr.trim()) {
+      if (pgPool) {
+        pgPool.end().catch(() => {});
+        pgPool = null;
+      }
+      currentDbUrl = null;
+      isCloudOnline = false;
+      return null;
+    }
+
+    if (connStr !== currentDbUrl || !pgPool) {
+      if (pgPool) {
+        pgPool.end().catch(() => {});
+      }
+      currentDbUrl = connStr;
+      pgPool = new Pool({
+        connectionString: connStr,
+        ssl: { rejectUnauthorized: false },
+        connectionTimeoutMillis: 3000,
+        idleTimeoutMillis: 10000,
+        max: 5
+      });
+      
+      // Testa conexão inicial de forma assíncrona
+      pgPool.query('SELECT 1').then(() => {
+        isCloudOnline = true;
+        console.log('[DB-PG] Conexão com Supabase restabelecida (Online).');
+      }).catch(err => {
+        isCloudOnline = false;
+        console.warn('[DB-PG] Supabase offline no início:', err.message);
+      });
+    }
+    return pgPool;
+  } catch (err) {
+    isCloudOnline = false;
+    return null;
+  }
+}
+
+// Heartbeat a cada 15 segundos para manter status de conexão atualizado
+setInterval(() => {
+  const pool = obterPgPool();
+  if (!pool) {
+    isCloudOnline = false;
+    return;
+  }
+  pool.query('SELECT 1').then(() => {
+    isCloudOnline = true;
+  }).catch(() => {
+    isCloudOnline = false;
+  });
+}, 15000);
+
+function converterSqliteParaPostgres(sql) {
+  let converted = sql;
+  let index = 1;
+  converted = converted.replace(/\?/g, () => `$${index++}`);
+  
+  // Conversões de funções temporais SQLite -> PostgreSQL
+  converted = converted.replace(/datetime\('now'\s*,\s*'localtime'\)/gi, 'now()');
+  converted = converted.replace(/datetime\('now'\s*,\s*'-30 days'\)/gi, "(now() - interval '30 days')");
+  converted = converted.replace(/datetime\('now'\s*,\s*'localtime'\s*,\s*'-30 days'\)/gi, "(now() - interval '30 days')");
+  converted = converted.replace(/date\('now'\s*,\s*'localtime'\)/gi, 'CURRENT_DATE');
+  converted = converted.replace(/date\(([^)]+)\)\s*=\s*date\('now'\s*,\s*'localtime'\)/gi, 'date($1) = CURRENT_DATE');
+  converted = converted.replace(/strftime\('%Y-%m-%d %H:%M:%f'\s*,\s*'now'\s*,\s*'localtime'\)/gi, "to_char(now(), 'YYYY-MM-DD HH24:MI:SS.MS')");
+  
+  return converted;
+}
+
+function adicionarIdAoInsert(sql, id, params) {
+  const match = sql.match(/^\s*INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i);
+  if (match) {
+    const tabela = match[1];
+    const colunas = match[2];
+    const valores = match[3];
+    
+    const colunasArray = colunas.split(',').map(c => c.trim().toLowerCase());
+    if (!colunasArray.includes('id')) {
+      const novoSql = `INSERT INTO ${tabela} (id, ${colunas}) VALUES (?, ${valores})`;
+      const novosParams = [id, ...params];
+      return { sql: novoSql, params: novosParams };
+    }
+  }
+  return { sql, params };
+}
+
+async function executarQuery(sqlSqlite, params = []) {
+  // Inicializa o pool caso necessário
+  const pool = obterPgPool();
+  const isMutation = /^\s*(INSERT|UPDATE|DELETE)\s/i.test(sqlSqlite);
+
+  if (isCloudOnline && pool) {
+    try {
+      let finalSqlSqlite = sqlSqlite;
+      let finalParams = params;
+
+      // Se for inserção local e online, executamos primeiro local para gerar o ID sequencial (Node ID)
+      let localInsertResult = null;
+      if (isMutation && /^\s*INSERT\s/i.test(sqlSqlite)) {
+        localInsertResult = execQueryLocal(sqlSqlite, params);
+        if (localInsertResult && localInsertResult.lastInsertRowid) {
+          const resId = adicionarIdAoInsert(sqlSqlite, localInsertResult.lastInsertRowid, params);
+          finalSqlSqlite = resId.sql;
+          finalParams = resId.params;
+        }
+      }
+
+      const sqlPg = converterSqliteParaPostgres(finalSqlSqlite);
+      
+      // Executa no Supabase com limite de tempo de 3 segundos
+      const queryPromise = pool.query(sqlPg, finalParams);
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Timeout de comunicação com a nuvem (3s)')), 3000)
+      );
+      
+      const result = await Promise.race([queryPromise, timeoutPromise]);
+      
+      // Se for mutação que não seja INSERT (UPDATE/DELETE), aplica localmente também
+      if (isMutation && !/^\s*INSERT\s/i.test(sqlSqlite)) {
+        try {
+          execQueryLocal(sqlSqlite, params);
+        } catch (sqliteErr) {
+          console.error('[DB-LOCAL] Erro ao sincronizar mutação local:', sqliteErr.message);
+        }
+      }
+
+      if (localInsertResult) {
+        return localInsertResult; // Mantém assinatura de retorno de INSERT para melhor compatibilidade
+      }
+      return result.rows;
+    } catch (err) {
+      console.warn('[DB-PG] Falha na nuvem, aplicando fallback local:', err.message);
+      if (err.message.includes('Timeout') || err.message.includes('connection') || err.message.includes('socket')) {
+        isCloudOnline = false;
+      }
+      const localResult = execQueryLocal(sqlSqlite, params);
+      if (isMutation) {
+        registrarFlagOffline(sqlSqlite, params, localResult);
+      }
+      return localResult;
+    }
+  } else {
+    // Fallback offline direto
+    const localResult = execQueryLocal(sqlSqlite, params);
+    if (isMutation) {
+      registrarFlagOffline(sqlSqlite, params, localResult);
+    }
+    return localResult;
+  }
+}
+
+function registrarFlagOffline(sql, params, result) {
+  try {
+    const matchTabela = sql.match(/^\s*(?:INSERT\s+INTO|UPDATE\s+SET|UPDATE|DELETE\s+FROM)\s+([a-zA-Z0-9_]+)/i);
+    if (!matchTabela) return;
+    const tabela = matchTabela[1].toLowerCase();
+    
+    // Evitar registrar tabelas de sistema/logs
+    if (tabela === 'offline_dirty_records' || tabela === 'audit_log' || tabela === 'configuracoes') return;
+
+    let id = null;
+    let acao = 'update';
+
+    if (/^\s*INSERT\s/i.test(sql)) {
+      acao = 'insert';
+      id = result.lastInsertRowid || (params && params[0]);
+    } else if (/^\s*DELETE\s/i.test(sql)) {
+      acao = 'delete';
+      id = params && params[params.length - 1];
+    } else if (/^\s*UPDATE\s/i.test(sql)) {
+      acao = 'update';
+      id = params && params[params.length - 1];
+    }
+
+    if (id !== null && id !== undefined) {
+      const databaseInstance = getDb();
+      databaseInstance.prepare(`
+        INSERT OR REPLACE INTO offline_dirty_records (tabela, registro_id, acao)
+        VALUES (?, ?, ?)
+      `).run(tabela, String(id), acao);
+      console.log(`[OFFLINE-SYNC] Gravada flag offline para ${tabela} id=${id} acao=${acao}`);
+    }
+  } catch (err) {
+    console.error('[OFFLINE-SYNC] Erro ao registrar flag offline:', err.message);
+  }
+}
+
+function obterPendenciasOffline() {
+  try {
+    const databaseInstance = getDb();
+    return databaseInstance.prepare('SELECT * FROM offline_dirty_records ORDER BY atualizado_em DESC').all();
+  } catch (err) {
+    console.error('[OFFLINE-SYNC] Erro ao obter pendências:', err.message);
+    return [];
+  }
+}
+
+function execQueryLocal(sqlSqlite, params = []) {
+  const databaseInstance = getDb();
+  try {
+    const stmt = databaseInstance.prepare(sqlSqlite);
+    if (/^\s*(SELECT|PRAGMA)\s/i.test(sqlSqlite)) {
+      return stmt.all(...params);
+    } else {
+      const info = stmt.run(...params);
+      return { lastInsertRowid: info.lastInsertRowid, changes: info.changes };
+    }
+  } catch (err) {
+    console.error('[DB-LOCAL] Erro na query local:', err.message);
+    throw err;
+  }
+}
+
 module.exports = {
   getCaminhoDb, inicializar, fecharBanco, registrarAudit, getDb,
   autenticar, verificarBloqueio,
   listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario, enviarResetSenhaEmail,
-  verificarSenhaConfig, atualizarSeguranca, getConfig, redefinirSenhaConfigPadrao
+  verificarSenhaConfig, atualizarSeguranca, getConfig, redefinirSenhaConfigPadrao,
+  executarQuery, execQueryLocal, obterPendenciasOffline
 }
 
 // Carrega o restante das funções do arquivo de handlers
 const handlers = require('./db-handlers.cjs')
 Object.assign(module.exports, handlers)
+

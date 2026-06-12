@@ -550,6 +550,9 @@ function mockHandler(canal: string, dados?: any): unknown {
     case 'dev:seed-database':
       return { sucesso: true }
     
+    case 'sync:obter-pendencias':
+      return []
+    
     default:
       console.warn(`Nenhum mock definido para ${canal}`)
       return null

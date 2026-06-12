@@ -1037,3 +1037,11 @@ ipcMain.handle('sync:status', async () => {
     return { sucesso: false, erro: err.message }
   }
 })
+
+ipcMain.handle('sync:obter-pendencias', async () => {
+  try {
+    return db.obterPendenciasOffline()
+  } catch (err) {
+    return []
+  }
+})

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { invoke } from '@/utils/api'
+import { useSync } from '@/hooks/useSync'
 import { toast } from 'react-hot-toast'
 import { formatarMoeda, calcularMargem } from '@/utils/formatters'
 import type { Produto } from '@/types'
@@ -29,6 +30,7 @@ export default function Produtos() {
   const [orderDir, setOrderDir] = useState<OrderDir>('desc')
 
   useEffect(() => { loadProdutos() }, [])
+  useSync(loadProdutos)
 
   async function loadProdutos() {
     const res = await invoke<Produto[]>('produtos:listar', { ativo: 1 })

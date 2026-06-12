@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { invoke } from '@/utils/api'
+import { useSync } from '@/hooks/useSync'
 import { toast } from 'react-hot-toast'
 import type { Produto, MovEstoque } from '@/types'
 import {
@@ -40,6 +41,11 @@ export default function Estoque() {
   useEffect(() => {
     loadHistorico()
   }, [])
+
+  useSync(async () => {
+    await loadProdutos()
+    await loadHistorico()
+  })
 
   async function loadProdutos() {
     const res = await invoke<Produto[]>('produtos:listar', { termo, ativo: 1 })

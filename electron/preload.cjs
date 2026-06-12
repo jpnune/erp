@@ -84,6 +84,7 @@ const CANAIS_PERMITIDOS = [
   'sync:agora',
   'sync:testar',
   'sync:status',
+  'sync:obter-pendencias',
   'shield:get-keys'
 ]
 
