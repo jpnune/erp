@@ -1,0 +1,20 @@
+{
+  "componentName": "main.cjs",
+  "type": "Utility",
+  "responsibilities": [
+    "Iniciar o processo principal do Electron",
+    "Registrar listeners de canais IPC para o frontend",
+    "Carregar variáveis de ambiente globais do dotenv"
+  ],
+  "dependencies": [
+    "electron",
+    "dotenv",
+    "./database.cjs",
+    "./sync.cjs"
+  ],
+  "securityConstraints": {
+    "requiresAuth": false,
+    "ipcSignals": []
+  },
+  "testSpecs": []
+}

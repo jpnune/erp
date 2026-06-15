@@ -1,7 +1,11 @@
 {
   "componentName": "PDVCupomModal",
   "type": "Component",
-  "responsibilities": ["Exibicao visual do recibo de venda nao fiscal imitante de bobina termica"],
+  "responsibilities": [
+    "Exibicao visual do recibo de venda nao fiscal imitante de bobina termica",
+    "Exibir dados da loja (Nome, CNPJ, Telefone e Endereco) dinamicamente recebidos como props",
+    "Ajustar dinamicamente a largura (ex: 80mm ou 56mm) e o tamanho da fonte com base na largura da bobina configurada"
+  ],
   "dependencies": ["lucide-react", "src/utils/formatters.ts"],
   "securityConstraints": {
     "requiresAuth": true

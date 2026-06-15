@@ -1,0 +1,19 @@
+{
+  "componentName": "Cupom",
+  "type": "Component",
+  "responsibilities": [
+    "Componente para geracao e layout do cupom termico em impressoras termicas de bobina",
+    "Exibir dados da loja (Nome, CNPJ, Telefone e Endereco) dinamicamente recebidos como props no cabecalho",
+    "Ajustar dinamicamente a largura (ex: 80mm ou 56mm) e o tamanho da fonte com base na largura da bobina configurada"
+  ],
+  "dependencies": [
+    "react",
+    "src/utils/formatters.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true
+  },
+  "testSpecs": [
+    "tests/ui/suite_pdv_master.spec.cjs"
+  ]
+}

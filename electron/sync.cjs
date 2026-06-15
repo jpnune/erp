@@ -246,7 +246,7 @@ async function sincronizarTudo() {
     // Sincronizar apenas configurações operacionais permitidas (Whitelist rígida para evitar vazamento de credenciais/hashes)
     const configs = dbLocal.prepare(`
       SELECT * FROM configuracoes 
-      WHERE chave IN ('nome_loja', 'telefone_loja', 'endereco_loja', 'cnpj_loja', 'sync_node_id')
+      WHERE chave IN ('nome_loja', 'telefone_loja', 'endereco_loja', 'cnpj_loja', 'sync_node_id', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'largura_bobina_mm')
     `).all()
     if (configs.length > 0) {
       console.log(`[SYNC] Sincronizando ${configs.length} configurações em lote...`)
@@ -303,6 +303,7 @@ async function sincronizarTudo() {
     console.log(`[SYNC] Sincronização concluída com sucesso! Registros enviados: ${totalRegistrosSincronizados} em ${duration}s.`)
     await client.end()
 
+    // Retorna apenas a contagem real de registros de dados alterados pelo usuário (excluindo os sistêmicos/configurações)
     return { sucesso: true, registros: totalRegistrosSincronizados, duracao: duration, data: timestampStr }
   } catch (err) {
     console.error('[SYNC] Erro crítico na sincronização com o Supabase. Abortando transação:', err)

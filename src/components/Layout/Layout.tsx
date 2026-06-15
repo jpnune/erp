@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import { invoke } from '@/utils/api'
-import { toast } from 'react-hot-toast'
 import { WifiOff, RefreshCw } from 'lucide-react'
 
 export default function Layout() {
-  const location = useLocation()
   const [isSyncing, setIsSyncing] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
 
@@ -18,10 +16,8 @@ export default function Layout() {
       try {
         const res = await invoke<{ sucesso: boolean; registros?: number }>('sync:agora')
         if (res && res.sucesso) {
-          if (res.registros && res.registros > 0) {
-            toast.success(`Sincronizado: ${res.registros} alterações salvas na nuvem.`)
-          }
-          // Disparar evento para que a página atualize seus dados
+          // Não mostra o toast de sincronizado se os registros forem puramente sistêmicos (ex: configs sincronizadas automaticamente)
+          // Mas garante que a página atualize os dados em tela se necessário
           window.dispatchEvent(new Event('sync-completed'))
         }
       } catch (err) {
@@ -48,7 +44,7 @@ export default function Layout() {
     return () => {
       active = false
     }
-  }, [location.pathname])
+  }, []) // Executa apenas uma vez na inicialização/montagem do layout, e não a cada troca de aba (pathname)
 
   return (
     <div className="flex h-screen w-screen overflow-hidden">

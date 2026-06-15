@@ -1,7 +1,10 @@
 {
   "componentName": "PDV",
   "type": "Page",
-  "responsibilities": ["Orquestrador visual e ponto de entrada da tela de Frente de Caixa (PDV) do Lollipop"],
+  "responsibilities": [
+    "Orquestrador visual e ponto de entrada da tela de Frente de Caixa (PDV) do Lollipop",
+    "Carregar e injetar dados dinamicos da loja (Nome, Endereco, CNPJ, Telefone) no cupom nao fiscal e bobina de impressao"
+  ],
   "dependencies": [
     "src/hooks/usePDV.ts",
     "src/components/Cupom.tsx",

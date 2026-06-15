@@ -8,7 +8,8 @@
     "Manage online/offline heartbeat connection state detection",
     "Execute queries with transparent cloud-first routing and 3s connection timeout fallback to SQLite",
     "Mirror insertions and mutations locally while executing online to guarantee data alignment",
-    "Handle user authentication, bruteforce locks, and advanced settings configs"
+    "Handle user authentication, bruteforce locks, and advanced settings configs",
+    "Exige envio SMTP com sucesso antes de modificar localmente a senha de segurança de configurações"
   ],
   "dependencies": [
     "better-sqlite3",
@@ -18,6 +19,8 @@
     "fs",
     "electron",
     "pg",
+    "nodemailer",
+    "dotenv",
     "./db-handlers.cjs"
   ],
   "securityConstraints": {
@@ -31,7 +34,8 @@
       "usuarios:alterar-status",
       "usuarios:redefinir-senha",
       "usuarios:enviar-reset-senha",
-      "usuarios:deletar"
+      "usuarios:deletar",
+      "seguranca:redefinir-via-email"
     ]
   },
   "testSpecs": []

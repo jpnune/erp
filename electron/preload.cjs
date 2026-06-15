@@ -80,6 +80,7 @@ const CANAIS_PERMITIDOS = [
   'seguranca:verificar-senha-config',
   'seguranca:atualizar',
   'seguranca:obter-email',
+  'seguranca:obter-smtp',
   'seguranca:redefinir-via-email',
   'sync:agora',
   'sync:testar',

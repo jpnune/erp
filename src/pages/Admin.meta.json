@@ -7,7 +7,8 @@
       "Impede que o usuário logado ou o admin mestre se auto-bloqueiem",
       "Controla abas de Usuários, Backup & Nuvem (Sincronização), Configurações e Log de Auditoria",
       "Exige senha mestra via IPC Shield para acessar aba de configurações de segurança",
-      "Permite configurar a URL do Supabase de forma segura e interativa"
+      "Permite configurar a URL do Supabase de forma segura e interativa",
+      "Permite configurar a largura da bobina de impressão (80mm ou 56mm) dinamicamente"
     ],
     "dependencies": [
       "@/utils/api",

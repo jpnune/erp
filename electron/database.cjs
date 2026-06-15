@@ -7,6 +7,8 @@ const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 const { app } = require("electron");
+const nodemailer = require("nodemailer");
+require("dotenv").config();
 
 let db = null;
 
@@ -749,18 +751,18 @@ function criarConfigsPadrao() {
   stmt.run("backup_retencao_dias", "30");
   stmt.run("timeout_sessao_min", "30");
   stmt.run("sync_node_id", "1");
-  // Garante que as novas configurações existam com os valores padrão (Senha config simplificada para 123)
+  // Garante que as novas configurações existam com os valores padrão apenas se não existirem (Senha config simplificada para 123)
   db.prepare(
-    "INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)",
+    "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
   ).run("alert_email", "jpnune@gmail.com");
   db.prepare(
-    "INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)",
+    "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
   ).run(
     "master_password_hash",
     "$2b$12$9mBZk696u/OS/qQf2unRsO9PSaCp7ObpPz1oC5GZ0di/pxPsD8aTW",
   );
   db.prepare(
-    "INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)",
+    "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
   ).run(
     "settings_password_hash",
     "$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi",
@@ -775,10 +777,7 @@ function criarConfigsPadrao() {
   );
   db.prepare(
     "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
-  ).run(
-    "whitelist_hostname_hashes",
-    "5f87a9faeb274201c48badbe2a279c0c4c48a55ed0623b64215e57f417ffbc9b,99e6cb8fe73213e1b6b00c8f11e9d3cd01cdfb254ec4a517e908d111ff9471a3",
-  );
+  ).run("largura_bobina_mm", "56");
 }
 
 // ─── Lógicas de Sincronização e Triggers ─────────────────────────────────────
@@ -1348,7 +1347,7 @@ function redefinirSenha(id, novaSenha) {
   return { sucesso: true };
 }
 
-function enviarResetSenhaEmail(id) {
+async function enviarResetSenhaEmail(id) {
   try {
     const user = db
       .prepare("SELECT nome, email FROM usuarios WHERE id = ?")
@@ -1366,20 +1365,50 @@ function enviarResetSenhaEmail(id) {
       "UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime('now','localtime') WHERE id = ?",
     ).run(hash, id);
 
+    // Enviar e-mail real
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
+      port: parseInt(process.env.SMTP_PORT || "465"),
+      secure: true,
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"Lollipop ERP" <${process.env.SMTP_USER}>`,
+      to: user.email,
+      subject: "Recuperação de Senha - ERP Lollipop",
+      text: `Olá, ${user.nome}.\n\nSua senha de acesso ao ERP Lollipop foi redefinida.\nNova Senha: ${novaSenha}\n\nRecomendamos alterar sua senha após o primeiro acesso.`,
+      html: `
+        <div style="font-family: sans-serif; padding: 20px; color: #333;">
+          <h2 style="color: #6C5DD3;">ERP Lollipop</h2>
+          <p>Olá, <strong>${user.nome}</strong>.</p>
+          <p>Sua senha temporária de acesso ao sistema foi redefinida com sucesso.</p>
+          <div style="background-color: #f3f3f9; padding: 15px; border-radius: 8px; font-size: 18px; font-weight: bold; text-align: center; color: #4A154B; margin: 20px 0;">
+            ${novaSenha}
+          </div>
+          <p style="font-size: 12px; color: #666;">Por segurança, recomendamos que altere a sua senha no painel de administração após fazer login.</p>
+        </div>
+      `,
+    });
+
     registrarAudit({
       usuario_id: null,
       usuario_nome: "Sistema",
       acao: "RESET_SENHA_USUARIO",
       modulo: "Usuários",
-      descricao: `Senha de ${user.nome} redefinida. Alerta simulado enviado para ${user.email}`,
+      descricao: `Senha de ${user.nome} redefinida. Alerta de redefinição enviado para ${user.email}`,
     });
 
     return {
       sucesso: true,
-      mensagem: `Um e-mail de redefinição foi enviado para ${user.email}. (Simulação, a nova senha é: ${novaSenha})`,
+      mensagem: `Um e-mail com a nova senha foi enviado com sucesso para ${user.email}.`,
     };
   } catch (err) {
-    return { sucesso: false, erro: err.message };
+    console.error("[SMTP ERROR] Erro ao enviar e-mail de reset de senha:", err);
+    return { sucesso: false, erro: "Falha ao enviar e-mail. Verifique se o e-mail de SMTP é válido ou se há internet." };
   }
 }
 
@@ -1418,6 +1447,28 @@ async function verificarSenhaConfig(senha) {
     `[2. BACKEND] Recebido pedido de validação. Comparando com o banco...`,
   );
   const db = await getDb();
+  
+  // Verifica se existe expiração pendente para recuperação por e-mail
+  const expRow = db
+    .prepare("SELECT valor FROM configuracoes WHERE chave = 'settings_password_expire_at'")
+    .get();
+
+  if (expRow && expRow.valor) {
+    const expireTime = parseInt(expRow.valor, 10);
+    const nowTime = Date.now();
+    if (nowTime > expireTime) {
+      console.warn("[AVISO] Senha temporária de redefinição expirou!");
+      // Limpa a expiração e a senha para não permitir mais o uso
+      await executarQuery("DELETE FROM configuracoes WHERE chave = 'settings_password_expire_at'").catch(err => {
+        console.error("[DB] Erro ao deletar settings_password_expire_at na nuvem:", err.message);
+      });
+      await executarQuery("DELETE FROM configuracoes WHERE chave = 'settings_password_hash'").catch(err => {
+        console.error("[DB] Erro ao deletar settings_password_hash na nuvem:", err.message);
+      });
+      return false;
+    }
+  }
+
   const row = db
     .prepare(
       "SELECT valor FROM configuracoes WHERE chave = 'settings_password_hash'",
@@ -1433,38 +1484,115 @@ async function verificarSenhaConfig(senha) {
   console.log(
     `[3. BANCO] Comparação finalizada. Resultado: ${matches ? "IGUAL" : "DIFERENTE"}`,
   );
+
+  if (matches && expRow && expRow.valor) {
+    // Se logou com sucesso usando a senha temporária, apaga a senha do banco de dados local e remoto imediatamente.
+    // Isso impede que ela seja reusada e obriga o usuário a cadastrar uma senha definitiva agora na tela.
+    await executarQuery("DELETE FROM configuracoes WHERE chave = 'settings_password_hash'").catch(err => {
+      console.error("[DB] Erro ao deletar settings_password_hash na nuvem:", err.message);
+    });
+    await executarQuery("DELETE FROM configuracoes WHERE chave = 'settings_password_expire_at'").catch(err => {
+      console.error("[DB] Erro ao deletar settings_password_expire_at na nuvem:", err.message);
+    });
+  }
+
   return matches;
 }
 
-function redefinirSenhaConfigPadrao() {
+async function redefinirSenhaConfigPadrao() {
   const emailRow = getDb()
     .prepare("SELECT valor FROM configuracoes WHERE chave = 'alert_email'")
     .get();
   if (!emailRow || !emailRow.valor) {
     return {
       sucesso: false,
-      erro: "E-mail de alerta não configurado. Defina um e-mail válido em Segurança antes de gerar o reset.",
+      erro: "E-mail de recuperação não configurado. Defina um e-mail válido nas Configurações de Segurança antes de tentar recuperar.",
     };
   }
   const email = emailRow.valor;
 
-  // Redefine para a senha padrão "123"
-  getDb()
-    .prepare(
-      "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi', datetime('now','localtime'))",
-    )
-    .run();
+  // Busca dados de SMTP estritamente do banco de dados (cadastrados na interface)
+  const smtpHost = getConfig('smtp_host') || "smtp.gmail.com";
+  const smtpPort = getConfig('smtp_port') || "465";
+  const smtpUser = getConfig('smtp_user');
+  const smtpPass = getConfig('smtp_pass');
 
-  // Registra no Audit Log
-  registrarAudit({
-    usuario_id: null,
-    usuario_nome: "Sistema",
-    acao: "RECUPERACAO_SENHA_CONFIG",
-    modulo: "Segurança",
-    descricao: `Senha de configurações redefinida para o padrão. Alerta enviado para ${email}`,
-  });
+  if (!smtpUser || !smtpPass) {
+    return {
+      sucesso: false,
+      erro: "Falha na solicitação. Não foi possível processar a redefinição de senha neste momento. Por favor, contate o administrador do sistema."
+    };
+  }
 
-  return { sucesso: true, email };
+  // Gera uma senha dinâmica numérica de 6 dígitos
+  const codigoTemporario = Math.floor(100000 + Math.random() * 900000).toString();
+  const hashTemporario = bcrypt.hashSync(codigoTemporario, 12);
+
+  // Expira em 2 minutos a partir de agora (salva como string numérica do timestamp em milissegundos)
+  const expireAt = (Date.now() + 2 * 60 * 1000).toString();
+
+  // Tenta enviar o e-mail ANTES de alterar a senha localmente
+  try {
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: parseInt(smtpPort),
+      secure: parseInt(smtpPort) === 465, // porta 465 é segura (SSL), outras usam TLS
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"Lollipop ERP" <${smtpUser}>`,
+      to: email,
+      subject: "Redefinição de Senha de Segurança - ERP Lollipop",
+      text: `Olá.\n\nA senha de configurações do ERP Lollipop foi redefinida com sucesso.\n\nSua senha temporária de acesso é: ${codigoTemporario}\n\nATENÇÃO: Este código expira em 2 minutos. Altere-o assim que acessar o painel de controle.`,
+      html: `
+        <div style="font-family: sans-serif; padding: 20px; color: #333;">
+          <h2 style="color: #E25C5C;">Aviso de Segurança</h2>
+          <p>Olá.</p>
+          <p>Informamos que a senha de acesso às configurações avançadas foi redefinida temporariamente.</p>
+          <p>A sua nova senha de acesso temporária é:</p>
+          <div style="background-color: #fef1f1; border: 1px solid #f5c2c2; padding: 15px; border-radius: 8px; font-size: 24px; font-weight: bold; text-align: center; color: #c0392b; margin: 20px 0; letter-spacing: 4px;">
+            ${codigoTemporario}
+          </div>
+          <p style="font-size: 13px; color: #e74c3c; font-weight: bold;">⚠️ Atenção: Esta senha temporária expira em 2 minutos por motivos de segurança.</p>
+          <p style="font-size: 12px; color: #666; margin-top: 15px;">Se você não solicitou este procedimento, entre em contato imediatamente com o suporte de rede.</p>
+        </div>
+      `,
+    });
+
+    // Apenas se o e-mail enviou com absoluto sucesso, alteramos o banco local com a senha e a validade de 2 minutos:
+    const database = getDb();
+    database.transaction(() => {
+      database.prepare(
+        "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_hash', ?, datetime('now','localtime'))",
+      ).run(hashTemporario);
+
+      database.prepare(
+        "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_expire_at', ?, datetime('now','localtime'))",
+      ).run(expireAt);
+    })();
+
+    // Registra no Audit Log
+    registrarAudit({
+      usuario_id: null,
+      usuario_nome: "Sistema",
+      acao: "RECUPERACAO_SENHA_CONFIG",
+      modulo: "Segurança",
+      descricao: `Senha de configurações temporária de 6 dígitos redefinida. Alerta de validade de 2 min enviado com sucesso por e-mail para ${email}`,
+    });
+
+    return { sucesso: true, email };
+
+  } catch (err) {
+    console.error("[SMTP ERROR] Falha crítica ao enviar e-mail de alerta de segurança:", err);
+    return {
+      sucesso: false,
+      erro: "Falha ao enviar e-mail de redefinição. A redefinição de senha foi abortada e nenhuma alteração foi realizada. Contate o suporte técnico."
+    };
+  }
 }
 
 const ALGORITHM = "aes-256-cbc";
@@ -1473,6 +1601,19 @@ const ENCRYPTION_KEY = crypto.scryptSync(
   "salt_lollipop",
   32,
 );
+
+function encrypt(text) {
+  if (!text) return text;
+  try {
+    const iv = crypto.randomBytes(16);
+    const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    let encrypted = cipher.update(text, "utf8", "hex");
+    encrypted += cipher.final("hex");
+    return iv.toString("hex") + ":" + encrypted;
+  } catch (err) {
+    return text;
+  }
+}
 
 function decrypt(text) {
   if (!text) return text;
@@ -1495,7 +1636,7 @@ function getConfig(chave) {
     .prepare("SELECT valor FROM configuracoes WHERE chave = ?")
     .get(chave);
   if (row) {
-    if (chave === "supabase_database_url" && row.valor) {
+    if ((chave === "supabase_database_url" || chave === "smtp_pass") && row.valor) {
       return decrypt(row.valor);
     }
     return row.valor;
@@ -1503,14 +1644,61 @@ function getConfig(chave) {
   return null;
 }
 
+async function setConfig(chave, valor) {
+  let valorFinal = valor;
+  if (chave === "supabase_database_url" || chave === "smtp_pass") {
+    valorFinal = encrypt(valor);
+  }
+  await executarQuery(
+    "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))",
+    [chave, valorFinal]
+  );
+  return { sucesso: true };
+}
+
+async function getAllConfigs() {
+  const rows = await executarQuery("SELECT chave, valor FROM configuracoes");
+  const configs = {};
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (row.chave === "supabase_database_url" || row.chave === "smtp_pass") {
+        configs[row.chave] = decrypt(row.valor);
+      } else {
+        configs[row.chave] = row.valor;
+      }
+    }
+  }
+  return configs;
+}
+
 function atualizarSeguranca({ email, novaSenhaMestra, novaSenhaConfig }) {
   try {
     if (email) {
-      getDb()
-        .prepare(
+      const db = getDb();
+      db.transaction(() => {
+        db.prepare(
           "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))",
-        )
-        .run("alert_email", email);
+        ).run("alert_email", email);
+
+        // Copia automaticamente o email para o smtp_user
+        db.prepare(
+          "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('smtp_user', ?, datetime('now','localtime'))",
+        ).run(email);
+
+        // Autodetecta o SMTP Host com base no domínio do e-mail
+        let host = "smtp.gmail.com";
+        if (email.endsWith("@outlook.com") || email.endsWith("@hotmail.com")) {
+          host = "smtp.office365.com";
+        }
+        db.prepare(
+          "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('smtp_host', ?, datetime('now','localtime'))",
+        ).run(host);
+
+        // Garante a porta padrão 465
+        db.prepare(
+          "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('smtp_port', '465', datetime('now','localtime'))",
+        ).run();
+      })();
     }
     if (novaSenhaMestra) {
       const hash = bcrypt.hashSync(novaSenhaMestra, 12);
@@ -1849,6 +2037,8 @@ module.exports = {
   verificarSenhaConfig,
   atualizarSeguranca,
   getConfig,
+  setConfig,
+  getAllConfigs,
   redefinirSenhaConfigPadrao,
   executarQuery,
   execQueryLocal,

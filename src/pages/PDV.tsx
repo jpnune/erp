@@ -1,6 +1,7 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { usePDV } from '@/hooks/usePDV'
 import { Cupom } from '@/components/Cupom'
+import { invoke } from '@/utils/api'
 
 // Subcomponentes isolados do PDV
 import PDVOpenCaixa from '@/components/PDV/PDVOpenCaixa'
@@ -15,12 +16,38 @@ import PDVSangriaModal from '@/components/Modals/PDVSangriaModal'
 export default function PDV() {
   const pdv = usePDV()
   const cupomRef = useRef<HTMLDivElement>(null)
+  const [configsLoja, setConfigsLoja] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '', largura_bobina_mm: '56' })
+
+  useEffect(() => {
+    async function loadConfigs() {
+      try {
+        const todos = await invoke<Record<string, string>>('config:todos')
+        if (todos) {
+          setConfigsLoja({
+            nome_loja: todos.nome_loja || 'ERP Lollipop',
+            endereco_loja: todos.endereco_loja || 'Rua das Flores, 123',
+            telefone_loja: todos.telefone_loja || '(00) 0000-0000',
+            cnpj_loja: todos.cnpj_loja || '00.000.000/0001-00',
+            largura_bobina_mm: todos.largura_bobina_mm || '56'
+          })
+        }
+      } catch (err) {
+        console.error('Erro ao carregar configuracoes da loja no PDV:', err)
+      }
+    }
+    loadConfigs()
+  }, [])
 
   useEffect(() => { 
     if (pdv.vendaParaImprimir) {
       setTimeout(async () => {
         if (cupomRef.current) {
           const html = cupomRef.current.innerHTML
+          const is56 = configsLoja.largura_bobina_mm === '56'
+          const widthVal = is56 ? '210px' : '300px'
+          const fontSizeVal = is56 ? '10px' : '12px'
+          const fontSizeHeaderVal = is56 ? '12px' : '14px'
+
           const fullHtml = `
             <!DOCTYPE html>
             <html>
@@ -29,9 +56,9 @@ export default function PDV() {
                 <style>
                   body {
                     margin: 0;
-                    padding: 10px;
+                    padding: 8px;
                     font-family: monospace;
-                    font-size: 12px;
+                    font-size: ${fontSizeVal};
                     background: white;
                     color: black;
                   }
@@ -39,7 +66,7 @@ export default function PDV() {
                     size: auto;
                     margin: 0mm;
                   }
-                  .w-\\[300px\\] { width: 300px; }
+                  .w-\\[300px\\] { width: ${widthVal}; }
                   .text-center { text-align: center; }
                   .mb-4 { margin-bottom: 16px; }
                   .mb-2 { margin-bottom: 8px; }
@@ -55,9 +82,9 @@ export default function PDV() {
                   .space-y-1 > * + * { margin-top: 4px; }
                   .space-y-0\\.5 > * + * { margin-top: 2px; }
                   .pl-2 { padding-left: 8px; }
-                  .text-\\[14px\\] { font-size: 14px; }
-                  .text-\\[11px\\] { font-size: 11px; }
-                  .text-\\[10px\\] { font-size: 10px; }
+                  .text-\\[14px\\] { font-size: ${fontSizeHeaderVal}; }
+                  .text-\\[11px\\] { font-size: ${fontSizeVal}; }
+                  .text-\\[10px\\] { font-size: ${fontSizeVal}; }
                   .text-gray-500 { color: #6b7280; }
                   .text-gray-700 { color: #374151; }
                 </style>
@@ -194,11 +221,24 @@ export default function PDV() {
         vendaVisualizar={pdv.vendaVisualizar}
         setVendaVisualizar={pdv.setVendaVisualizar}
         setVendaParaImprimir={pdv.setVendaParaImprimir}
+        nomeLoja={configsLoja.nome_loja}
+        enderecoLoja={configsLoja.endereco_loja}
+        cnpjLoja={configsLoja.cnpj_loja}
+        telefoneLoja={configsLoja.telefone_loja}
+        larguraBobina={parseInt(configsLoja.largura_bobina_mm || '80')}
       />
 
       {/* Componente Oculto para Impressão Física */}
       <div style={{ position: 'absolute', top: '-9999px', left: '-9999px' }}>
-        <Cupom ref={cupomRef} venda={pdv.vendaParaImprimir} />
+        <Cupom 
+          ref={cupomRef} 
+          venda={pdv.vendaParaImprimir} 
+          nomeLoja={configsLoja.nome_loja}
+          enderecoLoja={configsLoja.endereco_loja}
+          cnpjLoja={configsLoja.cnpj_loja}
+          telefoneLoja={configsLoja.telefone_loja}
+          larguraBobina={parseInt(configsLoja.largura_bobina_mm || '80')}
+        />
       </div>
     </div>
   )

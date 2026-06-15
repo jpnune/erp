@@ -5,6 +5,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const logger = require('./logger.cjs')
+require('dotenv').config()
 const { exec } = require('child_process')
 const { autoUpdater } = require('electron-updater')
 
@@ -888,6 +889,15 @@ ipcMain.handle('seguranca:atualizar', async (_, dados) => {
 
 ipcMain.handle('seguranca:obter-email', async () => {
   return db.getConfig('alert_email')
+})
+
+ipcMain.handle('seguranca:obter-smtp', async () => {
+  return {
+    smtpHost: db.getConfig('smtp_host') || '',
+    smtpPort: db.getConfig('smtp_port') || '',
+    smtpUser: db.getConfig('smtp_user') || '',
+    hasSmtpPass: !!db.getConfig('smtp_pass')
+  }
 })
 
 ipcMain.handle('seguranca:redefinir-via-email', async () => {

@@ -6,14 +6,33 @@ interface PDVCupomModalProps {
   vendaVisualizar: Venda | null
   setVendaVisualizar: (v: Venda | null) => void
   setVendaParaImprimir: (v: Venda | null) => void
+  nomeLoja?: string
+  enderecoLoja?: string
+  cnpjLoja?: string
+  telefoneLoja?: string
+  larguraBobina?: number
 }
 
 export default function PDVCupomModal({
   vendaVisualizar,
   setVendaVisualizar,
-  setVendaParaImprimir
+  setVendaParaImprimir,
+  nomeLoja = 'ERP Lollipop',
+  enderecoLoja = 'Rua das Flores, 123',
+  cnpjLoja = '00.000.000/0001-00',
+  telefoneLoja = '(00) 0000-0000',
+  larguraBobina = 56
 }: PDVCupomModalProps) {
   if (!vendaVisualizar) return null
+
+  // Formata CNPJ se vier apenas numeros
+  const cnpjFormatado = cnpjLoja.replace(/\D/g, '').length === 14
+    ? cnpjLoja.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")
+    : cnpjLoja;
+
+  const is56 = larguraBobina === 56;
+  const widthClass = is56 ? 'max-w-[210px]' : 'max-w-[300px]';
+  const fontSizeClass = is56 ? 'text-[9.5px]' : 'text-[11px]';
 
   return (
     <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -32,12 +51,14 @@ export default function PDVCupomModal({
         </div>
 
         {/* Bobina de Papel Térmico */}
-        <div className="bg-[#FCFAF2] text-stone-900 border-l border-r border-stone-200 shadow-inner p-5 max-h-[55vh] overflow-y-auto mx-auto w-full rounded-sm font-mono text-[11px] leading-relaxed relative select-none">
+        <div className={`bg-[#FCFAF2] text-stone-900 border-l border-r border-stone-200 shadow-inner p-5 max-h-[55vh] overflow-y-auto mx-auto w-full rounded-sm font-mono ${fontSizeClass} ${widthClass} leading-relaxed relative select-none`}>
           <div className="text-center font-bold text-sm tracking-tight border-b border-dashed border-stone-400 pb-2 mb-2 uppercase text-black">
-            ERP Lollipop
+            {nomeLoja}
           </div>
           <div className="text-center text-[10px] text-stone-600 mb-2 leading-tight">
-            Rua das Flores, 123<br /> CNPJ: 00.000.000/0001-00
+            {enderecoLoja}<br />
+            {telefoneLoja && `Tel: ${telefoneLoja}`}
+            {cnpjFormatado && <><br />CNPJ: {cnpjFormatado}</>}
           </div>
           
           <div className="border-b border-dashed border-stone-400 pb-2 mb-2 text-[10px] text-stone-800">

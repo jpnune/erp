@@ -1,0 +1,20 @@
+{
+  "componentName": "Layout",
+  "type": "Component",
+  "responsibilities": [
+    "Renderizar a estrutura principal com barra lateral e contêiner principal",
+    "Garantir a sincronização inicial ao carregar o aplicativo"
+  ],
+  "dependencies": [
+    "src/components/Layout/Sidebar.tsx",
+    "src/utils/api.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": true,
+    "ipcSignals": [
+      "sync:agora",
+      "sync:obter-pendencias"
+    ]
+  },
+  "testSpecs": []
+}

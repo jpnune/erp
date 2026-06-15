@@ -7,13 +7,23 @@ interface CupomProps {
   nomeLoja?: string
   enderecoLoja?: string
   telefoneLoja?: string
+  cnpjLoja?: string
+  larguraBobina?: number
 }
 
-export const Cupom = forwardRef<HTMLDivElement, CupomProps>(({ venda, nomeLoja = 'ERP Lollipop', enderecoLoja = 'Rua das Flores, 123', telefoneLoja = '(00) 0000-0000' }, ref) => {
+export const Cupom = forwardRef<HTMLDivElement, CupomProps>(({ venda, nomeLoja = 'ERP Lollipop', enderecoLoja = 'Rua das Flores, 123', telefoneLoja = '(00) 0000-0000', cnpjLoja = '', larguraBobina = 56 }, ref) => {
   if (!venda) return null
 
+  const cnpjFormatado = cnpjLoja && cnpjLoja.replace(/\D/g, '').length === 14
+    ? cnpjLoja.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")
+    : cnpjLoja;
+
+  const is56 = larguraBobina === 56;
+  const widthVal = is56 ? '210px' : '300px';
+  const fontSizeVal = is56 ? '10px' : '12px';
+
   return (
-    <div ref={ref} className="bg-white text-black p-4 text-[12px] font-mono w-[300px]">
+    <div ref={ref} style={{ width: widthVal, fontSize: fontSizeVal }} className="bg-white text-black p-4 font-mono">
       <style>{`
         @page {
           size: auto;
@@ -31,7 +41,8 @@ export const Cupom = forwardRef<HTMLDivElement, CupomProps>(({ venda, nomeLoja =
       <div className="text-center mb-4">
         <h2 className="font-bold text-[14px] uppercase">{nomeLoja}</h2>
         <p>{enderecoLoja}</p>
-        <p>{telefoneLoja}</p>
+        {telefoneLoja && <p>{telefoneLoja}</p>}
+        {cnpjFormatado && <p>CNPJ: {cnpjFormatado}</p>}
         <p>----------------------------------------</p>
         <p className="font-bold mt-2">CUPOM NÃO FISCAL</p>
         <p>----------------------------------------</p>

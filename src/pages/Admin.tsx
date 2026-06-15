@@ -29,13 +29,22 @@ export default function Admin() {
   const [showForm, setShowForm] = useState(false)
   const [editingUserId, setEditingUserId] = useState<number | null>(null)
   const [form, setForm] = useState({ nome: '', cpf: '', login: '', senha: '', email: '', perfil: 'vendedor', senha_offline: '', liberado_offline: 0 })
-  const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '', sync_node_id: '1' })
+  const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '', sync_node_id: '1', largura_bobina_mm: '56' })
   
   // Estados de Segurança
   const [showSecurityPrompt, setShowSecurityPrompt] = useState(false)
   const [securityPassword, setSecurityPassword] = useState('')
   const [isSecurityValidated, setIsSecurityValidated] = useState(false)
-  const [securityConfigs, setSecurityConfigs] = useState({ alert_email: '', novaSenhaMestra: '', novaSenhaConfig: '' })
+  const [securityConfigs, setSecurityConfigs] = useState({
+    alert_email: '',
+    novaSenhaMestra: '',
+    novaSenhaConfig: '',
+    smtpHost: '',
+    smtpPort: '',
+    smtpUser: '',
+    smtpPass: '',
+    hasSmtpPass: false
+  })
 
   // Estados do Supabase Sync
   const [syncStatus, setSyncStatus] = useState<{ success: string; error: string }>({ success: '', error: '' })
@@ -89,7 +98,16 @@ export default function Admin() {
   
   async function loadSecurityEmail() {
     const email = await invoke<string>('seguranca:obter-email')
-    setSecurityConfigs(p => ({ ...p, alert_email: email || '' }))
+    const smtp = await invoke<{ smtpHost: string; smtpPort: string; smtpUser: string; hasSmtpPass: boolean }>('seguranca:obter-smtp')
+    setSecurityConfigs(p => ({
+      ...p,
+      alert_email: email || '',
+      smtpHost: smtp?.smtpHost || '',
+      smtpPort: smtp?.smtpPort || '',
+      smtpUser: smtp?.smtpUser || '',
+      hasSmtpPass: smtp?.hasSmtpPass || false,
+      smtpPass: ''
+    }))
   }
 
   async function loadSyncStatus() {
@@ -125,7 +143,8 @@ export default function Admin() {
         endereco_loja: todos.endereco_loja || '',
         telefone_loja: todos.telefone_loja || '',
         cnpj_loja: todos.cnpj_loja || '',
-        sync_node_id: todos.sync_node_id || '1'
+        sync_node_id: todos.sync_node_id || '1',
+        largura_bobina_mm: todos.largura_bobina_mm || '56'
       })
     }
     await loadSecurityEmail()
@@ -207,7 +226,7 @@ export default function Admin() {
       if (res.sucesso) {
         await loadSecurityEmail()
         setTimeout(() => {
-          toast.success(`Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${mascararEmail(res.email)}\n\n(Simulação offline: a senha foi redefinida.)`)
+          toast.success(`Sucesso!\n\nAs instruções de redefinição foram enviadas para o e-mail cadastrado:\n👉 ${mascararEmail(res.email)}`)
           document.getElementById('input-admin-senha-seguranca')?.focus()
         }, 10)
       } else {
@@ -240,6 +259,7 @@ export default function Admin() {
     await invoke('config:set', { chave: 'telefone_loja', valor: configs.telefone_loja })
     await invoke('config:set', { chave: 'cnpj_loja', valor: configs.cnpj_loja })
     await invoke('config:set', { chave: 'sync_node_id', valor: configs.sync_node_id.toString() })
+    await invoke('config:set', { chave: 'largura_bobina_mm', valor: configs.largura_bobina_mm })
     toast.success('Configurações salvas!')
   }
 
@@ -373,9 +393,14 @@ export default function Admin() {
             key={t.id} 
             id={`tab-admin-${t.id}`}
             onClick={() => {
-              if (t.id === 'configs' && !isSecurityValidated) {
-                setShowSecurityPrompt(true)
+              if (t.id === 'configs') {
+                if (!isSecurityValidated) {
+                  setShowSecurityPrompt(true)
+                } else {
+                  setTab('configs')
+                }
               } else {
+                setIsSecurityValidated(false)
                 setTab(t.id)
               }
             }} 
@@ -612,6 +637,14 @@ export default function Admin() {
                 <input type="number" min="1" max="99" value={configs.sync_node_id} onChange={e => setConfigs({ ...configs, sync_node_id: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-accent/30 focus:border-accent rounded-lg text-text-primary font-bold" />
                 <p className="text-xs text-text-muted mt-1">Ex: 1 para a loja principal, 2 para suporte. Define o prefixo dos IDs (Ex: 10.000.000) para evitar conflitos na nuvem. Reinicie o sistema após alterar.</p>
               </div>
+              <div className="pt-2 border-t border-border mt-2">
+                <label className="block text-sm font-bold text-accent-light mb-1">Largura da Bobina de Impressão *</label>
+                <select value={configs.largura_bobina_mm} onChange={e => setConfigs({ ...configs, largura_bobina_mm: e.target.value })} className="w-full h-10 px-3 bg-bg-input border border-accent/30 focus:border-accent rounded-lg text-text-primary font-bold">
+                  <option value="80">80mm (Padrão)</option>
+                  <option value="56">56mm (Compacta)</option>
+                </select>
+                <p className="text-xs text-text-muted mt-1">Define o layout e tamanho de fonte dos cupons de venda exibidos e impressos no PDV.</p>
+              </div>
             </div>
             <button onClick={salvarConfigs} className="w-full h-11 bg-success hover:bg-success/80 text-[#1B5E20] rounded-lg font-medium transition-colors">Salvar Configurações</button>
           </div>
@@ -631,7 +664,8 @@ export default function Admin() {
                   placeholder="exemplo@gmail.com"
                 />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+              <div className="pt-4 border-t border-border/30 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-secondary mb-1">Nova Senha Mestra (Bypass)</label>
                   <input 
@@ -654,7 +688,7 @@ export default function Admin() {
                 </div>
               </div>
             </div>
-            <button onClick={salvarSeguranca} className="w-full h-11 bg-accent/20 hover:bg-accent/30 text-accent-light border border-accent/30 rounded-lg font-medium transition-colors">
+            <button onClick={salvarSeguranca} className="w-full h-11 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-lg font-bold transition-all shadow-lg shadow-accent/20 mt-4">
               Atualizar Credenciais de Segurança
             </button>
           </div>
