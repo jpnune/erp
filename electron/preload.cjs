@@ -85,7 +85,8 @@ const CANAIS_PERMITIDOS = [
   'sync:testar',
   'sync:status',
   'sync:obter-pendencias',
-  'shield:get-keys'
+  'shield:get-keys',
+  'imprimir:cupom'
 ]
 
 let keysRetrieved = false

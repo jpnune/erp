@@ -37,7 +37,12 @@ export const useAuthStore = create<AuthState>()(
           const result = await invoke<LoginResponse>('auth:login', { login, senha })
           if (result.sucesso && result.usuario) {
             logger.info('AuthStore', 'Login bem sucedido', result.usuario)
-            set({ usuario: result.usuario, isAuthenticated: true, loading: false, erro: null })
+            // Certifica de marcar a propriedade offline no usuário se ela estiver presente na resposta ou no usuário
+            const usuarioObj = {
+              ...result.usuario,
+              offline: result.usuario.offline ?? false
+            }
+            set({ usuario: usuarioObj, isAuthenticated: true, loading: false, erro: null })
             return true
           } else {
             logger.error('AuthStore', `Falha no login: ${result.erro}`)

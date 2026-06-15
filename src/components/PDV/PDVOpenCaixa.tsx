@@ -25,8 +25,17 @@ export default function PDVOpenCaixa({ fundoTroco, setFundoTroco, abrirCaixa }: 
             type="text" 
             value={fundoTroco} 
             onChange={e => {
-              const val = e.target.value.replace(/[^0-9.,]/g, '')
-              setFundoTroco(val)
+              const cleanVal = e.target.value.replace(/\D/g, '')
+              if (!cleanVal) {
+                setFundoTroco('')
+                return
+              }
+              const cents = parseInt(cleanVal, 10)
+              const formatted = (cents / 100).toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              })
+              setFundoTroco(formatted)
             }} 
             onFocus={e => e.target.select()}
             autoFocus

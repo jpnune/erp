@@ -50,5 +50,7 @@
       "audit:listar"
     ]
   },
-  "testSpecs": []
+  "testSpecs": [
+    "tests/ui/suite_pdv.spec.cjs"
+  ]
 }

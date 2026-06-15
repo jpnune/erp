@@ -54,6 +54,23 @@ async function gerarAssinaturaHMAC(keyStr: string, message: string): Promise<str
     .join('');
 }
 
+function sanitizarDados(obj: any): any {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    return obj.map(item => sanitizarDados(item));
+  }
+  const clone = { ...obj };
+  const sensitiveKeys = ['senha', 'senha_hash', 'novasenha', 'novasenhamestra', 'novasenhaconfig', 'senhaconfig', 'password'];
+  for (const key of Object.keys(clone)) {
+    if (sensitiveKeys.includes(key.toLowerCase())) {
+      clone[key] = '[REDACTED]';
+    } else if (typeof clone[key] === 'object' && clone[key] !== null) {
+      clone[key] = sanitizarDados(clone[key]);
+    }
+  }
+  return clone;
+}
+
 // Verifica se está rodando dentro do Electron (avaliado a cada chamada)
 function checkIsElectron(): boolean {
   return typeof window !== 'undefined' && 
@@ -64,7 +81,7 @@ function checkIsElectron(): boolean {
 export async function invoke<T = unknown>(canal: string, dados?: any): Promise<T> {
   const isElectron = checkIsElectron()
   
-  logger.info('IPC', `Chamando: ${canal} | Electron: ${isElectron}`, dados)
+  logger.info('IPC', `Chamando: ${canal} | Electron: ${isElectron}`, sanitizarDados(dados))
   
   if (isElectron && !FORCE_TEST_MODE) {
     try {
@@ -95,10 +112,10 @@ export async function invoke<T = unknown>(canal: string, dados?: any): Promise<T
   }
   
   // Mock para desenvolvimento no navegador sem Electron
-  logger.warn('IPC', `Mock Mode ativo: ${canal}`, dados)
+  logger.warn('IPC', `Mock Mode ativo: ${canal}`, sanitizarDados(dados))
   await new Promise(r => setTimeout(r, 100))
   const res = mockHandler(canal, dados)
-  logger.info('IPC', `Mock Resposta: ${canal}`, res)
+  logger.info('IPC', `Mock Resposta: ${canal}`, sanitizarDados(res))
   return res as T
 }
 

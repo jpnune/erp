@@ -24,7 +24,7 @@ export function usePDVTransactions(
   const [authCallback, setAuthCallback] = useState<(() => void) | null>(null)
 
   async function abrirCaixa() {
-    const valor = parseFloat(fundoTroco.replace(',', '.')) || 0
+    const valor = parseFloat(fundoTroco.replace(/\./g, '').replace(',', '.')) || 0
     const res = await invoke<{ sucesso: boolean; erro?: string }>('caixa:abrir', { fundoTroco: valor, operadorId: usuario?.id })
     if (res.sucesso) {
       setFundoTroco('')
@@ -36,7 +36,7 @@ export function usePDVTransactions(
 
   async function executarAcaoCaixa() {
     if (!caixa || !menuCaixaAcao) return
-    const valor = parseFloat(acaoValor.replace(',', '.')) || 0
+    const valor = parseFloat(acaoValor.replace(/\./g, '').replace(',', '.')) || 0
 
     if (menuCaixaAcao === 'sangria' || menuCaixaAcao === 'suprimento') {
       if (valor <= 0 || !acaoMotivo.trim()) return toast.error('Informe valor e motivo')

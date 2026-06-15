@@ -119,21 +119,23 @@ export default function PDVMenuCaixaModal({
                     type="text" 
                     value={acaoValor} 
                     onChange={e => {
-                      let val = e.target.value.replace(/[^0-9.,]/g, '')
+                      const cleanVal = e.target.value.replace(/\D/g, '')
+                      if (!cleanVal) {
+                        setAcaoValor('')
+                        return
+                      }
                       const subtotal = usePDVStore.getState().carrinho.reduce((a, b) => a + b.subtotal, 0)
-                      let numVal = parseFloat(val.replace(',', '.')) || 0
+                      const cents = parseInt(cleanVal, 10)
+                      let numVal = cents / 100
                       if (numVal > subtotal) {
                         numVal = subtotal
-                        val = numVal.toFixed(2).replace('.', ',')
                       }
-                      setAcaoValor(val)
+                      const formatted = numVal.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })
+                      setAcaoValor(formatted)
                     }} 
-                    onBlur={() => {
-                      if (acaoValor) {
-                        const num = parseFloat(acaoValor.replace(',', '.'))
-                        if (!isNaN(num)) setAcaoValor(num.toFixed(2).replace('.', ','))
-                      }
-                    }}
                     placeholder="0,00"
                     className="w-full h-14 pl-12 pr-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-success outline-none transition-colors" 
                   />
@@ -190,13 +192,19 @@ export default function PDVMenuCaixaModal({
                   id="input-valor-contado"
                   type="text" 
                   value={acaoValor} 
-                  onChange={e => setAcaoValor(e.target.value.replace(/[^0-9.,]/g, ''))} 
-                  onBlur={() => {
-                    if (acaoValor) {
-                      const num = parseFloat(acaoValor.replace(',', '.'))
-                      if (!isNaN(num)) setAcaoValor(num.toFixed(2).replace('.', ','))
+                  onChange={e => {
+                    const cleanVal = e.target.value.replace(/\D/g, '')
+                    if (!cleanVal) {
+                      setAcaoValor('')
+                      return
                     }
-                  }}
+                    const cents = parseInt(cleanVal, 10)
+                    const formatted = (cents / 100).toLocaleString('pt-BR', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    })
+                    setAcaoValor(formatted)
+                  }} 
                   placeholder="0,00"
                   className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-xl font-bold focus:border-accent outline-none" 
                 />

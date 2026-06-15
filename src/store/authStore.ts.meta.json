@@ -1,0 +1,19 @@
+{
+  "componentName": "authStore",
+  "type": "Store",
+  "responsibilities": [
+    "Gerenciar o estado global de autenticação do usuário (Zustand)",
+    "Propagar propriedades do usuário como login, token e modo offline de conexão"
+  ],
+  "dependencies": [
+    "src/utils/api.ts",
+    "src/utils/logger.ts"
+  ],
+  "securityConstraints": {
+    "requiresAuth": false,
+    "ipcSignals": [
+      "auth:login"
+    ]
+  },
+  "testSpecs": []
+}

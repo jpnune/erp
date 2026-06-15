@@ -1,5 +1,4 @@
 import { useRef, useEffect } from 'react'
-import { useReactToPrint } from 'react-to-print'
 import { usePDV } from '@/hooks/usePDV'
 import { Cupom } from '@/components/Cupom'
 
@@ -17,16 +16,66 @@ export default function PDV() {
   const pdv = usePDV()
   const cupomRef = useRef<HTMLDivElement>(null)
 
-  // Suporte à Impressão Física do Cupom Não Fiscal
-  const handlePrint = useReactToPrint({
-    contentRef: cupomRef,
-    documentTitle: 'Cupom',
-    onAfterPrint: () => pdv.setVendaParaImprimir(null)
-  })
-
   useEffect(() => { 
     if (pdv.vendaParaImprimir) {
-      handlePrint()
+      setTimeout(async () => {
+        if (cupomRef.current) {
+          const html = cupomRef.current.innerHTML
+          const fullHtml = `
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <meta charset="utf-8">
+                <style>
+                  body {
+                    margin: 0;
+                    padding: 10px;
+                    font-family: monospace;
+                    font-size: 12px;
+                    background: white;
+                    color: black;
+                  }
+                  @page {
+                    size: auto;
+                    margin: 0mm;
+                  }
+                  .w-\\[300px\\] { width: 300px; }
+                  .text-center { text-align: center; }
+                  .mb-4 { margin-bottom: 16px; }
+                  .mb-2 { margin-bottom: 8px; }
+                  .mb-1 { margin-bottom: 4px; }
+                  .mt-2 { margin-top: 8px; }
+                  .mt-4 { margin-top: 16px; }
+                  .mt-6 { margin-top: 24px; }
+                  .font-bold { font-weight: bold; }
+                  .uppercase { text-transform: uppercase; }
+                  .flex { display: flex; }
+                  .justify-between { justify-content: space-between; }
+                  .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                  .space-y-1 > * + * { margin-top: 4px; }
+                  .space-y-0\\.5 > * + * { margin-top: 2px; }
+                  .pl-2 { padding-left: 8px; }
+                  .text-\\[14px\\] { font-size: 14px; }
+                  .text-\\[11px\\] { font-size: 11px; }
+                  .text-\\[10px\\] { font-size: 10px; }
+                  .text-gray-500 { color: #6b7280; }
+                  .text-gray-700 { color: #374151; }
+                </style>
+              </head>
+              <body>
+                ${html}
+              </body>
+            </html>
+          `
+          try {
+            await window.electronAPI.invoke('imprimir:cupom', { html: fullHtml })
+          } catch (err) {
+            console.error('Erro ao chamar canal de impressao:', err)
+          } finally {
+            pdv.setVendaParaImprimir(null)
+          }
+        }
+      }, 100)
     }
   }, [pdv.vendaParaImprimir])
 

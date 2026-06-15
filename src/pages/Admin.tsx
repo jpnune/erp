@@ -28,7 +28,7 @@ export default function Admin() {
   const [auditLog, setAuditLog] = useState<AuditLog[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingUserId, setEditingUserId] = useState<number | null>(null)
-  const [form, setForm] = useState({ nome: '', cpf: '', login: '', senha: '', email: '', perfil: 'vendedor' })
+  const [form, setForm] = useState({ nome: '', cpf: '', login: '', senha: '', email: '', perfil: 'vendedor', senha_offline: '', liberado_offline: 0 })
   const [configs, setConfigs] = useState({ nome_loja: '', endereco_loja: '', telefone_loja: '', cnpj_loja: '', sync_node_id: '1' })
   
   // Estados de Segurança
@@ -265,7 +265,7 @@ export default function Admin() {
 
     let res: any;
     if (editingUserId) {
-      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, cpf: form.cpf, login: loginFinal, email: form.email, senha: form.senha, perfil: form.perfil } })
+      res = await invoke('usuarios:atualizar', { id: editingUserId, dados: { nome: form.nome, cpf: form.cpf, login: loginFinal, email: form.email, senha: form.senha, perfil: form.perfil, senha_offline: form.senha_offline, liberado_offline: form.liberado_offline } })
     } else {
       res = await invoke('usuarios:criar', { ...form, login: loginFinal })
     }
@@ -346,6 +346,23 @@ export default function Admin() {
     ] : [])
   ]
 
+  if (usuarioLogado?.offline) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-6 bg-bg-card border border-border rounded-2xl max-w-xl mx-auto space-y-4">
+        <div className="w-16 h-16 bg-danger/10 rounded-full flex items-center justify-center text-danger">
+          <Lock size={32} />
+        </div>
+        <h2 className="text-xl font-bold text-text-primary">Acesso Bloqueado Offline</h2>
+        <p className="text-sm text-text-secondary leading-relaxed">
+          Por motivos de segurança, a área de Administração não pode ser acessada enquanto o sistema estiver operando em modo offline.
+        </p>
+        <p className="text-xs text-text-muted">
+          Conecte-se à internet para revalidar a sua sessão e obter acesso total às configurações.
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div><h1 className="text-2xl font-bold text-text-primary flex items-center gap-2"><Shield size={24} className="text-accent-light" /> Administração</h1><p className="text-text-secondary text-sm mt-1">Gerenciamento do sistema</p></div>
@@ -373,7 +390,7 @@ export default function Admin() {
       {tab === 'usuarios' && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <button id="btn-admin-usuario-novo" onClick={() => { setEditingUserId(null); setForm({ nome: '', cpf: '', login: '', senha: '', email: '', perfil: 'vendedor' }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
+            <button id="btn-admin-usuario-novo" onClick={() => { setEditingUserId(null); setForm({ nome: '', cpf: '', login: '', senha: '', email: '', perfil: 'vendedor', senha_offline: '', liberado_offline: 0 }); setShowForm(true) }} className="flex items-center gap-2 h-10 px-4 bg-accent hover:bg-accent-hover text-[#4A148C] rounded-xl text-sm font-medium"><Plus size={16} /> Novo Usuário</button>
           </div>
           <div className="bg-bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-sm">
@@ -401,7 +418,7 @@ export default function Admin() {
                     <td className="px-4 py-3 text-text-secondary">{PERFIL_LABELS[u.perfil] || u.perfil}</td>
                     <td className="px-4 py-3 text-center"><span className={`text-xs px-2 py-0.5 rounded-full ${u.ativo ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>{u.ativo ? 'Ativo' : 'Bloqueado'}</span></td>
                     <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
-                      <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, cpf: u.cpf || '', login: u.login, email: u.email || '', senha: '', perfil: u.perfil }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
+                      <button onClick={() => { setEditingUserId(u.id); setForm({ nome: u.nome, cpf: u.cpf || '', login: u.login, email: u.email || '', senha: '', perfil: u.perfil, senha_offline: '', liberado_offline: u.liberado_offline || 0 }); setShowForm(true) }} title="Editar Usuário" className="text-text-muted hover:text-accent-light"><Pencil size={16} /></button>
                       {u.id !== usuarioLogado?.id && u.id !== 1 && (
                         <button onClick={() => toggleStatus(u)} title={u.ativo ? 'Bloquear' : 'Ativar'} className="text-text-muted hover:text-accent-light">{u.ativo ? <UserX size={16} /> : <UserCheck size={16} />}</button>
                       )}
@@ -708,12 +725,43 @@ export default function Admin() {
                 </div>
               )}
               <div><label className="block text-xs font-medium text-text-secondary mb-1">Perfil *</label>
-                <select id="select-admin-usuario-perfil" value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
+                <select id="select-admin-usuario-perfil" value={form.perfil} onChange={e => setForm(p => ({ ...p, perfil: e.target.value, senha_offline: '', liberado_offline: 0 }))} className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm">
                   <option value="vendedor">Vendedor</option>
                   <option value="gerente">Gerente</option>
                   <option value="admin">Administrador</option>
                 </select>
               </div>
+              
+              {/* Condicionais para Segurança Offline */}
+              {form.perfil === 'vendedor' ? (
+                <div className="flex items-center gap-2 py-2">
+                  <input 
+                    type="checkbox" 
+                    id="checkbox-liberado-offline"
+                    checked={form.liberado_offline === 1}
+                    onChange={e => setForm(p => ({ ...p, liberado_offline: e.target.checked ? 1 : 0 }))}
+                    className="w-4 h-4 rounded border-border text-accent bg-bg-input focus:ring-accent"
+                  />
+                  <label htmlFor="checkbox-liberado-offline" className="text-xs font-medium text-text-secondary cursor-pointer select-none">
+                    Permitir Acesso Offline (Vendedor)
+                  </label>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">
+                    {editingUserId ? 'Nova Segunda Senha Offline (opcional)' : 'Segunda Senha (Acesso Offline) *'}
+                  </label>
+                  <input 
+                    type="password" 
+                    id="input-admin-usuario-senha-offline"
+                    value={form.senha_offline} 
+                    onChange={e => setForm(p => ({ ...p, senha_offline: e.target.value }))} 
+                    className="w-full h-10 px-3 bg-bg-input border border-border rounded-lg text-text-primary text-sm font-bold"
+                    placeholder={editingUserId ? "Deixe vazio para manter" : "Senha exclusiva para uso offline"}
+                  />
+                </div>
+              )}
+
               {isAdmin && editingUserId && (
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">Data de Cadastro</label>

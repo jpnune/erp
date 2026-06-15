@@ -113,8 +113,8 @@ async function movimentarEstoque({ produto_id, tipo, quantidade, motivo, usuario
     
     const movId = crypto.randomUUID();
     await executarQuery(`
-      INSERT INTO mov_estoque (id, produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO mov_estoque (id, produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo, referencia_id, usuario_id, criado_em)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
     `, [movId, produto_id, tipo, qtd, saldo_anterior, saldo_posterior, motivo, referencia_id || null, usuario_id || 1])
 
     return { sucesso: true, saldo_posterior }
@@ -167,7 +167,7 @@ async function adicionarVale({ clienteId, valor, motivo }) {
     await executarQuery('BEGIN')
     try {
       const movValeId = crypto.randomUUID()
-      await executarQuery('INSERT INTO mov_vale_troca (id, cliente_id, tipo, valor, motivo) VALUES (?, ?, ?, ?, ?)', [movValeId, clienteId, 'entrada', valor, motivo])
+      await executarQuery('INSERT INTO mov_vale_troca (id, cliente_id, tipo, valor, motivo, criado_em) VALUES (?, ?, ?, ?, ?, datetime(\'now\',\'localtime\'))', [movValeId, clienteId, 'entrada', valor, motivo])
       await executarQuery('UPDATE clientes SET saldo_vale_troca = saldo_vale_troca + ? WHERE id = ?', [valor, clienteId])
       await executarQuery('COMMIT')
       return { sucesso: true }
@@ -229,7 +229,7 @@ async function abrirCaixa(fundoTroco, operadorId) {
     if (!operadorId) return { sucesso: false, erro: 'ID do operador não identificado' }
     
     const caixaId = crypto.randomUUID();
-    await executarQuery('INSERT INTO caixas (id, fundo_troco, operador_id) VALUES (?, ?, ?)', [caixaId, fundoTroco, operadorId])
+    await executarQuery("INSERT INTO caixas (id, fundo_troco, operador_id, status, data_abertura) VALUES (?, ?, ?, 'aberto', datetime('now','localtime'))", [caixaId, fundoTroco, operadorId])
     return { sucesso: true, caixaId }
   } catch (err) {
     return { sucesso: false, erro: 'Erro ao abrir caixa: ' + err.message }
@@ -255,7 +255,7 @@ async function sangriaCaixa({ caixa_id, valor, motivo, usuario_id }) {
     await executarQuery('BEGIN')
     try {
       const movCaixaId = crypto.randomUUID()
-      await executarQuery('INSERT INTO mov_caixa (id, caixa_id, tipo, valor, motivo, usuario_id) VALUES (?,?,?,?,?,?)', [movCaixaId, caixa_id, 'sangria', valor, motivo, usuario_id])
+      await executarQuery('INSERT INTO mov_caixa (id, caixa_id, tipo, valor, motivo, usuario_id, criado_em) VALUES (?,?,?,?,?,?, datetime(\'now\',\'localtime\'))', [movCaixaId, caixa_id, 'sangria', valor, motivo, usuario_id])
       await executarQuery('UPDATE caixas SET total_sangrias = total_sangrias + ? WHERE id = ?', [valor, caixa_id])
       await executarQuery('COMMIT')
       return { sucesso: true }
@@ -273,7 +273,7 @@ async function suprimentoCaixa({ caixa_id, valor, motivo, usuario_id }) {
     await executarQuery('BEGIN')
     try {
       const movCaixaId = crypto.randomUUID()
-      await executarQuery('INSERT INTO mov_caixa (id, caixa_id, tipo, valor, motivo, usuario_id) VALUES (?,?,?,?,?,?)', [movCaixaId, caixa_id, 'suprimento', valor, motivo, usuario_id])
+      await executarQuery('INSERT INTO mov_caixa (id, caixa_id, tipo, valor, motivo, usuario_id, criado_em) VALUES (?,?,?,?,?,?, datetime(\'now\',\'localtime\'))', [movCaixaId, caixa_id, 'suprimento', valor, motivo, usuario_id])
       await executarQuery('UPDATE caixas SET total_suprimentos = total_suprimentos + ? WHERE id = ?', [valor, caixa_id])
       await executarQuery('COMMIT')
       return { sucesso: true }
@@ -325,8 +325,7 @@ async function gerarNumeroVenda() {
   const rows = await executarQuery(`
     SELECT numero FROM vendas 
     WHERE numero LIKE ? 
-    AND date(data_hora) = date('now', 'localtime')
-    ORDER BY id DESC LIMIT 1
+    ORDER BY numero DESC LIMIT 1
   `, [prefixo + '%'])
 
   const ultima = rows[0]
@@ -349,8 +348,8 @@ async function criarVenda({ itens, pagamentos, operador_id, cliente_id, caixa_id
     await executarQuery('BEGIN')
     try {
       await executarQuery(`
-        INSERT INTO vendas (id, numero, operador_id, cliente_id, subtotal, desconto, total, caixa_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO vendas (id, numero, operador_id, cliente_id, subtotal, desconto, total, caixa_id, status, data_hora)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'concluida', datetime('now','localtime'))
       `, [vendaId, numero, operador_id, cliente_id || null, subtotal, desconto || 0, total, caixa_id])
 
       // Insere itens e debita estoque

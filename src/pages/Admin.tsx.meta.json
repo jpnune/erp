@@ -2,19 +2,13 @@
   "componentName": "Admin",
   "type": "Component",
   "responsibilities": [
-    "Render the administration dashboard layout",
-    "Manage system users including creation, update and blocking",
-    "Display the system audit logs (admin only)",
-    "Provide access to local backup and restore mechanisms (admin only)",
-    "Handle store configurations and security settings (admin only)",
-    "Synchronize data with the cloud (Supabase)"
+    "Gerenciar usuários, auditoria, backups e configurações do sistema",
+    "Restringir acesso a seções administrativas se o sistema estiver offline"
   ],
   "dependencies": [
-    "lucide-react",
-    "react-hot-toast",
-    "@/utils/api",
-    "@/store/authStore",
-    "@/utils/formatters"
+    "src/utils/api.ts",
+    "src/store/authStore.ts",
+    "src/hooks/useSync.ts"
   ],
   "securityConstraints": {
     "requiresAuth": true,
@@ -22,27 +16,10 @@
       "usuarios:listar",
       "usuarios:criar",
       "usuarios:atualizar",
-      "usuarios:deletar",
-      "usuarios:alterar-status",
-      "usuarios:enviar-reset-senha",
-      "audit:listar",
-      "logs:obter",
-      "sync:status",
-      "sync:agora",
-      "sync:testar",
-      "config:todos",
-      "config:set",
-      "seguranca:obter-email",
       "seguranca:verificar-senha-config",
-      "seguranca:redefinir-via-email",
       "seguranca:atualizar",
-      "backup:escolher-pasta",
-      "backup:criar",
-      "backup:escolher-arquivo",
-      "backup:restaurar"
+      "config:todos"
     ]
   },
-  "testSpecs": [
-    "tests/ui/suite_admin.spec.cjs"
-  ]
+  "testSpecs": []
 }

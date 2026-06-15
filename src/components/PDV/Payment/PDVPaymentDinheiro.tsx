@@ -15,7 +15,7 @@ export default function PDVPaymentDinheiro({
   finalizarVenda,
   setFormaSelecionada
 }: PDVPaymentDinheiroProps) {
-  const recebidoNum = parseFloat(valorRecebido || '0')
+  const recebidoNum = parseFloat(valorRecebido.replace(/\./g, '').replace(',', '.') || '0')
   const troco = Math.max(0, recebidoNum - total)
 
   return (
@@ -23,11 +23,22 @@ export default function PDVPaymentDinheiro({
       <div>
         <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Valor Recebido (R$)</label>
         <input 
-          type="number" 
-          step="0.01" 
+          type="text" 
           autoFocus
           value={valorRecebido} 
-          onChange={e => setValorRecebido(e.target.value)} 
+          onChange={e => {
+            const cleanVal = e.target.value.replace(/\D/g, '')
+            if (!cleanVal) {
+              setValorRecebido('')
+              return
+            }
+            const cents = parseInt(cleanVal, 10)
+            const formatted = (cents / 100).toLocaleString('pt-BR', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+            })
+            setValorRecebido(formatted)
+          }} 
           className="w-full h-14 px-4 bg-bg-input border border-border rounded-xl text-text-primary text-2xl font-bold focus:border-accent outline-none transition-colors" 
         />
       </div>

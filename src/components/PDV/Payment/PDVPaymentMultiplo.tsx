@@ -33,8 +33,11 @@ export default function PDVPaymentMultiplo({
   setIsMultiplosPagamentos
 }: PDVPaymentMultiploProps) {
   
+  const dinheiroVal = parseFloat(valorDinheiroRecebido.replace(/\./g, '').replace(',', '.') || '0')
+  const parcialVal = parseFloat(valorPagamentoParcial.replace(/\./g, '').replace(',', '.') || '0')
+  
   function lancarDinheiro() {
-    const recebido = parseFloat(valorDinheiroRecebido || '0')
+    const recebido = parseFloat(valorDinheiroRecebido.replace(/\./g, '').replace(',', '.') || '0')
     if (recebido <= 0) return
     const troco = recebido > saldoRestante ? recebido - saldoRestante : 0
     setPagamentosLancados(p => [...p, { forma: 'dinheiro', valor: recebido, troco }])
@@ -43,7 +46,7 @@ export default function PDVPaymentMultiplo({
   }
 
   function lancarOutro(forma: string) {
-    const v = parseFloat(valorPagamentoParcial || '0')
+    const v = parseFloat(valorPagamentoParcial.replace(/\./g, '').replace(',', '.') || '0')
     if (forma === 'vale') {
       if (!clienteSelecionado) return toast.error('Selecione um cliente para usar o vale')
       const valeGasto = pagamentosLancados.filter(p => p.forma === 'vale').reduce((s, p) => s + p.valor, 0)
@@ -99,8 +102,8 @@ export default function PDVPaymentMultiplo({
                     key={p.forma} 
                     onClick={() => {
                       setFormaSelecionada(p.forma)
-                      if (p.forma === 'dinheiro') setValorDinheiroRecebido(saldoRestante.toFixed(2))
-                      else setValorPagamentoParcial(saldoRestante.toFixed(2))
+                      if (p.forma === 'dinheiro') setValorDinheiroRecebido(saldoRestante.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+                      else setValorPagamentoParcial(saldoRestante.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
                     }} 
                     className="flex flex-col items-center gap-2 p-3 bg-bg-input border border-border rounded-xl hover:bg-bg-hover hover:border-accent/40 transition-colors group"
                   >
@@ -115,23 +118,59 @@ export default function PDVPaymentMultiplo({
               <h4 className="text-xs font-bold text-accent-light uppercase">Lançar {formaSelecionada}</h4>
               {formaSelecionada === 'dinheiro' ? (
                 <div className="space-y-3">
-                  <input type="number" step="0.01" autoFocus value={valorDinheiroRecebido} onChange={e => setValorDinheiroRecebido(e.target.value)} className="w-full h-11 px-3 bg-bg-sidebar border border-border rounded-lg text-text-primary text-lg font-bold focus:border-accent outline-none" />
+                  <input 
+                    type="text" 
+                    autoFocus 
+                    value={valorDinheiroRecebido} 
+                    onChange={e => {
+                      const cleanVal = e.target.value.replace(/\D/g, '')
+                      if (!cleanVal) {
+                        setValorDinheiroRecebido('')
+                        return
+                      }
+                      const cents = parseInt(cleanVal, 10)
+                      const formatted = (cents / 100).toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })
+                      setValorDinheiroRecebido(formatted)
+                    }} 
+                    className="w-full h-11 px-3 bg-bg-sidebar border border-border rounded-lg text-text-primary text-lg font-bold focus:border-accent outline-none" 
+                  />
                   <div className="flex justify-between text-xs font-bold text-text-secondary">
-                    <span>Valor a abater:</span><span>{formatarMoeda(Math.min(parseFloat(valorDinheiroRecebido || '0'), saldoRestante))}</span>
+                    <span>Valor a abater:</span><span>{formatarMoeda(Math.min(dinheiroVal, saldoRestante))}</span>
                   </div>
-                  {parseFloat(valorDinheiroRecebido || '0') > saldoRestante && (
+                  {dinheiroVal > saldoRestante && (
                     <div className="flex justify-between text-xs font-bold text-success">
-                      <span>Troco a devolver:</span><span>{formatarMoeda(parseFloat(valorDinheiroRecebido || '0') - saldoRestante)}</span>
+                      <span>Troco a devolver:</span><span>{formatarMoeda(dinheiroVal - saldoRestante)}</span>
                     </div>
                   )}
                   <div className="flex gap-2 pt-2 border-t border-border">
                     <button onClick={() => setFormaSelecionada(null)} className="flex-1 h-9 bg-bg-sidebar hover:bg-bg-hover text-text-secondary font-bold text-xs rounded-lg">Voltar</button>
-                    <button onClick={lancarDinheiro} disabled={parseFloat(valorDinheiroRecebido || '0') <= 0} className="flex-1 h-9 bg-success hover:bg-success/80 text-[#1B5E20] font-bold text-xs rounded-lg disabled:opacity-40">Adicionar</button>
+                    <button onClick={lancarDinheiro} disabled={dinheiroVal <= 0} className="flex-1 h-9 bg-success hover:bg-success/80 text-[#1B5E20] font-bold text-xs rounded-lg disabled:opacity-40">Adicionar</button>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <input type="number" step="0.01" autoFocus value={valorPagamentoParcial} onChange={e => setValorPagamentoParcial(e.target.value)} className="w-full h-11 px-3 bg-bg-sidebar border border-border rounded-lg text-text-primary text-lg font-bold focus:border-accent outline-none" />
+                  <input 
+                    type="text" 
+                    autoFocus 
+                    value={valorPagamentoParcial} 
+                    onChange={e => {
+                      const cleanVal = e.target.value.replace(/\D/g, '')
+                      if (!cleanVal) {
+                        setValorPagamentoParcial('')
+                        return
+                      }
+                      const cents = parseInt(cleanVal, 10)
+                      const formatted = (cents / 100).toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })
+                      setValorPagamentoParcial(formatted)
+                    }} 
+                    className="w-full h-11 px-3 bg-bg-sidebar border border-border rounded-lg text-text-primary text-lg font-bold focus:border-accent outline-none" 
+                  />
                   {formaSelecionada === 'vale' && clienteSelecionado && (
                     <div className="p-2 bg-warning/10 border border-warning/20 rounded-lg text-[10px] font-bold text-warning text-center">
                       Saldo de Vale: {formatarMoeda(clienteSelecionado.saldo_vale_troca)}
@@ -139,7 +178,7 @@ export default function PDVPaymentMultiplo({
                   )}
                   <div className="flex gap-2 pt-2 border-t border-border">
                     <button onClick={() => setFormaSelecionada(null)} className="flex-1 h-9 bg-bg-sidebar hover:bg-bg-hover text-text-secondary font-bold text-xs rounded-lg">Voltar</button>
-                    <button onClick={() => lancarOutro(formaSelecionada)} disabled={parseFloat(valorPagamentoParcial || '0') <= 0 || parseFloat(valorPagamentoParcial || '0') > (saldoRestante + 0.01)} className="flex-1 h-9 bg-accent hover:bg-accent-hover text-[#4A148C] font-bold text-xs rounded-lg disabled:opacity-40">Adicionar</button>
+                    <button onClick={() => lancarOutro(formaSelecionada)} disabled={parcialVal <= 0 || parcialVal > (saldoRestante + 0.01)} className="flex-1 h-9 bg-accent hover:bg-accent-hover text-[#4A148C] font-bold text-xs rounded-lg disabled:opacity-40">Adicionar</button>
                   </div>
                 </div>
               )}

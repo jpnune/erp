@@ -1045,3 +1045,47 @@ ipcMain.handle('sync:obter-pendencias', async () => {
     return []
   }
 })
+
+// Handler para Impressão Nativa de Cupom (bypassa o diálogo de visualização quebrado do Chromium)
+ipcMain.handle('imprimir:cupom', async (_, { html }) => {
+  try {
+    const tempWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true
+      }
+    });
+
+    tempWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+
+    return new Promise((resolve) => {
+      tempWindow.webContents.on('did-finish-load', () => {
+        tempWindow.webContents.print({
+          silent: false,
+          printBackground: true,
+          margins: { marginType: 'none' }
+        }, (success, errorType) => {
+          tempWindow.destroy();
+          if (!success) {
+            logger.error(`[PRINT] Falha ao imprimir cupom: ${errorType}`);
+            resolve({ sucesso: false, erro: errorType });
+          } else {
+            logger.info('[PRINT] Cupom enviado para a fila de impressão com sucesso.');
+            resolve({ sucesso: true });
+          }
+        });
+      });
+      
+      tempWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
+        tempWindow.destroy();
+        logger.error(`[PRINT] Falha ao carregar conteúdo de impressão: ${errorDescription}`);
+        resolve({ sucesso: false, erro: errorDescription });
+      });
+    });
+  } catch (err) {
+    logger.error('[PRINT] Erro crítico no handler de impressão:', err.message);
+    return { sucesso: false, erro: err.message };
+  }
+})
+

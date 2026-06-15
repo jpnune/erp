@@ -3,7 +3,6 @@
   "type": "Page",
   "responsibilities": ["Orquestrador visual e ponto de entrada da tela de Frente de Caixa (PDV) do Lollipop"],
   "dependencies": [
-    "react-to-print",
     "src/hooks/usePDV.ts",
     "src/components/Cupom.tsx",
     "src/components/PDV/PDVOpenCaixa.tsx",

@@ -1,0 +1,14 @@
+{
+  "componentName": "types",
+  "type": "Utility",
+  "responsibilities": [
+    "Definir interfaces de tipos globais do TypeScript para o ERP Lollipop",
+    "Garantir a conformidade de tipos em todo o fluxo do frontend"
+  ],
+  "dependencies": [],
+  "securityConstraints": {
+    "requiresAuth": false,
+    "ipcSignals": []
+  },
+  "testSpecs": []
+}

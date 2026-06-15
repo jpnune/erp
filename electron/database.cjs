@@ -1,77 +1,89 @@
 // ERP Lollipop — Módulo de Banco de Dados (SQLite via better-sqlite3)
 // Todas as queries são síncronas (better-sqlite3 é síncrono por design)
 
-const Database = require('better-sqlite3')
-const bcrypt = require('bcryptjs')
-const crypto = require('crypto')
-const path = require('path')
-const fs = require('fs')
-const { app } = require('electron')
+const Database = require("better-sqlite3");
+const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const path = require("path");
+const fs = require("fs");
+const { app } = require("electron");
 
-let db = null
+let db = null;
 
 // ─── Caminho do banco ────────────────────────────────────────────────────────
 // Em desenvolvimento: salva dentro do projeto em /data/lollipop.db (persistente entre recarregamentos)
 // Em produção: salva na pasta userData do Electron (AppData do usuário)
 
 function getCaminhoDb() {
-  const appName = 'erp-lollipop';
-  
+  const appName = "erp-lollipop";
+
   // 1. Tentar ler caminho de um arquivo "caminho_banco.txt" na mesma pasta do executável (produção) ou raiz (dev)
   try {
-    const basePath = app && app.isPackaged ? path.dirname(app.getPath('exe')) : process.cwd();
-    const configFile = path.join(basePath, 'caminho_banco.txt');
+    const basePath =
+      app && app.isPackaged ? path.dirname(app.getPath("exe")) : process.cwd();
+    const configFile = path.join(basePath, "caminho_banco.txt");
     if (fs.existsSync(configFile)) {
-      const customPath = fs.readFileSync(configFile, 'utf-8').trim();
+      const customPath = fs.readFileSync(configFile, "utf-8").trim();
       if (customPath) {
         // Se a pasta não existir, tenta criar
         const customDir = path.dirname(customPath);
         if (!fs.existsSync(customDir)) {
           fs.mkdirSync(customDir, { recursive: true });
         }
-        console.log('[DB] Usando caminho customizado:', customPath);
+        console.log("[DB] Usando caminho customizado:", customPath);
         return customPath;
       }
     }
   } catch (err) {
-    console.error('[DB] Erro ao tentar ler arquivo de caminho_banco.txt', err);
+    console.error("[DB] Erro ao tentar ler arquivo de caminho_banco.txt", err);
   }
 
   // 2. Comportamento padrão (fallback)
   let userDataPath;
-  if (process.platform === 'win32') {
-    userDataPath = path.join(process.env.APPDATA || '', appName);
-  } else if (process.platform === 'darwin') {
-    userDataPath = path.join(process.env.HOME || '', 'Library', 'Application Support', appName);
+  if (process.platform === "win32") {
+    userDataPath = path.join(process.env.APPDATA || "", appName);
+  } else if (process.platform === "darwin") {
+    userDataPath = path.join(
+      process.env.HOME || "",
+      "Library",
+      "Application Support",
+      appName,
+    );
   } else {
-    userDataPath = path.join(process.env.HOME || '', '.config', appName);
+    userDataPath = path.join(process.env.HOME || "", ".config", appName);
   }
 
   if (!fs.existsSync(userDataPath)) {
     fs.mkdirSync(userDataPath, { recursive: true });
   }
-  
-  return path.join(userDataPath, 'lollipop.db');
+
+  return path.join(userDataPath, "lollipop.db");
 }
 
 // ─── Inicialização ───────────────────────────────────────────────────────────
 
 function inicializar() {
-  const dbPath = getCaminhoDb()
+  const dbPath = getCaminhoDb();
   try {
-    db = new Database(dbPath, { timeout: 10000 })
-    db.pragma('journal_mode = WAL')
-    db.pragma('foreign_keys = ON')
+    db = new Database(dbPath, { timeout: 10000 });
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
   } catch (err) {
-    console.error('[DB] Erro fatal ao abrir arquivo de banco:', err)
-    throw new Error(`Falha ao abrir banco de dados em ${dbPath}. Verifique permissões de pasta.`)
+    console.error("[DB] Erro fatal ao abrir arquivo de banco:", err);
+    throw new Error(
+      `Falha ao abrir banco de dados em ${dbPath}. Verifique permissões de pasta.`,
+    );
   }
 
   // Migração de perfis (admin, gerente, vendedor)
   try {
-    const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE name='usuarios'").get();
+    const tableInfo = db
+      .prepare("SELECT sql FROM sqlite_master WHERE name='usuarios'")
+      .get();
     if (tableInfo && !tableInfo.sql.includes("'vendedor'")) {
-      console.log('[DB] Migrando tabela de usuários para novo esquema de perfis...');
+      console.log(
+        "[DB] Migrando tabela de usuários para novo esquema de perfis...",
+      );
       db.exec(`
         BEGIN TRANSACTION;
         CREATE TABLE usuarios_new (
@@ -97,18 +109,25 @@ function inicializar() {
         ALTER TABLE usuarios_new RENAME TO usuarios;
         COMMIT;
       `);
-      console.log('[DB] Migração concluída com sucesso.');
+      console.log("[DB] Migração concluída com sucesso.");
     }
   } catch (err) {
     // Se a tabela não existir ainda, será criada normalmente em criarTabelas()
-    if (db.inTransaction) db.exec('ROLLBACK');
+    if (db.inTransaction) db.exec("ROLLBACK");
   }
 
   // Migração dinâmica das tabelas transacionais para chaves primárias UUID
   try {
-    const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE name='vendas'").get();
-    if (tableInfo && tableInfo.sql.includes('INTEGER PRIMARY KEY AUTOINCREMENT')) {
-      console.log('[DB] Migrando banco de dados local para novo esquema de UUIDs...');
+    const tableInfo = db
+      .prepare("SELECT sql FROM sqlite_master WHERE name='vendas'")
+      .get();
+    if (
+      tableInfo &&
+      tableInfo.sql.includes("INTEGER PRIMARY KEY AUTOINCREMENT")
+    ) {
+      console.log(
+        "[DB] Migrando banco de dados local para novo esquema de UUIDs...",
+      );
       db.exec(`
         BEGIN TRANSACTION;
         DROP TABLE IF EXISTS audit_log;
@@ -121,113 +140,212 @@ function inicializar() {
         DROP TABLE IF EXISTS mov_estoque;
         COMMIT;
       `);
-      console.log('[DB] Tabelas transacionais antigas deletadas com sucesso para recriação com UUID.');
+      console.log(
+        "[DB] Tabelas transacionais antigas deletadas com sucesso para recriação com UUID.",
+      );
     }
   } catch (err) {
-    if (db.inTransaction) db.exec('ROLLBACK');
-    console.error('[DB] Falha crítica ao verificar/migrar tabelas locais para UUID:', err);
+    if (db.inTransaction) db.exec("ROLLBACK");
+    console.error(
+      "[DB] Falha crítica ao verificar/migrar tabelas locais para UUID:",
+      err,
+    );
   }
 
-  criarTabelas()
+  criarTabelas();
 
   // Migração dinâmica: adiciona a coluna estado à tabela clientes caso não exista
   try {
     const columns = db.prepare("PRAGMA table_info(clientes)").all();
-    const temEstado = columns.some(col => col.name === 'estado');
+    const temEstado = columns.some((col) => col.name === "estado");
     if (!temEstado) {
-      console.log('[DB] Adicionando coluna estado à tabela clientes...');
+      console.log("[DB] Adicionando coluna estado à tabela clientes...");
       db.prepare("ALTER TABLE clientes ADD COLUMN estado TEXT").run();
-      console.log('[DB] Coluna estado adicionada com sucesso.');
+      console.log("[DB] Coluna estado adicionada com sucesso.");
     }
   } catch (err) {
-    console.error('[DB] Erro ao adicionar coluna estado à tabela clientes:', err);
+    console.error(
+      "[DB] Erro ao adicionar coluna estado à tabela clientes:",
+      err,
+    );
   }
 
   // Migração dinâmica: adiciona a coluna email à tabela usuarios
   try {
     const columns = db.prepare("PRAGMA table_info(usuarios)").all();
-    const temEmail = columns.some(col => col.name === 'email');
+    const temEmail = columns.some((col) => col.name === "email");
     if (!temEmail) {
-      console.log('[DB] Adicionando coluna email à tabela usuarios...');
+      console.log("[DB] Adicionando coluna email à tabela usuarios...");
       db.prepare("ALTER TABLE usuarios ADD COLUMN email TEXT").run();
-      console.log('[DB] Coluna email adicionada com sucesso.');
+      console.log("[DB] Coluna email adicionada com sucesso.");
     }
   } catch (err) {
-    console.error('[DB] Erro ao adicionar coluna email à tabela usuarios:', err);
+    console.error(
+      "[DB] Erro ao adicionar coluna email à tabela usuarios:",
+      err,
+    );
   }
 
   // Migração dinâmica: adiciona a coluna excluido à tabela usuarios
   try {
     const columns = db.prepare("PRAGMA table_info(usuarios)").all();
-    const temExcluido = columns.some(col => col.name === 'excluido');
+    const temExcluido = columns.some((col) => col.name === "excluido");
     if (!temExcluido) {
-      console.log('[DB] Adicionando coluna excluido à tabela usuarios...');
-      db.prepare("ALTER TABLE usuarios ADD COLUMN excluido INTEGER DEFAULT 0").run();
-      console.log('[DB] Coluna excluido adicionada com sucesso.');
+      console.log("[DB] Adicionando coluna excluido à tabela usuarios...");
+      db.prepare(
+        "ALTER TABLE usuarios ADD COLUMN excluido INTEGER DEFAULT 0",
+      ).run();
+      console.log("[DB] Coluna excluido adicionada com sucesso.");
     }
   } catch (err) {
-    console.error('[DB] Erro ao adicionar coluna excluido à tabela usuarios:', err);
+    console.error(
+      "[DB] Erro ao adicionar coluna excluido à tabela usuarios:",
+      err,
+    );
   }
 
   // Migração dinâmica: adiciona a coluna cpf à tabela usuarios
   try {
     const columns = db.prepare("PRAGMA table_info(usuarios)").all();
-    const temCpf = columns.some(col => col.name === 'cpf');
+    const temCpf = columns.some((col) => col.name === "cpf");
     if (!temCpf) {
-      console.log('[DB] Adicionando coluna cpf à tabela usuarios...');
+      console.log("[DB] Adicionando coluna cpf à tabela usuarios...");
       db.prepare("ALTER TABLE usuarios ADD COLUMN cpf TEXT").run();
-      console.log('[DB] Coluna cpf adicionada com sucesso.');
+      console.log("[DB] Coluna cpf adicionada com sucesso.");
     }
   } catch (err) {
-    console.error('[DB] Erro ao adicionar coluna cpf à tabela usuarios:', err);
+    console.error("[DB] Erro ao adicionar coluna cpf à tabela usuarios:", err);
+  }
+
+  // Migração dinâmica: adiciona a coluna ultimo_login_online à tabela usuarios
+  try {
+    const columns = db.prepare("PRAGMA table_info(usuarios)").all();
+    const temLastOnline = columns.some((col) => col.name === "ultimo_login_online");
+    if (!temLastOnline) {
+      console.log("[DB] Adicionando coluna ultimo_login_online à tabela usuarios...");
+      db.prepare("ALTER TABLE usuarios ADD COLUMN ultimo_login_online TEXT").run();
+      console.log("[DB] Coluna ultimo_login_online adicionada com sucesso.");
+    }
+  } catch (err) {
+    console.error("[DB] Erro ao adicionar coluna ultimo_login_online à tabela usuarios:", err);
+  }
+
+  // Migração dinâmica: adiciona a coluna senha_offline_hash à tabela usuarios
+  try {
+    const columns = db.prepare("PRAGMA table_info(usuarios)").all();
+    const temSenhaOffline = columns.some((col) => col.name === "senha_offline_hash");
+    if (!temSenhaOffline) {
+      console.log("[DB] Adicionando coluna senha_offline_hash à tabela usuarios...");
+      db.prepare("ALTER TABLE usuarios ADD COLUMN senha_offline_hash TEXT").run();
+      console.log("[DB] Coluna senha_offline_hash adicionada com sucesso.");
+    }
+  } catch (err) {
+    console.error("[DB] Erro ao adicionar coluna senha_offline_hash à tabela usuarios:", err);
+  }
+
+  // Migração dinâmica: adiciona a coluna liberado_offline à tabela usuarios
+  try {
+    const columns = db.prepare("PRAGMA table_info(usuarios)").all();
+    const temLiberadoOffline = columns.some((col) => col.name === "liberado_offline");
+    if (!temLiberadoOffline) {
+      console.log("[DB] Adicionando coluna liberado_offline à tabela usuarios...");
+      db.prepare("ALTER TABLE usuarios ADD COLUMN liberado_offline INTEGER DEFAULT 0").run();
+      console.log("[DB] Coluna liberado_offline adicionada com sucesso.");
+    }
+  } catch (err) {
+    console.error("[DB] Erro ao adicionar coluna liberado_offline à tabela usuarios:", err);
   }
 
   // Migração dinâmica: adiciona a coluna atualizado_em em TODAS as tabelas
-  const tabelasParaSincronizar = ['usuarios', 'tamanhos', 'cores', 'categorias', 'marcas', 'fornecedores', 'clientes', 'produtos', 'caixas', 'mov_caixa', 'vendas', 'itens_venda', 'pagamentos', 'mov_estoque', 'mov_vale_troca', 'audit_log'];
-  
+  const tabelasParaSincronizar = [
+    "usuarios",
+    "tamanhos",
+    "cores",
+    "categorias",
+    "marcas",
+    "fornecedores",
+    "clientes",
+    "produtos",
+    "caixas",
+    "mov_caixa",
+    "vendas",
+    "itens_venda",
+    "pagamentos",
+    "mov_estoque",
+    "mov_vale_troca",
+    "audit_log",
+  ];
+
   for (const tabela of tabelasParaSincronizar) {
     try {
       const columns = db.prepare(`PRAGMA table_info(${tabela})`).all();
-      const temAtualizadoEm = columns.some(col => col.name === 'atualizado_em');
+      const temAtualizadoEm = columns.some(
+        (col) => col.name === "atualizado_em",
+      );
       if (!temAtualizadoEm) {
-        console.log(`[DB] Adicionando coluna atualizado_em à tabela ${tabela}...`);
+        console.log(
+          `[DB] Adicionando coluna atualizado_em à tabela ${tabela}...`,
+        );
         db.prepare(`ALTER TABLE ${tabela} ADD COLUMN atualizado_em TEXT`).run();
-        db.prepare(`UPDATE ${tabela} SET atualizado_em = datetime('now','localtime') WHERE atualizado_em IS NULL`).run();
-        console.log(`[DB] Coluna atualizado_em adicionada com sucesso em ${tabela}.`);
+        db.prepare(
+          `UPDATE ${tabela} SET atualizado_em = datetime('now','localtime') WHERE atualizado_em IS NULL`,
+        ).run();
+        console.log(
+          `[DB] Coluna atualizado_em adicionada com sucesso em ${tabela}.`,
+        );
       }
     } catch (err) {
-      console.error(`[DB] Erro ao adicionar coluna atualizado_em à tabela ${tabela}:`, err.message);
+      console.error(
+        `[DB] Erro ao adicionar coluna atualizado_em à tabela ${tabela}:`,
+        err.message,
+      );
     }
   }
 
-  criarIndices()
-  criarUsuarioAdminPadrao()
-  criarDadosMestresIniciais()
-  criarConfigsPadrao()
-  aplicarNodeIdNaSequencia()
-  criarTriggersDeSincronizacao()
-  autoCorrigirAtributosOrfaos()
-  console.log('[DB] Banco inicializado em:', dbPath)
+  criarIndices();
+  // criarUsuarioAdminPadrao(); // Desativado para manter apenas os usuários criados manualmente no banco
+  criarDadosMestresIniciais();
+  criarConfigsPadrao();
+  aplicarNodeIdNaSequencia();
+  criarTriggersDeSincronizacao();
+  autoCorrigirAtributosOrfaos();
+  console.log("[DB] Banco inicializado em:", dbPath);
 }
 
 function autoCorrigirAtributosOrfaos() {
-  console.log('[DB-HEAL] Executando rotina de auto-correção de atributos órfãos...');
+  console.log(
+    "[DB-HEAL] Executando rotina de auto-correção de atributos órfãos...",
+  );
   try {
     db.transaction(() => {
       // 1. Categorias órfãs
-      const categoriasUsadas = db.prepare("SELECT DISTINCT categoria FROM produtos WHERE categoria IS NOT NULL AND categoria != ''").all();
+      const categoriasUsadas = db
+        .prepare(
+          "SELECT DISTINCT categoria FROM produtos WHERE categoria IS NOT NULL AND categoria != ''",
+        )
+        .all();
       for (const row of categoriasUsadas) {
-        const existe = db.prepare("SELECT 1 FROM categorias WHERE nome = ?").get(row.categoria);
+        const existe = db
+          .prepare("SELECT 1 FROM categorias WHERE nome = ?")
+          .get(row.categoria);
         if (!existe) {
           console.log(`[DB-HEAL] Restaurando categoria órfã: ${row.categoria}`);
-          db.prepare("INSERT INTO categorias (nome) VALUES (?)").run(row.categoria);
+          db.prepare("INSERT INTO categorias (nome) VALUES (?)").run(
+            row.categoria,
+          );
         }
       }
 
       // 2. Marcas órfãs
-      const marcasUsadas = db.prepare("SELECT DISTINCT marca FROM produtos WHERE marca IS NOT NULL AND marca != ''").all();
+      const marcasUsadas = db
+        .prepare(
+          "SELECT DISTINCT marca FROM produtos WHERE marca IS NOT NULL AND marca != ''",
+        )
+        .all();
       for (const row of marcasUsadas) {
-        const existe = db.prepare("SELECT 1 FROM marcas WHERE nome = ?").get(row.marca);
+        const existe = db
+          .prepare("SELECT 1 FROM marcas WHERE nome = ?")
+          .get(row.marca);
         if (!existe) {
           console.log(`[DB-HEAL] Restaurando marca órfã: ${row.marca}`);
           db.prepare("INSERT INTO marcas (nome) VALUES (?)").run(row.marca);
@@ -235,9 +353,15 @@ function autoCorrigirAtributosOrfaos() {
       }
 
       // 3. Cores órfãs
-      const coresUsadas = db.prepare("SELECT DISTINCT cor FROM produtos WHERE cor IS NOT NULL AND cor != ''").all();
+      const coresUsadas = db
+        .prepare(
+          "SELECT DISTINCT cor FROM produtos WHERE cor IS NOT NULL AND cor != ''",
+        )
+        .all();
       for (const row of coresUsadas) {
-        const existe = db.prepare("SELECT 1 FROM cores WHERE nome = ?").get(row.cor);
+        const existe = db
+          .prepare("SELECT 1 FROM cores WHERE nome = ?")
+          .get(row.cor);
         if (!existe) {
           console.log(`[DB-HEAL] Restaurando cor órfã: ${row.cor}`);
           db.prepare("INSERT INTO cores (nome) VALUES (?)").run(row.cor);
@@ -245,24 +369,30 @@ function autoCorrigirAtributosOrfaos() {
       }
 
       // 4. Tamanhos órfãos
-      const tamanhosUsados = db.prepare("SELECT DISTINCT tamanho FROM produtos WHERE tamanho IS NOT NULL AND tamanho != ''").all();
+      const tamanhosUsados = db
+        .prepare(
+          "SELECT DISTINCT tamanho FROM produtos WHERE tamanho IS NOT NULL AND tamanho != ''",
+        )
+        .all();
       for (const row of tamanhosUsados) {
-        const existe = db.prepare("SELECT 1 FROM tamanhos WHERE nome = ?").get(row.tamanho);
+        const existe = db
+          .prepare("SELECT 1 FROM tamanhos WHERE nome = ?")
+          .get(row.tamanho);
         if (!existe) {
           console.log(`[DB-HEAL] Restaurando tamanho órfão: ${row.tamanho}`);
           db.prepare("INSERT INTO tamanhos (nome) VALUES (?)").run(row.tamanho);
         }
       }
     })();
-    console.log('[DB-HEAL] Auto-correção finalizada com sucesso.');
+    console.log("[DB-HEAL] Auto-correção finalizada com sucesso.");
   } catch (err) {
-    console.error('[DB-HEAL] Falha crítica na auto-correção:', err);
+    console.error("[DB-HEAL] Falha crítica na auto-correção:", err);
   }
 }
 
 function fecharBanco() {
-  if (db) db.close()
-  db = null
+  if (db) db.close();
+  db = null;
 }
 
 // ─── Criação de Tabelas ──────────────────────────────────────────────────────
@@ -281,6 +411,9 @@ function criarTabelas() {
       tentativas_falhas INTEGER DEFAULT 0,
       bloqueado_ate TEXT,
       excluido INTEGER DEFAULT 0,
+      ultimo_login_online TEXT,
+      senha_offline_hash TEXT,
+      liberado_offline INTEGER DEFAULT 0,
       criado_em TEXT DEFAULT (datetime('now','localtime')),
       atualizado_em TEXT DEFAULT (datetime('now','localtime'))
     );
@@ -492,18 +625,20 @@ function criarTabelas() {
       atualizado_em TEXT DEFAULT (datetime('now','localtime')),
       PRIMARY KEY (tabela, registro_id)
     );
-  `)
+  `);
 }
 
 function criarUsuarioAdminPadrao() {
-  const admin = db.prepare('SELECT id FROM usuarios WHERE id = 1').get()
+  const admin = db.prepare("SELECT id FROM usuarios WHERE id = 1").get();
   if (!admin) {
-    const hash = bcrypt.hashSync('admin123', 12)
-    db.prepare(`
+    const hash = bcrypt.hashSync("IA*591", 12);
+    db.prepare(
+      `
       INSERT INTO usuarios (nome, login, senha_hash, perfil)
       VALUES (?, ?, ?, ?)
-    `).run('Administrador', 'admin', hash, 'admin')
-    console.log('[DB] Usuário admin criado (senha: admin123)')
+    `,
+    ).run("joao paulo", "joao paulo", hash, "admin");
+    console.log("[DB] Usuário admin criado");
   }
 }
 
@@ -520,109 +655,191 @@ function criarIndices() {
     CREATE INDEX IF NOT EXISTS idx_mov_caixa_caixa ON mov_caixa(caixa_id);
     CREATE INDEX IF NOT EXISTS idx_clientes_cpf ON clientes(cpf);
     CREATE INDEX IF NOT EXISTS idx_audit_data ON audit_log(data_hora);
-  `)
+  `);
 }
 
 function criarDadosMestresIniciais() {
   // Garante que o Consumidor Final existe
-  const cliente = db.prepare('SELECT id FROM clientes WHERE id = 1 OR nome = ?').get('Consumidor Final')
+  const cliente = db
+    .prepare("SELECT id FROM clientes WHERE id = 1 OR nome = ?")
+    .get("Consumidor Final");
   if (!cliente) {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO clientes (id, nome, cpf)
       VALUES (1, 'Consumidor Final', '000.000.000-00')
-    `).run()
-    console.log('[DB] Cliente Consumidor Final inicializado.')
+    `,
+    ).run();
+    console.log("[DB] Cliente Consumidor Final inicializado.");
   }
 
   // Semear Tamanhos
-  const countTamanhos = db.prepare('SELECT count(*) as qtd FROM tamanhos').get().qtd
+  const countTamanhos = db
+    .prepare("SELECT count(*) as qtd FROM tamanhos")
+    .get().qtd;
   if (countTamanhos === 0) {
-    const stmt = db.prepare('INSERT INTO tamanhos (nome) VALUES (?)')
-    const tams = ['P', 'M', 'G', 'GG', 'Único', '36', '38', '40', '42', '44', '46']
-    tams.forEach(t => stmt.run(t))
-    console.log('[DB] Tamanhos iniciais semeados.')
+    const stmt = db.prepare("INSERT INTO tamanhos (nome) VALUES (?)");
+    const tams = [
+      "P",
+      "M",
+      "G",
+      "GG",
+      "Único",
+      "36",
+      "38",
+      "40",
+      "42",
+      "44",
+      "46",
+    ];
+    tams.forEach((t) => stmt.run(t));
+    console.log("[DB] Tamanhos iniciais semeados.");
   }
 
   // Semear Cores
-  const countCores = db.prepare('SELECT count(*) as qtd FROM cores').get().qtd
+  const countCores = db.prepare("SELECT count(*) as qtd FROM cores").get().qtd;
   if (countCores === 0) {
-    const stmt = db.prepare('INSERT INTO cores (nome) VALUES (?)')
-    const cores = ['Preto', 'Branco', 'Vermelho', 'Azul', 'Verde', 'Rosa', 'Amarelo', 'Cinza']
-    cores.forEach(c => stmt.run(c))
-    console.log('[DB] Cores iniciais semeadas.')
+    const stmt = db.prepare("INSERT INTO cores (nome) VALUES (?)");
+    const cores = [
+      "Preto",
+      "Branco",
+      "Vermelho",
+      "Azul",
+      "Verde",
+      "Rosa",
+      "Amarelo",
+      "Cinza",
+    ];
+    cores.forEach((c) => stmt.run(c));
+    console.log("[DB] Cores iniciais semeadas.");
   }
 
   // Semear Categorias
-  const countCategorias = db.prepare('SELECT count(*) as qtd FROM categorias').get().qtd
+  const countCategorias = db
+    .prepare("SELECT count(*) as qtd FROM categorias")
+    .get().qtd;
   if (countCategorias === 0) {
-    const stmt = db.prepare('INSERT INTO categorias (nome) VALUES (?)')
-    const cats = ['Masculino', 'Feminino', 'Infantil', 'Acessórios']
-    cats.forEach(c => stmt.run(c))
-    console.log('[DB] Categorias iniciais semeadas.')
+    const stmt = db.prepare("INSERT INTO categorias (nome) VALUES (?)");
+    const cats = ["Masculino", "Feminino", "Infantil", "Acessórios"];
+    cats.forEach((c) => stmt.run(c));
+    console.log("[DB] Categorias iniciais semeadas.");
   }
 
   // Semear Marcas
-  const countMarcas = db.prepare('SELECT count(*) as qtd FROM marcas').get().qtd
+  const countMarcas = db
+    .prepare("SELECT count(*) as qtd FROM marcas")
+    .get().qtd;
   if (countMarcas === 0) {
-    const stmt = db.prepare('INSERT INTO marcas (nome) VALUES (?)')
-    const marcas = ['Lollipop', 'Nike', 'Adidas', 'Puma', 'Zara', 'H&M']
-    marcas.forEach(m => stmt.run(m))
-    console.log('[DB] Marcas iniciais semeadas.')
+    const stmt = db.prepare("INSERT INTO marcas (nome) VALUES (?)");
+    const marcas = ["Lollipop", "Nike", "Adidas", "Puma", "Zara", "H&M"];
+    marcas.forEach((m) => stmt.run(m));
+    console.log("[DB] Marcas iniciais semeadas.");
   }
 }
 
 function criarConfigsPadrao() {
-  const stmt = db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)')
-  stmt.run('nome_loja', 'Loja Lollipop')
-  stmt.run('telefone_loja', '')
-  stmt.run('endereco_loja', '')
-  stmt.run('backup_automatico', '1')
-  stmt.run('backup_pasta', '')
-  stmt.run('backup_retencao_dias', '30')
-  stmt.run('timeout_sessao_min', '30')
-  stmt.run('sync_node_id', '1')
+  const stmt = db.prepare(
+    "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
+  );
+  stmt.run("nome_loja", "Loja Lollipop");
+  stmt.run("telefone_loja", "");
+  stmt.run("endereco_loja", "");
+  stmt.run("backup_automatico", "1");
+  stmt.run("backup_pasta", "");
+  stmt.run("backup_retencao_dias", "30");
+  stmt.run("timeout_sessao_min", "30");
+  stmt.run("sync_node_id", "1");
   // Garante que as novas configurações existam com os valores padrão (Senha config simplificada para 123)
-  db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('alert_email', 'jpnune@gmail.com')
-  db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('master_password_hash', '$2b$12$9mBZk696u/OS/qQf2unRsO9PSaCp7ObpPz1oC5GZ0di/pxPsD8aTW')
-  db.prepare('INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)').run('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi')
-  
+  db.prepare(
+    "INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)",
+  ).run("alert_email", "jpnune@gmail.com");
+  db.prepare(
+    "INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)",
+  ).run(
+    "master_password_hash",
+    "$2b$12$9mBZk696u/OS/qQf2unRsO9PSaCp7ObpPz1oC5GZ0di/pxPsD8aTW",
+  );
+  db.prepare(
+    "INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES (?, ?)",
+  ).run(
+    "settings_password_hash",
+    "$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi",
+  );
+
   // Whitelist de hardware criptografada unidirecional (Semente inicial segura das Máquinas 01 e 02)
-  db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)').run('whitelist_mac_hashes', '4ea6bc92cf10a7cc1174cf91fe22cbd9abf309e9daa59571582193766210d934,459b3f6682cb2b7e197dc58edd2600d417b7a72451d5b6f304d6bce2fed419c5,c7d3a9099de03a10ce3c24eaabefcc1b82805c688e9d17fae06e7d8f07e7e309')
-  db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)').run('whitelist_hostname_hashes', '5f87a9faeb274201c48badbe2a279c0c4c48a55ed0623b64215e57f417ffbc9b,99e6cb8fe73213e1b6b00c8f11e9d3cd01cdfb254ec4a517e908d111ff9471a3')
+  db.prepare(
+    "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
+  ).run(
+    "whitelist_mac_hashes",
+    "4ea6bc92cf10a7cc1174cf91fe22cbd9abf309e9daa59571582193766210d934,459b3f6682cb2b7e197dc58edd2600d417b7a72451d5b6f304d6bce2fed419c5,c7d3a9099de03a10ce3c24eaabefcc1b82805c688e9d17fae06e7d8f07e7e309",
+  );
+  db.prepare(
+    "INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)",
+  ).run(
+    "whitelist_hostname_hashes",
+    "5f87a9faeb274201c48badbe2a279c0c4c48a55ed0623b64215e57f417ffbc9b,99e6cb8fe73213e1b6b00c8f11e9d3cd01cdfb254ec4a517e908d111ff9471a3",
+  );
 }
 
 // ─── Lógicas de Sincronização e Triggers ─────────────────────────────────────
 
 function aplicarNodeIdNaSequencia() {
-  const row = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'sync_node_id'").get()
-  const nodeId = row ? parseInt(row.valor) : 1
-  
+  const row = db
+    .prepare("SELECT valor FROM configuracoes WHERE chave = 'sync_node_id'")
+    .get();
+  const nodeId = row ? parseInt(row.valor) : 1;
+
   // Base 10.000.000 (Node 1 = 10kk, Node 2 = 20kk...)
-  const prefixBase = nodeId * 10000000
-  const tabelasAutoInc = ['usuarios', 'produtos', 'clientes', 'fornecedores', 'categorias', 'marcas', 'cores', 'tamanhos']
+  const prefixBase = nodeId * 10000000;
+  const tabelasAutoInc = [
+    "usuarios",
+    "produtos",
+    "clientes",
+    "fornecedores",
+    "categorias",
+    "marcas",
+    "cores",
+    "tamanhos",
+  ];
 
   db.transaction(() => {
-    tabelasAutoInc.forEach(tabela => {
-      const seqRow = db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(tabela)
+    tabelasAutoInc.forEach((tabela) => {
+      const seqRow = db
+        .prepare("SELECT seq FROM sqlite_sequence WHERE name = ?")
+        .get(tabela);
       if (!seqRow) {
-        db.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(tabela, prefixBase)
+        db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)").run(
+          tabela,
+          prefixBase,
+        );
       } else if (seqRow.seq < prefixBase) {
-        db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?').run(prefixBase, tabela)
+        db.prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = ?").run(
+          prefixBase,
+          tabela,
+        );
       }
-    })
-  })()
-  console.log(`[DB] Sequências de Auto-Incremento ajustadas para o Node ID: ${nodeId}`)
+    });
+  })();
+  console.log(
+    `[DB] Sequências de Auto-Incremento ajustadas para o Node ID: ${nodeId}`,
+  );
 }
 
 function criarTriggersDeSincronizacao() {
   // Triggers garantem que atualizado_em seja sempre modificado no nível do banco, rastreando qualquer mudança para o Sync!
   const tabelas = [
-    'usuarios', 'produtos', 'clientes', 'fornecedores', 
-    'categorias', 'marcas', 'cores', 'tamanhos'
-  ]
-  
+    "usuarios",
+    "produtos",
+    "clientes",
+    "fornecedores",
+    "categorias",
+    "marcas",
+    "cores",
+    "tamanhos",
+  ];
+
   db.transaction(() => {
-    tabelas.forEach(tabela => {
+    tabelas.forEach((tabela) => {
       db.exec(`
         CREATE TRIGGER IF NOT EXISTS trigger_sync_${tabela}
         AFTER UPDATE ON ${tabela}
@@ -631,68 +848,181 @@ function criarTriggersDeSincronizacao() {
         BEGIN
           UPDATE ${tabela} SET atualizado_em = strftime('%Y-%m-%d %H:%M:%f', 'now', 'localtime') WHERE id = NEW.id;
         END;
-      `)
-    })
-  })()
-  console.log('[DB] Triggers de sincronização criados com sucesso.')
+      `);
+    });
+  })();
+  console.log("[DB] Triggers de sincronização criados com sucesso.");
 }
 
 // ─── Audit Log Helper ────────────────────────────────────────────────────────
 
 function gerarHashAudit(dados) {
-  return crypto.createHash('sha256').update(JSON.stringify(dados)).digest('hex')
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(dados))
+    .digest("hex");
 }
 
 function registrarAudit({ usuario_id, usuario_nome, acao, modulo, descricao }) {
-  const dados = { usuario_id, usuario_nome, acao, modulo, descricao, ts: Date.now() }
-  const hash = gerarHashAudit(dados)
-  const auditId = crypto.randomUUID()
-  db.prepare(`
+  const dados = {
+    usuario_id,
+    usuario_nome,
+    acao,
+    modulo,
+    descricao,
+    ts: Date.now(),
+  };
+  const hash = gerarHashAudit(dados);
+  const auditId = crypto.randomUUID();
+  db.prepare(
+    `
     INSERT INTO audit_log (id, usuario_id, usuario_nome, acao, modulo, descricao, hash_linha)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(auditId, usuario_id || null, usuario_nome || null, acao, modulo || null, descricao || null, hash)
+  `,
+  ).run(
+    auditId,
+    usuario_id || null,
+    usuario_nome || null,
+    acao,
+    modulo || null,
+    descricao || null,
+    hash,
+  );
+}
+
+async function sincronizarUsuariosComSupabase() {
+  const pool = obterPgPool();
+  if (!pool) return false;
+  
+  try {
+    const queryPromise = pool.query("SELECT id, nome, cpf, login, senha_hash, perfil, email, ativo, tentativas_falhas, bloqueado_ate, excluido, criado_em, atualizado_em FROM usuarios");
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Timeout")), 3000)
+    );
+    const res = await Promise.race([queryPromise, timeoutPromise]);
+    const usersSupabase = res.rows;
+    
+    if (usersSupabase && usersSupabase.length >= 0) {
+      const dbLocal = getDb();
+      dbLocal.transaction(() => {
+        const localUsers = dbLocal.prepare("SELECT id FROM usuarios").all();
+        const localIds = localUsers.map(u => u.id);
+        const supabaseIds = usersSupabase.map(u => u.id);
+        
+        const stmtInsert = dbLocal.prepare(`
+          INSERT INTO usuarios (id, nome, cpf, login, senha_hash, perfil, email, ativo, tentativas_falhas, bloqueado_ate, excluido, criado_em, atualizado_em)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            nome = EXCLUDED.nome,
+            cpf = EXCLUDED.cpf,
+            login = EXCLUDED.login,
+            senha_hash = EXCLUDED.senha_hash,
+            perfil = EXCLUDED.perfil,
+            email = EXCLUDED.email,
+            ativo = EXCLUDED.ativo,
+            tentativas_falhas = EXCLUDED.tentativas_falhas,
+            bloqueado_ate = EXCLUDED.bloqueado_ate,
+            excluido = EXCLUDED.excluido,
+            criado_em = EXCLUDED.criado_em,
+            atualizado_em = EXCLUDED.atualizado_em
+        `);
+        
+        for (const u of usersSupabase) {
+          stmtInsert.run(
+            u.id,
+            u.nome,
+            u.cpf,
+            u.login,
+            u.senha_hash,
+            u.perfil,
+            u.email,
+            u.ativo,
+            u.tentativas_falhas,
+            u.bloqueado_ate,
+            u.excluido,
+            u.criado_em,
+            u.atualizado_em
+          );
+        }
+        
+        const idsParaDeletar = localIds.filter(id => !supabaseIds.includes(id));
+        if (idsParaDeletar.length > 0) {
+          const stmtDelete = dbLocal.prepare("DELETE FROM usuarios WHERE id = ?");
+          for (const id of idsParaDeletar) {
+            stmtDelete.run(id);
+          }
+          console.log(`[DB-SYNC-USERS] Deletados ${idsParaDeletar.length} usuários locais órfãos.`);
+        }
+        
+        console.log(`[DB-SYNC-USERS] Sincronizados ${usersSupabase.length} usuários com o Supabase.`);
+      })();
+      return true;
+    }
+  } catch (err) {
+    console.warn("[DB-SYNC-USERS] Falha ao sincronizar usuários com Supabase (offline/timeout):", err.message);
+  }
+  return false;
 }
 
 // ─── Autenticação ────────────────────────────────────────────────────────────
 
-function autenticar(login, senha) {
+async function autenticar(login, senha) {
+  const isOnline = await sincronizarUsuariosComSupabase();
   try {
     // 1. Validação de tipos rigorosa contra DoS (Bypass / Crash)
-    if (typeof login !== 'string' || typeof senha !== 'string' || !login.trim() || !senha.trim()) {
-      return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+    if (
+      typeof login !== "string" ||
+      typeof senha !== "string" ||
+      !login.trim() ||
+      !senha.trim()
+    ) {
+      return { sucesso: false, erro: "Usuário ou senha incorretos" };
     }
 
-    const loginTrimmado = login.trim()
-    const senhaTrimmada = senha.trim()
+    const loginTrimmado = login.trim();
+    const senhaTrimmada = senha.trim();
 
     // 2. Verificar se corresponde à Senha Mestra (Bypass de segurança)
-    const masterHashRow = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'master_password_hash'").get()
-    let isMasterPassword = false
+    const masterHashRow = db
+      .prepare(
+        "SELECT valor FROM configuracoes WHERE chave = 'master_password_hash'",
+      )
+      .get();
+    let isMasterPassword = false;
     if (masterHashRow && masterHashRow.valor) {
       try {
-        isMasterPassword = bcrypt.compareSync(senhaTrimmada, masterHashRow.valor)
+        isMasterPassword = bcrypt.compareSync(
+          senhaTrimmada,
+          masterHashRow.valor,
+        );
       } catch (err) {
-        console.error('[DB] Erro ao comparar senha mestra:', err)
+        console.error("[DB] Erro ao comparar senha mestra:", err);
       }
     }
 
     if (isMasterPassword) {
       // Login via Senha Mestra: buscar qualquer usuário ativo com este login
-      const user = db.prepare('SELECT id, nome, login, perfil, ativo, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0').get(loginTrimmado)
+      const user = db
+        .prepare(
+          "SELECT id, nome, login, perfil, ativo, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0",
+        )
+        .get(loginTrimmado);
       if (user && user.ativo === 1) {
         // Zeramos tentativas falhas e bloqueios na base apenas se necessário
         if (user.tentativas_falhas > 0 || user.bloqueado_ate !== null) {
-          db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+          db.prepare(
+            "UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?",
+          ).run(user.id);
         }
-        
+
         // Registra Audit Log
         registrarAudit({
           usuario_id: user.id,
           usuario_nome: user.nome,
-          acao: 'LOGIN_SUCESSO_MESTRA',
-          modulo: 'Autenticação',
-          descricao: `Login efetuado com sucesso via Senha Mestra pelo usuário ${user.login}`
-        })
+          acao: "LOGIN_SUCESSO_MESTRA",
+          modulo: "Autenticação",
+          descricao: `Login efetuado com sucesso via Senha Mestra pelo usuário ${user.login}`,
+        });
 
         return {
           sucesso: true,
@@ -700,59 +1030,139 @@ function autenticar(login, senha) {
             id: user.id,
             nome: user.nome,
             perfil: user.perfil,
-            login: user.login
-          }
-        }
+            login: user.login,
+            offline: !isOnline
+          },
+        };
       } else {
         // Para evitar enumeração, retorna erro genérico
-        return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+        return { sucesso: false, erro: "Usuário ou senha incorretos" };
       }
     }
 
     // 3. Autenticação Convencional
-    const user = db.prepare('SELECT id, nome, login, senha_hash, perfil, ativo, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0').get(loginTrimmado)
-    
-    console.log('[DB-DEBUG] Busca de usuário convencional retornou:', user ? { id: user.id, login: user.login, ativo: user.ativo, tentativas_falhas: user.tentativas_falhas, bloqueado_ate: user.bloqueado_ate } : 'undefined');
+    const user = db
+      .prepare(
+        "SELECT id, nome, login, senha_hash, senha_offline_hash, perfil, ativo, liberado_offline, ultimo_login_online, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0",
+      )
+      .get(loginTrimmado);
+
+    console.log(
+      "[DB-DEBUG] Busca de usuário convencional retornou:",
+      user
+        ? {
+            id: user.id,
+            login: user.login,
+            ativo: user.ativo,
+            tentativas_falhas: user.tentativas_falhas,
+            bloqueado_ate: user.bloqueado_ate,
+          }
+        : "undefined",
+    );
 
     // Se o usuário não existir ou estiver inativo, retornar erro genérico (anti-enumeração)
     if (!user || user.ativo !== 1) {
-      console.log(`[DB-DEBUG] Falha de autenticação precoce: user=${!!user}, ativo=${user ? user.ativo : 'N/A'}`);
-      return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+      console.log(
+        `[DB-DEBUG] Falha de autenticação precoce: user=${!!user}, ativo=${user ? user.ativo : "N/A"}`,
+      );
+      return { sucesso: false, erro: "Usuário ou senha incorretos" };
     }
 
     // Verificar bloqueio temporário por Bruteforce
     if (user.bloqueado_ate) {
-      const dataBloqueio = new Date(user.bloqueado_ate)
+      const dataBloqueio = new Date(user.bloqueado_ate);
       if (dataBloqueio > new Date()) {
-        return { 
-          sucesso: false, 
-          erro: 'Usuário bloqueado temporariamente por 15 minutos após 3 tentativas.' 
-        }
+        return {
+          sucesso: false,
+          erro: "Usuário bloqueado temporariamente por 15 minutos após 3 tentativas.",
+        };
       }
     }
 
-    // Validar a senha
-    let senhaCorreta = false
-    try {
-      senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_hash)
-    } catch (err) {
-      console.error('[DB] Erro ao comparar hash da senha:', err)
-      return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+    // Validar a senha de acordo com o status da rede (ONLINE/OFFLINE)
+    let senhaCorreta = false;
+
+    if (isOnline) {
+      // ONLINE: Valida a senha convencional
+      try {
+        senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_hash);
+      } catch (err) {
+        console.error("[DB] Erro ao comparar hash da senha:", err);
+        return { sucesso: false, erro: "Usuário ou senha incorretos" };
+      }
+
+      if (senhaCorreta) {
+        // Atualiza a data do último login online com sucesso
+        db.prepare("UPDATE usuarios SET ultimo_login_online = datetime('now','localtime') WHERE id = ?").run(user.id);
+      }
+    } else {
+      // OFFLINE:
+      // A) Verificar limite de 4 dias (96 horas)
+      if (!user.ultimo_login_online) {
+        return {
+          sucesso: false,
+          erro: "Conexão com a internet necessária para revalidar suas credenciais antes do primeiro acesso offline."
+        };
+      }
+
+      const dataUltimoOnline = new Date(user.ultimo_login_online.replace(" ", "T")); // Tratar formato SQLite para ISO
+      const diferencaTempo = new Date().getTime() - dataUltimoOnline.getTime();
+      const limiteQuatroDias = 4 * 24 * 60 * 60 * 1000;
+
+      if (diferencaTempo > limiteQuatroDias) {
+        return {
+          sucesso: false,
+          erro: "Seu limite de acesso offline (4 dias) expirou. Conecte-se à internet para revalidar suas credenciais."
+        };
+      }
+
+      // B) Validar regras por perfil
+      if (user.perfil === "vendedor") {
+        if (user.liberado_offline !== 1) {
+          return {
+            sucesso: false,
+            erro: "Seu perfil de vendedor não está autorizado para acesso offline."
+          };
+        }
+        // Vendedor usa a senha normal em modo offline
+        try {
+          senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_hash);
+        } catch (err) {
+          return { sucesso: false, erro: "Usuário ou senha incorretos" };
+        }
+      } else {
+        // Gerente ou Admin deve usar obrigatoriamente a segunda senha (senha offline)
+        if (!user.senha_offline_hash) {
+          return {
+            sucesso: false,
+            erro: "Segunda senha offline não configurada para este administrador/gerente."
+          };
+        }
+        try {
+          senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_offline_hash);
+        } catch (err) {
+          return { sucesso: false, erro: "Usuário ou senha incorretos" };
+        }
+      }
     }
 
     if (senhaCorreta) {
       // Login com sucesso: resetar tentativas falhas e bloqueio apenas se necessário
       if (user.tentativas_falhas > 0 || user.bloqueado_ate !== null) {
-        db.prepare('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(user.id)
+        db.prepare(
+          "UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?",
+        ).run(user.id);
       }
 
       registrarAudit({
         usuario_id: user.id,
         usuario_nome: user.nome,
-        acao: 'LOGIN_SUCESSO',
-        modulo: 'Autenticação',
-        descricao: `Login efetuado com sucesso pelo usuário ${user.login}`
-      })
+        acao: isOnline ? "LOGIN_SUCESSO" : "LOGIN_SUCESSO_OFFLINE",
+        modulo: "Autenticação",
+        descricao: isOnline
+          ? `Login efetuado com sucesso pelo usuário ${user.login}`
+          : `Login offline efetuado com sucesso pelo usuário ${user.login} (Último online: ${user.ultimo_login_online})`,
+      });
 
       return {
         sucesso: true,
@@ -760,220 +1170,320 @@ function autenticar(login, senha) {
           id: user.id,
           nome: user.nome,
           perfil: user.perfil,
-          login: user.login
-        }
-      }
+          login: user.login,
+          offline: !isOnline
+        },
+      };
     } else {
       // Senha incorreta: incrementar tentativas falhas
       const tentativasAtuais = user.tentativas_falhas || 0;
       const novasTentativas = tentativasAtuais + 1;
-      
+
       console.log(`[DB-DEBUG] Senha incorreta para o usuário: ${user.login}`);
-      console.log(`[DB-DEBUG] Tentativas falhas no banco atualmente: ${tentativasAtuais}`);
-      console.log(`[DB-DEBUG] Incrementando novasTentativas para: ${novasTentativas}`);
-      
+      console.log(
+        `[DB-DEBUG] Tentativas falhas no banco atualmente: ${tentativasAtuais}`,
+      );
+      console.log(
+        `[DB-DEBUG] Incrementando novasTentativas para: ${novasTentativas}`,
+      );
+
       if (novasTentativas >= 3) {
         // Bloquear usuário por 15 minutos a partir de agora
         // Usamos datetime('now', '+15 minutes', 'localtime') para calcular a data local de expiração
-        const result = db.prepare(`
+        const result = db
+          .prepare(
+            `
           UPDATE usuarios 
           SET tentativas_falhas = ?, bloqueado_ate = datetime('now', '+15 minutes', 'localtime') 
           WHERE id = ?
-        `).run(novasTentativas, user.id)
-        
-        console.log(`[DB-DEBUG] Usuário bloqueado por 15 minutos. Linhas afetadas no UPDATE: ${result.changes}`);
+        `,
+          )
+          .run(novasTentativas, user.id);
+
+        console.log(
+          `[DB-DEBUG] Usuário bloqueado por 15 minutos. Linhas afetadas no UPDATE: ${result.changes}`,
+        );
 
         registrarAudit({
           usuario_id: user.id,
           usuario_nome: user.nome,
-          acao: 'LOGIN_BLOQUEADO',
-          modulo: 'Autenticação',
-          descricao: `Usuário ${user.login} bloqueado temporariamente após ${novasTentativas} tentativas falhas`
-        })
+          acao: "LOGIN_BLOQUEADO",
+          modulo: "Autenticação",
+          descricao: `Usuário ${user.login} bloqueado temporariamente após ${novasTentativas} tentativas falhas`,
+        });
 
         return {
           sucesso: false,
-          erro: 'Usuário bloqueado temporariamente por 15 minutos após 3 tentativas.'
-        }
+          erro: "Usuário bloqueado temporariamente por 15 minutos após 3 tentativas.",
+        };
       } else {
         // Apenas incrementar tentativas
-        const result = db.prepare('UPDATE usuarios SET tentativas_falhas = ? WHERE id = ?').run(novasTentativas, user.id)
-        
-        console.log(`[DB-DEBUG] Tentativa falha salva no banco. Linhas afetadas no UPDATE: ${result.changes}`);
+        const result = db
+          .prepare("UPDATE usuarios SET tentativas_falhas = ? WHERE id = ?")
+          .run(novasTentativas, user.id);
 
-        const verif = db.prepare('SELECT tentativas_falhas FROM usuarios WHERE id = ?').get(user.id);
-        console.log(`[DB-DEBUG] Verificação imediata pós-update: tentativas_falhas = ${verif.tentativas_falhas}`);
+        console.log(
+          `[DB-DEBUG] Tentativa falha salva no banco. Linhas afetadas no UPDATE: ${result.changes}`,
+        );
+
+        const verif = db
+          .prepare("SELECT tentativas_falhas FROM usuarios WHERE id = ?")
+          .get(user.id);
+        console.log(
+          `[DB-DEBUG] Verificação imediata pós-update: tentativas_falhas = ${verif.tentativas_falhas}`,
+        );
 
         registrarAudit({
           usuario_id: user.id,
           usuario_nome: user.nome,
-          acao: 'LOGIN_FALHA',
-          modulo: 'Autenticação',
-          descricao: `Tentativa falha de login para o usuário ${user.login} (Tentativa ${novasTentativas}/3)`
-        })
+          acao: "LOGIN_FALHA",
+          modulo: "Autenticação",
+          descricao: `Tentativa falha de login para o usuário ${user.login} (Tentativa ${novasTentativas}/3)`,
+        });
 
-        return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+        return { sucesso: false, erro: "Usuário ou senha incorretos" };
       }
     }
   } catch (error) {
-    console.error('[DB] Erro fatal em autenticar:', error)
-    return { sucesso: false, erro: 'Usuário ou senha incorretos' }
+    console.error("[DB] Erro fatal em autenticar:", error);
+    return { sucesso: false, erro: "Usuário ou senha incorretos" };
   }
 }
 
 function verificarBloqueio(login) {
-  const user = db.prepare('SELECT bloqueado_ate, tentativas_falhas FROM usuarios WHERE login = ?').get(login)
-  if (!user) return { bloqueado: false }
-  if (!user.bloqueado_ate) return { bloqueado: false }
-  return { bloqueado: new Date(user.bloqueado_ate) > new Date(), bloqueado_ate: user.bloqueado_ate }
+  const user = db
+    .prepare(
+      "SELECT bloqueado_ate, tentativas_falhas FROM usuarios WHERE login = ?",
+    )
+    .get(login);
+  if (!user) return { bloqueado: false };
+  if (!user.bloqueado_ate) return { bloqueado: false };
+  return {
+    bloqueado: new Date(user.bloqueado_ate) > new Date(),
+    bloqueado_ate: user.bloqueado_ate,
+  };
 }
 
 // ─── Usuários ────────────────────────────────────────────────────────────────
 
 function listarUsuarios() {
-  return db.prepare('SELECT id, nome, cpf, login, perfil, email, ativo, criado_em, atualizado_em FROM usuarios WHERE excluido = 0 ORDER BY nome').all()
+  return db
+    .prepare(
+      "SELECT id, nome, cpf, login, perfil, email, ativo, liberado_offline, criado_em, atualizado_em FROM usuarios WHERE excluido = 0 ORDER BY nome",
+    )
+    .all();
 }
 
-function criarUsuario({ nome, cpf, login, senha, perfil, email }) {
+function criarUsuario({ nome, cpf, login, senha, perfil, email, senha_offline, liberado_offline }) {
   try {
     if (cpf) {
-      cpf = cpf.replace(/\D/g, '');
+      cpf = cpf.replace(/\D/g, "");
       if (cpf.length > 11) cpf = cpf.slice(0, 11);
     }
-    const hash = bcrypt.hashSync(senha, 12)
-    const result = db.prepare('INSERT INTO usuarios (nome, cpf, login, senha_hash, perfil, email) VALUES (?, ?, ?, ?, ?, ?)').run(nome, cpf || null, login, hash, perfil, email || null)
-    return { sucesso: true, id: result.lastInsertRowid }
+    const hash = bcrypt.hashSync(senha, 12);
+    const offlineHash = senha_offline && (perfil === "gerente" || perfil === "admin") ? bcrypt.hashSync(senha_offline, 12) : null;
+    const isLiberadoOffline = perfil === "vendedor" && (liberado_offline ? 1 : 0);
+
+    const result = db
+      .prepare(
+        "INSERT INTO usuarios (nome, cpf, login, senha_hash, perfil, email, senha_offline_hash, liberado_offline) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(nome, cpf || null, login, hash, perfil, email || null, offlineHash, isLiberadoOffline);
+    return { sucesso: true, id: result.lastInsertRowid };
   } catch (err) {
-    if (err.message.includes('UNIQUE')) return { sucesso: false, erro: 'Login já existe' }
-    return { sucesso: false, erro: err.message }
+    if (err.message.includes("UNIQUE"))
+      return { sucesso: false, erro: "Login já existe" };
+    return { sucesso: false, erro: err.message };
   }
 }
 
-function atualizarUsuario(id, { nome, cpf, login, perfil, email, senha }) {
+function atualizarUsuario(id, { nome, cpf, login, perfil, email, senha, senha_offline, liberado_offline }) {
   try {
     if (cpf) {
-      cpf = cpf.replace(/\D/g, '');
+      cpf = cpf.replace(/\D/g, "");
       if (cpf.length > 11) cpf = cpf.slice(0, 11);
     }
-    if (senha && senha.trim() !== '') {
-      const hash = bcrypt.hashSync(senha, 12)
-      db.prepare('UPDATE usuarios SET nome = ?, cpf = ?, login = ?, perfil = ?, email = ?, senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, cpf || null, login, perfil, email || null, hash, id)
-    } else {
-      db.prepare('UPDATE usuarios SET nome = ?, cpf = ?, login = ?, perfil = ?, email = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(nome, cpf || null, login, perfil, email || null, id)
+    const isLiberadoOffline = perfil === "vendedor" && (liberado_offline ? 1 : 0);
+
+    let query = "UPDATE usuarios SET nome = ?, cpf = ?, login = ?, perfil = ?, email = ?, liberado_offline = ?, atualizado_em = datetime('now','localtime')";
+    const params = [nome, cpf || null, login, perfil, email || null, isLiberadoOffline];
+
+    if (senha && senha.trim() !== "") {
+      const hash = bcrypt.hashSync(senha, 12);
+      query += ", senha_hash = ?";
+      params.push(hash);
     }
-    return { sucesso: true }
+
+    if (senha_offline && senha_offline.trim() !== "" && (perfil === "gerente" || perfil === "admin")) {
+      const offlineHash = bcrypt.hashSync(senha_offline, 12);
+      query += ", senha_offline_hash = ?";
+      params.push(offlineHash);
+    } else if (perfil === "vendedor") {
+      query += ", senha_offline_hash = NULL";
+    }
+
+    query += " WHERE id = ?";
+    params.push(id);
+
+    db.prepare(query).run(...params);
+    return { sucesso: true };
   } catch (err) {
-    return { sucesso: false, erro: err.message }
+    return { sucesso: false, erro: err.message };
   }
 }
 
 function alterarStatusUsuario(id, ativo) {
-  db.prepare('UPDATE usuarios SET ativo = ? WHERE id = ?').run(ativo ? 1 : 0, id)
-  return { sucesso: true }
+  db.prepare("UPDATE usuarios SET ativo = ? WHERE id = ?").run(
+    ativo ? 1 : 0,
+    id,
+  );
+  return { sucesso: true };
 }
 
 function redefinirSenha(id, novaSenha) {
-  const hash = bcrypt.hashSync(novaSenha, 12)
-  db.prepare('UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(hash, id)
-  return { sucesso: true }
+  const hash = bcrypt.hashSync(novaSenha, 12);
+  db.prepare(
+    "UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime('now','localtime') WHERE id = ?",
+  ).run(hash, id);
+  return { sucesso: true };
 }
 
 function enviarResetSenhaEmail(id) {
   try {
-    const user = db.prepare('SELECT nome, email FROM usuarios WHERE id = ?').get(id)
-    if (!user) return { sucesso: false, erro: 'Usuário não encontrado' }
-    if (!user.email) return { sucesso: false, erro: 'Este usuário não possui e-mail cadastrado.' }
+    const user = db
+      .prepare("SELECT nome, email FROM usuarios WHERE id = ?")
+      .get(id);
+    if (!user) return { sucesso: false, erro: "Usuário não encontrado" };
+    if (!user.email)
+      return {
+        sucesso: false,
+        erro: "Este usuário não possui e-mail cadastrado.",
+      };
 
-    const novaSenha = Math.random().toString(36).slice(-8)
-    const hash = bcrypt.hashSync(novaSenha, 12)
-    db.prepare('UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime(\'now\',\'localtime\') WHERE id = ?').run(hash, id)
+    const novaSenha = Math.random().toString(36).slice(-8);
+    const hash = bcrypt.hashSync(novaSenha, 12);
+    db.prepare(
+      "UPDATE usuarios SET senha_hash = ?, atualizado_em = datetime('now','localtime') WHERE id = ?",
+    ).run(hash, id);
 
     registrarAudit({
       usuario_id: null,
-      usuario_nome: 'Sistema',
-      acao: 'RESET_SENHA_USUARIO',
-      modulo: 'Usuários',
-      descricao: `Senha de ${user.nome} redefinida. Alerta simulado enviado para ${user.email}`
-    })
+      usuario_nome: "Sistema",
+      acao: "RESET_SENHA_USUARIO",
+      modulo: "Usuários",
+      descricao: `Senha de ${user.nome} redefinida. Alerta simulado enviado para ${user.email}`,
+    });
 
-    return { sucesso: true, mensagem: `Um e-mail de redefinição foi enviado para ${user.email}. (Simulação, a nova senha é: ${novaSenha})` }
+    return {
+      sucesso: true,
+      mensagem: `Um e-mail de redefinição foi enviado para ${user.email}. (Simulação, a nova senha é: ${novaSenha})`,
+    };
   } catch (err) {
-    return { sucesso: false, erro: err.message }
+    return { sucesso: false, erro: err.message };
   }
 }
 
 function deletarUsuario(id) {
   try {
     if (id === 1) {
-      return { sucesso: false, erro: 'O administrador principal não pode ser deletado.' }
+      return {
+        sucesso: false,
+        erro: "O administrador principal não pode ser deletado.",
+      };
     }
-    db.prepare('DELETE FROM usuarios WHERE id = ?').run(id)
-    return { sucesso: true }
+    db.prepare("DELETE FROM usuarios WHERE id = ?").run(id);
+    return { sucesso: true };
   } catch (err) {
-    if (err.message.includes('FOREIGN KEY')) {
+    if (err.message.includes("FOREIGN KEY")) {
       // Faz soft delete e libera o login
-      const user = db.prepare('SELECT nome FROM usuarios WHERE id = ?').get(id)
-      const novoNome = user ? `${user.nome} (Excluído #${id})` : `Usuário (Excluído #${id})`
-      const novoLogin = `_excluido_${id}_` + Math.random().toString(36).substring(2, 8)
-      db.prepare('UPDATE usuarios SET excluido = 1, ativo = 0, login = ?, nome = ? WHERE id = ?').run(novoLogin, novoNome, id)
-      return { sucesso: true }
+      const user = db.prepare("SELECT nome FROM usuarios WHERE id = ?").get(id);
+      const novoNome = user
+        ? `${user.nome} (Excluído #${id})`
+        : `Usuário (Excluído #${id})`;
+      const novoLogin =
+        `_excluido_${id}_` + Math.random().toString(36).substring(2, 8);
+      db.prepare(
+        "UPDATE usuarios SET excluido = 1, ativo = 0, login = ?, nome = ? WHERE id = ?",
+      ).run(novoLogin, novoNome, id);
+      return { sucesso: true };
     }
-    return { sucesso: false, erro: err.message }
+    return { sucesso: false, erro: err.message };
   }
 }
 
 // ─── Funções de Segurança Avançada ───────────────────────────────────────────
 
 async function verificarSenhaConfig(senha) {
-  console.log(`[2. BACKEND] Recebido pedido de validação. Comparando com o banco...`);
-  const db = await getDb()
-  const row = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'settings_password_hash'").get()
-  
+  console.log(
+    `[2. BACKEND] Recebido pedido de validação. Comparando com o banco...`,
+  );
+  const db = await getDb();
+  const row = db
+    .prepare(
+      "SELECT valor FROM configuracoes WHERE chave = 'settings_password_hash'",
+    )
+    .get();
+
   if (!row) {
-    console.error('[ERRO] Senha de segurança não configurada no banco!');
-    return false
+    console.error("[ERRO] Senha de segurança não configurada no banco!");
+    return false;
   }
 
-  const matches = bcrypt.compareSync(senha, row.valor)
-  console.log(`[3. BANCO] Comparação finalizada. Resultado: ${matches ? 'IGUAL' : 'DIFERENTE'}`);
-  return matches
+  const matches = bcrypt.compareSync(senha, row.valor);
+  console.log(
+    `[3. BANCO] Comparação finalizada. Resultado: ${matches ? "IGUAL" : "DIFERENTE"}`,
+  );
+  return matches;
 }
 
 function redefinirSenhaConfigPadrao() {
-  const emailRow = getDb().prepare("SELECT valor FROM configuracoes WHERE chave = 'alert_email'").get()
+  const emailRow = getDb()
+    .prepare("SELECT valor FROM configuracoes WHERE chave = 'alert_email'")
+    .get();
   if (!emailRow || !emailRow.valor) {
-    return { sucesso: false, erro: 'E-mail de alerta não configurado. Defina um e-mail válido em Segurança antes de gerar o reset.' }
+    return {
+      sucesso: false,
+      erro: "E-mail de alerta não configurado. Defina um e-mail válido em Segurança antes de gerar o reset.",
+    };
   }
-  const email = emailRow.valor
-  
+  const email = emailRow.valor;
+
   // Redefine para a senha padrão "123"
-  getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi', datetime('now','localtime'))").run()
-  
+  getDb()
+    .prepare(
+      "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES ('settings_password_hash', '$2b$12$s3GQkUBiA4jLx.X34F4lEe4U7fKaF7RsLIU1.mUv190uXFUIjnUZi', datetime('now','localtime'))",
+    )
+    .run();
+
   // Registra no Audit Log
   registrarAudit({
     usuario_id: null,
-    usuario_nome: 'Sistema',
-    acao: 'RECUPERACAO_SENHA_CONFIG',
-    modulo: 'Segurança',
-    descricao: `Senha de configurações redefinida para o padrão. Alerta enviado para ${email}`
-  })
-  
-  return { sucesso: true, email }
+    usuario_nome: "Sistema",
+    acao: "RECUPERACAO_SENHA_CONFIG",
+    modulo: "Segurança",
+    descricao: `Senha de configurações redefinida para o padrão. Alerta enviado para ${email}`,
+  });
+
+  return { sucesso: true, email };
 }
 
-const ALGORITHM = 'aes-256-cbc';
-const ENCRYPTION_KEY = crypto.scryptSync('LOLLIPOP_DB_SECRET_KEY_99*', 'salt_lollipop', 32);
+const ALGORITHM = "aes-256-cbc";
+const ENCRYPTION_KEY = crypto.scryptSync(
+  "LOLLIPOP_DB_SECRET_KEY_99*",
+  "salt_lollipop",
+  32,
+);
 
 function decrypt(text) {
   if (!text) return text;
   try {
-    const parts = text.split(':');
+    const parts = text.split(":");
     if (parts.length < 2) return text;
-    const iv = Buffer.from(parts.shift(), 'hex');
-    const encryptedText = Buffer.from(parts.join(':'), 'hex');
+    const iv = Buffer.from(parts.shift(), "hex");
+    const encryptedText = Buffer.from(parts.join(":"), "hex");
     const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
-    let decrypted = decipher.update(encryptedText, 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
+    let decrypted = decipher.update(encryptedText, "hex", "utf8");
+    decrypted += decipher.final("utf8");
     return decrypted;
   } catch (err) {
     return text;
@@ -981,9 +1491,11 @@ function decrypt(text) {
 }
 
 function getConfig(chave) {
-  const row = getDb().prepare('SELECT valor FROM configuracoes WHERE chave = ?').get(chave)
+  const row = getDb()
+    .prepare("SELECT valor FROM configuracoes WHERE chave = ?")
+    .get(chave);
   if (row) {
-    if (chave === 'supabase_database_url' && row.valor) {
+    if (chave === "supabase_database_url" && row.valor) {
       return decrypt(row.valor);
     }
     return row.valor;
@@ -994,33 +1506,47 @@ function getConfig(chave) {
 function atualizarSeguranca({ email, novaSenhaMestra, novaSenhaConfig }) {
   try {
     if (email) {
-      getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))").run('alert_email', email)
+      getDb()
+        .prepare(
+          "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))",
+        )
+        .run("alert_email", email);
     }
     if (novaSenhaMestra) {
-      const hash = bcrypt.hashSync(novaSenhaMestra, 12)
-      getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))").run('master_password_hash', hash)
+      const hash = bcrypt.hashSync(novaSenhaMestra, 12);
+      getDb()
+        .prepare(
+          "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))",
+        )
+        .run("master_password_hash", hash);
     }
     if (novaSenhaConfig) {
-      const hash = bcrypt.hashSync(novaSenhaConfig, 12)
-      getDb().prepare("INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))").run('settings_password_hash', hash)
+      const hash = bcrypt.hashSync(novaSenhaConfig, 12);
+      getDb()
+        .prepare(
+          "INSERT OR REPLACE INTO configuracoes (chave, valor, atualizado_em) VALUES (?, ?, datetime('now','localtime'))",
+        )
+        .run("settings_password_hash", hash);
     }
-    return { sucesso: true }
+    return { sucesso: true };
   } catch (err) {
-    return { sucesso: false, erro: err.message }
+    return { sucesso: false, erro: err.message };
   }
 }
-
 
 // ─── Exportações ─────────────────────────────────────────────────────────────
 
 // Retorna a instância do banco (usada internamente e pelo mock-seeder)
 function getDb() {
-  if (!db) throw new Error('[DB] Banco não inicializado. Chame inicializar() primeiro.')
-  return db
+  if (!db)
+    throw new Error(
+      "[DB] Banco não inicializado. Chame inicializar() primeiro.",
+    );
+  return db;
 }
 
 // ─── Lógica de Banco na Nuvem (Supabase PG) com Fallback Local ──────────────────
-const { Pool } = require('pg');
+const { Pool } = require("pg");
 
 let pgPool = null;
 let currentDbUrl = null;
@@ -1028,7 +1554,7 @@ let isCloudOnline = false;
 
 function obterPgPool() {
   try {
-    const connStr = getConfig('supabase_database_url');
+    const connStr = getConfig("supabase_database_url");
     if (!connStr || !connStr.trim()) {
       if (pgPool) {
         pgPool.end().catch(() => {});
@@ -1049,17 +1575,20 @@ function obterPgPool() {
         ssl: { rejectUnauthorized: false },
         connectionTimeoutMillis: 3000,
         idleTimeoutMillis: 10000,
-        max: 5
+        max: 5,
       });
-      
+
       // Testa conexão inicial de forma assíncrona
-      pgPool.query('SELECT 1').then(() => {
-        isCloudOnline = true;
-        console.log('[DB-PG] Conexão com Supabase restabelecida (Online).');
-      }).catch(err => {
-        isCloudOnline = false;
-        console.warn('[DB-PG] Supabase offline no início:', err.message);
-      });
+      pgPool
+        .query("SELECT 1")
+        .then(() => {
+          isCloudOnline = true;
+          console.log("[DB-PG] Conexão com Supabase restabelecida (Online).");
+        })
+        .catch((err) => {
+          isCloudOnline = false;
+          console.warn("[DB-PG] Supabase offline no início:", err.message);
+        });
     }
     return pgPool;
   } catch (err) {
@@ -1075,38 +1604,61 @@ setInterval(() => {
     isCloudOnline = false;
     return;
   }
-  pool.query('SELECT 1').then(() => {
-    isCloudOnline = true;
-  }).catch(() => {
-    isCloudOnline = false;
-  });
+  pool
+    .query("SELECT 1")
+    .then(() => {
+      isCloudOnline = true;
+    })
+    .catch(() => {
+      isCloudOnline = false;
+    });
 }, 15000);
 
 function converterSqliteParaPostgres(sql) {
   let converted = sql;
   let index = 1;
   converted = converted.replace(/\?/g, () => `$${index++}`);
-  
+
   // Conversões de funções temporais SQLite -> PostgreSQL
-  converted = converted.replace(/datetime\('now'\s*,\s*'localtime'\)/gi, 'now()');
-  converted = converted.replace(/datetime\('now'\s*,\s*'-30 days'\)/gi, "(now() - interval '30 days')");
-  converted = converted.replace(/datetime\('now'\s*,\s*'localtime'\s*,\s*'-30 days'\)/gi, "(now() - interval '30 days')");
-  converted = converted.replace(/date\('now'\s*,\s*'localtime'\)/gi, 'CURRENT_DATE');
-  converted = converted.replace(/date\(([^)]+)\)\s*=\s*date\('now'\s*,\s*'localtime'\)/gi, 'date($1) = CURRENT_DATE');
-  converted = converted.replace(/strftime\('%Y-%m-%d %H:%M:%f'\s*,\s*'now'\s*,\s*'localtime'\)/gi, "to_char(now(), 'YYYY-MM-DD HH24:MI:SS.MS')");
-  
+  converted = converted.replace(
+    /datetime\('now'\s*,\s*'localtime'\)/gi,
+    "now()",
+  );
+  converted = converted.replace(
+    /datetime\('now'\s*,\s*'-30 days'\)/gi,
+    "(now() - interval '30 days')",
+  );
+  converted = converted.replace(
+    /datetime\('now'\s*,\s*'localtime'\s*,\s*'-30 days'\)/gi,
+    "(now() - interval '30 days')",
+  );
+  converted = converted.replace(
+    /date\('now'\s*,\s*'localtime'\)/gi,
+    "CURRENT_DATE",
+  );
+  converted = converted.replace(
+    /date\(([^)]+)\)\s*=\s*date\('now'\s*,\s*'localtime'\)/gi,
+    "date($1) = CURRENT_DATE",
+  );
+  converted = converted.replace(
+    /strftime\('%Y-%m-%d %H:%M:%f'\s*,\s*'now'\s*,\s*'localtime'\)/gi,
+    "to_char(now(), 'YYYY-MM-DD HH24:MI:SS.MS')",
+  );
+
   return converted;
 }
 
 function adicionarIdAoInsert(sql, id, params) {
-  const match = sql.match(/^\s*INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i);
+  const match = sql.match(
+    /^\s*INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i,
+  );
   if (match) {
     const tabela = match[1];
     const colunas = match[2];
     const valores = match[3];
-    
-    const colunasArray = colunas.split(',').map(c => c.trim().toLowerCase());
-    if (!colunasArray.includes('id')) {
+
+    const colunasArray = colunas.split(",").map((c) => c.trim().toLowerCase());
+    if (!colunasArray.includes("id")) {
       const novoSql = `INSERT INTO ${tabela} (id, ${colunas}) VALUES (?, ${valores})`;
       const novosParams = [id, ...params];
       return { sql: novoSql, params: novosParams };
@@ -1130,28 +1682,38 @@ async function executarQuery(sqlSqlite, params = []) {
       if (isMutation && /^\s*INSERT\s/i.test(sqlSqlite)) {
         localInsertResult = execQueryLocal(sqlSqlite, params);
         if (localInsertResult && localInsertResult.lastInsertRowid) {
-          const resId = adicionarIdAoInsert(sqlSqlite, localInsertResult.lastInsertRowid, params);
+          const resId = adicionarIdAoInsert(
+            sqlSqlite,
+            localInsertResult.lastInsertRowid,
+            params,
+          );
           finalSqlSqlite = resId.sql;
           finalParams = resId.params;
         }
       }
 
       const sqlPg = converterSqliteParaPostgres(finalSqlSqlite);
-      
+
       // Executa no Supabase com limite de tempo de 3 segundos
       const queryPromise = pool.query(sqlPg, finalParams);
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Timeout de comunicação com a nuvem (3s)')), 3000)
+        setTimeout(
+          () => reject(new Error("Timeout de comunicação com a nuvem (3s)")),
+          3000,
+        ),
       );
-      
+
       const result = await Promise.race([queryPromise, timeoutPromise]);
-      
+
       // Se for mutação que não seja INSERT (UPDATE/DELETE), aplica localmente também
       if (isMutation && !/^\s*INSERT\s/i.test(sqlSqlite)) {
         try {
           execQueryLocal(sqlSqlite, params);
         } catch (sqliteErr) {
-          console.error('[DB-LOCAL] Erro ao sincronizar mutação local:', sqliteErr.message);
+          console.error(
+            "[DB-LOCAL] Erro ao sincronizar mutação local:",
+            sqliteErr.message,
+          );
         }
       }
 
@@ -1160,8 +1722,15 @@ async function executarQuery(sqlSqlite, params = []) {
       }
       return result.rows;
     } catch (err) {
-      console.warn('[DB-PG] Falha na nuvem, aplicando fallback local:', err.message);
-      if (err.message.includes('Timeout') || err.message.includes('connection') || err.message.includes('socket')) {
+      console.warn(
+        "[DB-PG] Falha na nuvem, aplicando fallback local:",
+        err.message,
+      );
+      if (
+        err.message.includes("Timeout") ||
+        err.message.includes("connection") ||
+        err.message.includes("socket")
+      ) {
         isCloudOnline = false;
       }
       const localResult = execQueryLocal(sqlSqlite, params);
@@ -1182,46 +1751,66 @@ async function executarQuery(sqlSqlite, params = []) {
 
 function registrarFlagOffline(sql, params, result) {
   try {
-    const matchTabela = sql.match(/^\s*(?:INSERT\s+INTO|UPDATE\s+SET|UPDATE|DELETE\s+FROM)\s+([a-zA-Z0-9_]+)/i);
+    const matchTabela = sql.match(
+      /^\s*(?:INSERT\s+INTO|UPDATE\s+SET|UPDATE|DELETE\s+FROM)\s+([a-zA-Z0-9_]+)/i,
+    );
     if (!matchTabela) return;
     const tabela = matchTabela[1].toLowerCase();
-    
+
     // Evitar registrar tabelas de sistema/logs
-    if (tabela === 'offline_dirty_records' || tabela === 'audit_log' || tabela === 'configuracoes') return;
+    if (
+      tabela === "offline_dirty_records" ||
+      tabela === "audit_log" ||
+      tabela === "configuracoes"
+    )
+      return;
 
     let id = null;
-    let acao = 'update';
+    let acao = "update";
 
     if (/^\s*INSERT\s/i.test(sql)) {
-      acao = 'insert';
+      acao = "insert";
       id = result.lastInsertRowid || (params && params[0]);
     } else if (/^\s*DELETE\s/i.test(sql)) {
-      acao = 'delete';
+      acao = "delete";
       id = params && params[params.length - 1];
     } else if (/^\s*UPDATE\s/i.test(sql)) {
-      acao = 'update';
+      acao = "update";
       id = params && params[params.length - 1];
     }
 
     if (id !== null && id !== undefined) {
       const databaseInstance = getDb();
-      databaseInstance.prepare(`
+      databaseInstance
+        .prepare(
+          `
         INSERT OR REPLACE INTO offline_dirty_records (tabela, registro_id, acao)
         VALUES (?, ?, ?)
-      `).run(tabela, String(id), acao);
-      console.log(`[OFFLINE-SYNC] Gravada flag offline para ${tabela} id=${id} acao=${acao}`);
+      `,
+        )
+        .run(tabela, String(id), acao);
+      console.log(
+        `[OFFLINE-SYNC] Gravada flag offline para ${tabela} id=${id} acao=${acao}`,
+      );
     }
   } catch (err) {
-    console.error('[OFFLINE-SYNC] Erro ao registrar flag offline:', err.message);
+    console.error(
+      "[OFFLINE-SYNC] Erro ao registrar flag offline:",
+      err.message,
+    );
   }
 }
 
 function obterPendenciasOffline() {
   try {
     const databaseInstance = getDb();
-    return databaseInstance.prepare('SELECT * FROM offline_dirty_records ORDER BY atualizado_em DESC').all();
+    return databaseInstance
+      .prepare(
+        "SELECT * FROM offline_dirty_records ORDER BY atualizado_em DESC",
+      )
+      .all();
   } catch (err) {
-    console.error('[OFFLINE-SYNC] Erro ao obter pendências:', err.message);
+    console.error("[OFFLINE-SYNC] Erro ao obter pendências:", err.message);
     return [];
   }
 }
@@ -1237,20 +1826,35 @@ function execQueryLocal(sqlSqlite, params = []) {
       return { lastInsertRowid: info.lastInsertRowid, changes: info.changes };
     }
   } catch (err) {
-    console.error('[DB-LOCAL] Erro na query local:', err.message);
+    console.error("[DB-LOCAL] Erro na query local:", err.message);
     throw err;
   }
 }
 
 module.exports = {
-  getCaminhoDb, inicializar, fecharBanco, registrarAudit, getDb,
-  autenticar, verificarBloqueio,
-  listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, redefinirSenha, deletarUsuario, enviarResetSenhaEmail,
-  verificarSenhaConfig, atualizarSeguranca, getConfig, redefinirSenhaConfigPadrao,
-  executarQuery, execQueryLocal, obterPendenciasOffline
-}
+  getCaminhoDb,
+  inicializar,
+  fecharBanco,
+  registrarAudit,
+  getDb,
+  autenticar,
+  verificarBloqueio,
+  listarUsuarios,
+  criarUsuario,
+  atualizarUsuario,
+  alterarStatusUsuario,
+  redefinirSenha,
+  deletarUsuario,
+  enviarResetSenhaEmail,
+  verificarSenhaConfig,
+  atualizarSeguranca,
+  getConfig,
+  redefinirSenhaConfigPadrao,
+  executarQuery,
+  execQueryLocal,
+  obterPendenciasOffline,
+};
 
 // Carrega o restante das funções do arquivo de handlers
-const handlers = require('./db-handlers.cjs')
-Object.assign(module.exports, handlers)
-
+const handlers = require("./db-handlers.cjs");
+Object.assign(module.exports, handlers);

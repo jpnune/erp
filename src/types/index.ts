@@ -16,6 +16,10 @@ export interface Usuario {
   ativo: number
   tentativas_falhas?: number
   bloqueado_ate?: string | null
+  ultimo_login_online?: string | null
+  liberado_offline?: number // 0 ou 1
+  senha_offline?: string // Apenas em trânsito/payload
+  offline?: boolean // Indica se logou no modo offline
   criado_em: string
   atualizado_em: string
 }

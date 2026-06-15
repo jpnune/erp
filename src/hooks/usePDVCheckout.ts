@@ -81,7 +81,7 @@ export function usePDVCheckout(
   function handleFormaPagamento(forma: string) {
     if (forma === 'dinheiro') {
       setFormaSelecionada('dinheiro')
-      setValorRecebidoDinheiro(total.toString())
+      setValorRecebidoDinheiro(total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
     } else if (forma === 'vale') {
       if (!clienteSelecionado) return toast.error('Selecione um cliente para usar o Vale-Troca')
       if (clienteSelecionado.saldo_vale_troca < total) {
