@@ -2,7 +2,7 @@
 
 Sistema de Gestão Empresarial (ERP) desktop multiplataforma, com arquitetura offline-first e sincronização em nuvem.
 
-login: [https://erp-git-main-joao-paulo-s-projects-68291a6f.vercel.app/login]
+login: [https://erp-gold-xi.vercel.app/login]
 
 ---
 
