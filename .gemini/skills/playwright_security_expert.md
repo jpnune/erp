@@ -83,9 +83,9 @@ O software ERP Lollipop utiliza verificação dinâmica de hardware para garanti
 test('Blindagem contra DoS por injeção de tipos via IPC', async ({ window }) => {
   const payloadsInvalidos = [
     { login: null, senha: null },
-    { login: undefined, senha: '123' },
+    { login: undefined, senha:  },
     { login: 'usuario_invalido', senha: {} },
-    { login: [], senha: 12345 }
+    { login: [], senha: }
   ];
 
   for (const payload of payloadsInvalidos) {

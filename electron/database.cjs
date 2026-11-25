@@ -305,7 +305,7 @@ function inicializar() {
   }
 
   criarIndices();
-  // criarUsuarioAdminPadrao(); // Desativado para manter apenas os usuários criados manualmente no banco
+  criarUsuarioAdminPadrao();
   criarDadosMestresIniciais();
   criarConfigsPadrao();
   aplicarNodeIdNaSequencia();
@@ -631,16 +631,16 @@ function criarTabelas() {
 }
 
 function criarUsuarioAdminPadrao() {
-  const admin = db.prepare("SELECT id FROM usuarios WHERE id = 1").get();
+  const admin = db.prepare("SELECT id FROM usuarios WHERE login = 'adm'").get();
+  const hash = bcrypt.hashSync("123", 12);
   if (!admin) {
-    const hash = bcrypt.hashSync("IA*591", 12);
     db.prepare(
       `
-      INSERT INTO usuarios (nome, login, senha_hash, perfil)
-      VALUES (?, ?, ?, ?)
+      INSERT INTO usuarios (nome, login, senha_hash, senha_offline_hash, perfil, ativo, liberado_offline, ultimo_login_online)
+      VALUES (?, ?, ?, ?, 'admin', 1, 1, datetime('now','localtime'))
     `,
-    ).run("joao paulo", "joao paulo", hash, "admin");
-    console.log("[DB] Usuário admin criado");
+    ).run("Administrador", "adm", hash, hash);
+    console.log("[DB] Usuário padrão 'adm' criado com senha '123'");
   }
 }
 
@@ -1095,53 +1095,17 @@ async function autenticar(login, senha) {
         db.prepare("UPDATE usuarios SET ultimo_login_online = datetime('now','localtime') WHERE id = ?").run(user.id);
       }
     } else {
-      // OFFLINE:
-      // A) Verificar limite de 4 dias (96 horas)
-      if (!user.ultimo_login_online) {
-        return {
-          sucesso: false,
-          erro: "Conexão com a internet necessária para revalidar suas credenciais antes do primeiro acesso offline."
-        };
-      }
-
-      const dataUltimoOnline = new Date(user.ultimo_login_online.replace(" ", "T")); // Tratar formato SQLite para ISO
-      const diferencaTempo = new Date().getTime() - dataUltimoOnline.getTime();
-      const limiteQuatroDias = 4 * 24 * 60 * 60 * 1000;
-
-      if (diferencaTempo > limiteQuatroDias) {
-        return {
-          sucesso: false,
-          erro: "Seu limite de acesso offline (4 dias) expirou. Conecte-se à internet para revalidar suas credenciais."
-        };
-      }
-
-      // B) Validar regras por perfil
-      if (user.perfil === "vendedor") {
-        if (user.liberado_offline !== 1) {
-          return {
-            sucesso: false,
-            erro: "Seu perfil de vendedor não está autorizado para acesso offline."
-          };
+      // OFFLINE / PROJETO ESCOLAR:
+      // Valida com senha convencional (senha_hash) ou segunda senha (senha_offline_hash)
+      try {
+        if (user.senha_hash && bcrypt.compareSync(senhaTrimmada, user.senha_hash)) {
+          senhaCorreta = true;
+        } else if (user.senha_offline_hash && bcrypt.compareSync(senhaTrimmada, user.senha_offline_hash)) {
+          senhaCorreta = true;
         }
-        // Vendedor usa a senha normal em modo offline
-        try {
-          senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_hash);
-        } catch (err) {
-          return { sucesso: false, erro: "Usuário ou senha incorretos" };
-        }
-      } else {
-        // Gerente ou Admin deve usar obrigatoriamente a segunda senha (senha offline)
-        if (!user.senha_offline_hash) {
-          return {
-            sucesso: false,
-            erro: "Segunda senha offline não configurada para este administrador/gerente."
-          };
-        }
-        try {
-          senhaCorreta = bcrypt.compareSync(senhaTrimmada, user.senha_offline_hash);
-        } catch (err) {
-          return { sucesso: false, erro: "Usuário ou senha incorretos" };
-        }
+      } catch (err) {
+        console.error("[DB] Erro ao comparar hash da senha em modo offline:", err);
+        return { sucesso: false, erro: "Usuário ou senha incorretos" };
       }
     }
 
