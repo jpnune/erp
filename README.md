@@ -2,7 +2,7 @@
 
 Sistema de Gestão Empresarial (ERP) desktop multiplataforma, com arquitetura offline-first e sincronização em nuvem.
 
-login: [https://erp-gold-xi.vercel.app]
+[pagina de login](https://erp-gold-xi.vercel.app)
 
 ---
 
