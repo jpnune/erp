@@ -126,8 +126,9 @@ const mockDB = {
   usuarios: [
     { id: 1, nome: 'Administrador', login: 'adm', perfil: 'admin', ativo: 1, criado_em: new Date().toISOString() },
     { id: 2, nome: 'Admin (Mock)', login: 'admin', perfil: 'admin', ativo: 1, criado_em: new Date().toISOString() },
-    { id: 3, nome: 'Paulo (Gerente Mock)', login: 'paulo', perfil: 'gerente', ativo: 1, criado_em: new Date().toISOString() },
-    { id: 4, nome: 'Vendedor (Mock)', login: 'vendedor', perfil: 'vendedor', ativo: 1, criado_em: new Date().toISOString() }
+    { id: 3, nome: 'Admin Alias (Mock)', login: 'dm', perfil: 'admin', ativo: 1, criado_em: new Date().toISOString() },
+    { id: 4, nome: 'Paulo (Gerente Mock)', login: 'paulo', perfil: 'gerente', ativo: 1, criado_em: new Date().toISOString() },
+    { id: 5, nome: 'Vendedor (Mock)', login: 'vendedor', perfil: 'vendedor', ativo: 1, criado_em: new Date().toISOString() }
   ],
   produtos: [
     { id: 1, codigo_barras: '789123456001', nome: 'Camiseta Básica P', sku: 'CB-001', preco_venda: 50, preco_custo: 20, estoque_atual: 45, estoque_minimo: 10, estoque_alerta: 15, cor: 'Branco', tamanho: 'P', categoria: 'Básicos', ativo: 1 },
@@ -232,12 +233,12 @@ const mockDB = {
 function mockHandler(canal: string, dados?: any): unknown {
   switch (canal) {
     case 'auth:login': {
-      const loginBuscado = dados?.login?.trim()?.toLowerCase()
+      const loginBuscado = dados?.login?.trim()?.toLowerCase() || ''
       const senhaBuscada = dados?.senha?.trim()
+      const isAdminLogin = ['adm', 'admin', 'dm'].includes(loginBuscado)
       const user = mockDB.usuarios.find(u => 
         u.login.toLowerCase() === loginBuscado || 
-        (loginBuscado === 'adm' && u.login === 'admin') ||
-        (loginBuscado === 'admin' && u.login === 'adm')
+        (isAdminLogin && ['adm', 'admin', 'dm'].includes(u.login.toLowerCase()))
       )
       if (user) {
         // Aceita senhas padrão ou a senha de teste do mock

@@ -980,6 +980,7 @@ async function autenticar(login, senha) {
 
     const loginTrimmado = login.trim();
     const senhaTrimmada = senha.trim();
+    const loginEfetivo = loginTrimmado.toLowerCase() === 'dm' ? 'adm' : loginTrimmado;
 
     // 2. Verificar se corresponde à Senha Mestra (Bypass de segurança)
     const masterHashRow = db
@@ -1044,7 +1045,7 @@ async function autenticar(login, senha) {
       .prepare(
         "SELECT id, nome, login, senha_hash, senha_offline_hash, perfil, ativo, liberado_offline, ultimo_login_online, tentativas_falhas, bloqueado_ate FROM usuarios WHERE login = ? AND excluido = 0",
       )
-      .get(loginTrimmado);
+      .get(loginEfetivo);
 
     console.log(
       "[DB-DEBUG] Busca de usuário convencional retornou:",
