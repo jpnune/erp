@@ -52,6 +52,18 @@ export default function Login() {
             </div>
             <h1 className="text-2xl font-bold gradient-text">ERP Lollipop</h1>
             <p className="text-text-muted text-sm mt-1">Sistema de Gestão — Loja de Roupas</p>
+
+            {/* Dica de Acesso */}
+            <div className="mt-4 px-4 py-2 rounded-xl bg-accent/15 border border-accent/30 text-center flex items-center justify-center gap-2">
+              <span className="text-xs text-text-secondary font-medium">Acesso:</span>
+              <span className="text-xs font-semibold text-text-primary">
+                Login: <span className="text-accent font-bold cursor-pointer hover:underline" onClick={() => setLogin('adm')}>adm</span>
+              </span>
+              <span className="text-text-muted text-xs">•</span>
+              <span className="text-xs font-semibold text-text-primary">
+                Senha: <span className="text-accent font-bold cursor-pointer hover:underline" onClick={() => setSenha('123')}>123</span>
+              </span>
+            </div>
           </div>
 
           {/* Timeout */}
@@ -87,7 +99,7 @@ export default function Login() {
                   type="text"
                   value={login}
                   onChange={(e) => { setLogin(e.target.value); clearErro() }}
-                  placeholder="Digite seu login"
+                  placeholder="Digite seu login (ex: adm)"
                   autoFocus
                   className="w-full h-12 pl-11 pr-4 bg-bg-input border border-border rounded-xl text-text-primary placeholder:text-text-muted text-sm transition-colors focus:border-accent"
                 />
@@ -103,7 +115,7 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   value={senha}
                   onChange={(e) => { setSenha(e.target.value); clearErro() }}
-                  placeholder="Digite sua senha"
+                  placeholder="Digite sua senha (ex: 123)"
                   className="w-full h-12 pl-11 pr-12 bg-bg-input border border-border rounded-xl text-text-primary placeholder:text-text-muted text-sm transition-colors focus:border-accent"
                 />
                 <button
